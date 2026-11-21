@@ -1,0 +1,54 @@
+//! Shared state for the departure scenario. Other simulation modes retain their own engines.
+use crate::{
+    departure,
+    domain::{Airport, CockpitTransmission, Transmission},
+};
+use serde::Serialize;
+#[derive(Clone, Debug, Serialize)]
+pub struct PilotIdentity {
+    pub id: String,
+    pub flight_id: String,
+}
+#[derive(Clone)]
+pub struct ActiveFlight {
+    pub id: String,
+    pub plan_index: usize,
+    pub started: u64,
+    pub arrival: crate::simulation::Arrival,
+}
+pub struct World {
+    pub airport: Airport,
+    pub active_flights: Vec<ActiveFlight>,
+    pub tracker: crate::traffic::Tracker,
+    pub schedule: crate::schedule::Board,
+    pub departure_id: Option<String>,
+    pub departure_frame: Option<departure::Frame>,
+    pub departure_started_at: Option<u64>,
+    pub pilot: Option<PilotIdentity>,
+    // Per-flight radio history. Cockpit conversations will use a separate channel.
+    pub pilot_conversation: Vec<Transmission>,
+    pub cockpit_conversation: Vec<CockpitTransmission>,
+}
+impl World {
+    pub fn new(
+        airport: Airport,
+        departure_id: Option<String>,
+        pilot: Option<PilotIdentity>,
+        tracker: crate::traffic::Tracker,
+        schedule: crate::schedule::Board,
+        active_flights: Vec<ActiveFlight>,
+    ) -> Self {
+        Self {
+            airport,
+            active_flights,
+            tracker,
+            schedule,
+            departure_id,
+            departure_frame: None,
+            departure_started_at: None,
+            pilot,
+            pilot_conversation: vec![],
+            cockpit_conversation: vec![],
+        }
+    }
+}

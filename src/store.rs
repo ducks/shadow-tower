@@ -1,0 +1,308 @@
+//! Local history for simulated flights. Database work runs off the async executor.
+use crate::domain::Observation;
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Serialize;
+use std::{
+    path::Path,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+#[derive(Clone)]
+pub struct Store(Arc<Mutex<Connection>>);
+#[derive(Serialize)]
+pub struct Flight {
+    pub id: String,
+    pub callsign: String,
+    pub source: String,
+    pub tick: u64,
+    pub observation: Observation,
+    pub assigned_heading_deg: Option<u16>,
+    pub assigned_altitude_ft: Option<u16>,
+}
+#[derive(Serialize)]
+pub struct FlightEvent {
+    pub sequence: i64,
+    pub tick: u64,
+    pub kind: String,
+    pub details: serde_json::Value,
+}
+impl Store {
+    pub async fn open(path: &Path) -> anyhow::Result<Self> {
+        let path = path.to_owned();
+        tokio::task::spawn_blocking(move || -> anyhow::Result<Self> {
+            let conn = Connection::open(path)?;
+            conn.busy_timeout(Duration::from_secs(5))?;
+            conn.pragma_update(None, "foreign_keys", "ON")?;
+            let version: u32 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+            anyhow::ensure!(version <= 2, "unsupported flight database version {version}");
+            if version == 0 {
+                conn.execute_batch("BEGIN IMMEDIATE;
+                    CREATE TABLE flights (id TEXT PRIMARY KEY, callsign TEXT NOT NULL, source TEXT NOT NULL CHECK(source = 'simulation'), tick INTEGER NOT NULL, observation TEXT NOT NULL, assigned_heading INTEGER);
+                    CREATE TABLE flight_events (sequence INTEGER PRIMARY KEY AUTOINCREMENT, flight_id TEXT NOT NULL REFERENCES flights(id), tick INTEGER NOT NULL, kind TEXT NOT NULL, details TEXT NOT NULL);
+                    CREATE INDEX flight_events_by_flight ON flight_events(flight_id, sequence);
+                    PRAGMA user_version = 1; COMMIT;")?;
+            }
+            if version <= 1 {
+                conn.execute_batch("BEGIN IMMEDIATE; ALTER TABLE flights ADD COLUMN assigned_altitude_ft INTEGER; PRAGMA user_version = 2; COMMIT;")?;
+            }
+            Ok(Self(Arc::new(Mutex::new(conn))))
+        }).await?
+    }
+    async fn run<T: Send + 'static>(
+        &self,
+        f: impl FnOnce(&mut Connection) -> anyhow::Result<T> + Send + 'static,
+    ) -> anyhow::Result<T> {
+        let conn = self.0.clone();
+        tokio::task::spawn_blocking(move || {
+            let mut conn = conn
+                .lock()
+                .map_err(|_| anyhow::anyhow!("flight database lock poisoned"))?;
+            f(&mut conn)
+        })
+        .await?
+    }
+    pub async fn create(
+        &self,
+        id: &str,
+        observation: &Observation,
+        plan: Option<crate::scenario::PlannedArrival>,
+    ) -> anyhow::Result<()> {
+        let id = id.to_owned();
+        let obs = observation.clone();
+        self.run(move |conn| {
+            let tx = conn.transaction()?;
+            tx.execute("INSERT INTO flights(id,callsign,source,tick,observation,assigned_heading) VALUES (?1, ?2, 'simulation', 0, ?3, NULL)", params![id, obs.callsign, serde_json::to_string(&obs)?])?;
+            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,0,'flight_created',?2)", params![id, serde_json::json!({"source":"simulation","origin":plan.map(|p|p.origin),"scheduled_local":plan.map(|p|p.scheduled_local),"basis":if plan.is_some() { "fictional plan inspired by PDX October 2025 BTS aggregate" } else { "scripted runway departure" }}).to_string()])?;
+            tx.commit()?; Ok(())
+        }).await
+    }
+    pub async fn create_departure(
+        &self,
+        id: &str,
+        observation: &Observation,
+        pilot_id: &str,
+    ) -> anyhow::Result<()> {
+        let id = id.to_owned();
+        let obs = observation.clone();
+        let pilot_id = pilot_id.to_owned();
+        self.run(move |conn| {
+            let tx=conn.transaction()?;
+            tx.execute("INSERT INTO flights(id,callsign,source,tick,observation,assigned_heading) VALUES (?1,?2,'simulation',0,?3,NULL)",params![id,obs.callsign,serde_json::to_string(&obs)?])?;
+            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,0,'flight_created',?2)",params![id,serde_json::json!({"source":"simulation","basis":"scripted runway departure","pilot_id":pilot_id}).to_string()])?;
+            tx.commit()?; Ok(())
+        }).await
+    }
+    pub async fn departure_tick(
+        &self,
+        id: &str,
+        tick: u64,
+        observation: &Observation,
+        phase: Option<&str>,
+        runway_occupied: bool,
+        occupancy_changed: bool,
+    ) -> anyhow::Result<()> {
+        let id = id.to_owned();
+        let obs = observation.clone();
+        let phase = phase.map(str::to_owned);
+        self.run(move |conn| {
+            let tx=conn.transaction()?;
+            anyhow::ensure!(tx.execute("UPDATE flights SET tick=?2,observation=?3 WHERE id=?1",params![id,tick,serde_json::to_string(&obs)?])? == 1,"flight not found");
+            if let Some(phase)=phase {
+                tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,?2,'departure_phase',?3)",params![id,tick,serde_json::json!({"phase":phase}).to_string()])?;
+            }
+            if occupancy_changed {
+                tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,?2,'runway_occupancy',?3)",params![id,tick,serde_json::json!({"runway":"10L","occupied":runway_occupied,"source":"simulation"}).to_string()])?;
+            }
+            tx.commit()?; Ok(())
+        }).await
+    }
+    pub async fn simulation_tick(
+        &self,
+        tick: u64,
+        checkpoints: Vec<(String, Observation, Option<u16>, Option<u16>)>,
+        ended: Vec<String>,
+        spawned: Option<(String, Observation, crate::scenario::PlannedArrival)>,
+    ) -> anyhow::Result<()> {
+        self.run(move |conn| {
+            let tx=conn.transaction()?;
+            for id in ended {
+                tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,?2,'observation_window_ended',?3)", params![id,tick,serde_json::json!({"reason":"scenario window ended; landing not simulated"}).to_string()])?;
+            }
+            if let Some((id, obs, plan)) = spawned {
+                tx.execute("INSERT INTO flights(id,callsign,source,tick,observation,assigned_heading) VALUES (?1,?2,'simulation',?3,?4,NULL)",params![id,obs.callsign,tick,serde_json::to_string(&obs)?])?;
+                tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,?2,'flight_created',?3)",params![id,tick,serde_json::json!({"source":"simulation","origin":plan.origin,"scheduled_local":plan.scheduled_local,"basis":"fictional plan inspired by PDX October 2025 BTS aggregate"}).to_string()])?;
+            }
+            for (id, obs, heading, altitude) in checkpoints {
+                anyhow::ensure!(tx.execute("UPDATE flights SET tick=?2,observation=?3,assigned_heading=?4,assigned_altitude_ft=?5 WHERE id=?1",params![id,tick,serde_json::to_string(&obs)?,heading,altitude])? == 1,"flight not found");
+            }
+            tx.commit()?; Ok(())
+        }).await
+    }
+    #[cfg(test)]
+    pub async fn checkpoint(
+        &self,
+        id: &str,
+        tick: u64,
+        observation: &Observation,
+        heading: Option<u16>,
+    ) -> anyhow::Result<()> {
+        self.simulation_tick(
+            tick,
+            vec![(id.to_owned(), observation.clone(), heading, None)],
+            vec![],
+            None,
+        )
+        .await
+    }
+    pub async fn event(
+        &self,
+        id: &str,
+        tick: u64,
+        kind: &str,
+        details: serde_json::Value,
+        heading: Option<u16>,
+        altitude: Option<u16>,
+    ) -> anyhow::Result<()> {
+        let id = id.to_owned();
+        let kind = kind.to_owned();
+        self.run(move |conn| {
+            let tx = conn.transaction()?;
+            tx.execute(
+                "INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,?2,?3,?4)",
+                params![id, tick, kind, details.to_string()],
+            )?;
+            if let Some(heading) = heading {
+                anyhow::ensure!(
+                    tx.execute(
+                        "UPDATE flights SET assigned_heading=?2 WHERE id=?1",
+                        params![id, heading]
+                    )? == 1,
+                    "flight not found"
+                );
+            }
+            if let Some(altitude) = altitude {
+                anyhow::ensure!(
+                    tx.execute(
+                        "UPDATE flights SET assigned_altitude_ft=?2 WHERE id=?1",
+                        params![id, altitude]
+                    )? == 1,
+                    "flight not found"
+                );
+            }
+            tx.commit()?;
+            Ok(())
+        })
+        .await
+    }
+    pub async fn list(&self) -> anyhow::Result<Vec<Flight>> {
+        self.run(|conn| {
+            let mut stmt=conn.prepare("SELECT id,callsign,source,tick,observation,assigned_heading,assigned_altitude_ft FROM flights ORDER BY rowid DESC LIMIT 200")?;
+            let rows=stmt.query_map([],|r| Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?,r.get::<_,u64>(3)?,r.get::<_,String>(4)?,r.get::<_,Option<u16>>(5)?,r.get::<_,Option<u16>>(6)?)))?;
+            let mut flights=Vec::new();
+            for row in rows { let (id,callsign,source,tick,obs,heading,altitude)=row?; flights.push(Flight{id,callsign,source,tick,observation:serde_json::from_str(&obs)?,assigned_heading_deg:heading,assigned_altitude_ft:altitude}); }
+            Ok(flights)
+        }).await
+    }
+    pub async fn events(&self, id: &str) -> anyhow::Result<Option<Vec<FlightEvent>>> {
+        let id = id.to_owned();
+        self.run(move |conn| {
+            if conn.query_row("SELECT 1 FROM flights WHERE id=?1", [&id], |_| Ok(())).optional()?.is_none() { return Ok(None); }
+            let mut stmt=conn.prepare("SELECT sequence,tick,kind,details FROM flight_events WHERE flight_id=?1 ORDER BY sequence LIMIT 1000")?;
+            let rows=stmt.query_map([id], |r| Ok((r.get::<_,i64>(0)?,r.get::<_,u64>(1)?,r.get::<_,String>(2)?,r.get::<_,String>(3)?)))?;
+            let mut events=Vec::new(); for row in rows { let (sequence,tick,kind,details)=row?; events.push(FlightEvent {sequence,tick,kind,details:serde_json::from_str(&details)?}); } Ok(Some(events))
+        }).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[tokio::test]
+    async fn persists_flight_checkpoints_and_ordered_events() {
+        let path =
+            std::env::temp_dir().join(format!("shadow-flight-{}.sqlite3", uuid::Uuid::new_v4()));
+        let mut arrival = crate::simulation::Arrival::new();
+        let store = Store::open(&path).await.unwrap();
+        store
+            .create("flight-1", arrival.observation(), None)
+            .await
+            .unwrap();
+        assert!(store
+            .create("flight-1", arrival.observation(), None)
+            .await
+            .is_err());
+        assert!(store
+            .event(
+                "missing",
+                0,
+                "heading_assigned",
+                serde_json::json!({}),
+                Some(90),
+                None
+            )
+            .await
+            .is_err());
+        store
+            .event(
+                "flight-1",
+                0,
+                "heading_assigned",
+                serde_json::json!({"heading_deg_true":300}),
+                Some(300),
+                None,
+            )
+            .await
+            .unwrap();
+        arrival.set_heading(300);
+        let observation = arrival.step(1);
+        store
+            .checkpoint("flight-1", 1, &observation, arrival.target_heading())
+            .await
+            .unwrap();
+        drop(store);
+        let store = Store::open(&path).await.unwrap();
+        let flights = store.list().await.unwrap();
+        assert_eq!(flights.len(), 1);
+        assert_eq!(flights[0].id, "flight-1");
+        assert_eq!(flights[0].tick, 1);
+        assert_eq!(flights[0].observation, observation);
+        assert_eq!(flights[0].assigned_heading_deg, Some(300));
+        let events = store.events("flight-1").await.unwrap().unwrap();
+        assert_eq!(
+            events.iter().map(|e| e.kind.as_str()).collect::<Vec<_>>(),
+            ["flight_created", "heading_assigned"]
+        );
+        assert!(events[0].sequence < events[1].sequence);
+        assert!(store.events("missing").await.unwrap().is_none());
+        drop(store);
+        std::fs::remove_file(path).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod migration_tests {
+    use super::*;
+    #[tokio::test]
+    async fn upgrades_existing_v1_database_without_losing_history() {
+        let path = std::env::temp_dir().join(format!("shadow-v1-{}.sqlite3", uuid::Uuid::new_v4()));
+        let conn = Connection::open(&path).unwrap();
+        conn.execute_batch("CREATE TABLE flights (id TEXT PRIMARY KEY,callsign TEXT NOT NULL,source TEXT NOT NULL,tick INTEGER NOT NULL,observation TEXT NOT NULL,assigned_heading INTEGER); CREATE TABLE flight_events (sequence INTEGER PRIMARY KEY AUTOINCREMENT,flight_id TEXT NOT NULL REFERENCES flights(id),tick INTEGER NOT NULL,kind TEXT NOT NULL,details TEXT NOT NULL); PRAGMA user_version=1;").unwrap();
+        let obs = serde_json::to_string(crate::simulation::Arrival::new().observation()).unwrap();
+        conn.execute(
+            "INSERT INTO flights VALUES ('old','CASCADE21','simulation',0,?1,270)",
+            [obs],
+        )
+        .unwrap();
+        conn.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES ('old',0,'flight_created','{}')",[]).unwrap();
+        drop(conn);
+        let store = Store::open(&path).await.unwrap();
+        let flights = store.list().await.unwrap();
+        assert_eq!(flights[0].id, "old");
+        assert_eq!(flights[0].assigned_heading_deg, Some(270));
+        assert_eq!(flights[0].assigned_altitude_ft, None);
+        assert_eq!(store.events("old").await.unwrap().unwrap().len(), 1);
+        drop(store);
+        std::fs::remove_file(path).unwrap();
+    }
+}

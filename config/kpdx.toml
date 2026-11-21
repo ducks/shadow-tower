@@ -1,0 +1,31 @@
+# OurAirports runways.csv, KPDX rows, accessed 2026-11-18.
+# Illustrative display data; never use for navigation.
+icao = "KPDX"
+name = "Portland International"
+latitude = 45.5898
+longitude = -122.5951
+radius_km = 50.0
+
+[[runways]]
+name = "10L / 28R"
+a_lat = 45.596537
+a_lon = -122.600062
+b_lat = 45.583428
+b_lon = -122.566444
+heading_true = 119.0
+
+[[runways]]
+name = "10R / 28L"
+a_lat = 45.595155
+a_lon = -122.621510
+b_lat = 45.580515
+b_lon = -122.583901
+heading_true = 119.0
+
+[[runways]]
+name = "03 / 21"
+a_lat = 45.582405
+a_lon = -122.616856
+b_lat = 45.594064
+b_lon = -122.600255
+heading_true = 45.0

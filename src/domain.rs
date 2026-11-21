@@ -1,0 +1,101 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Runway {
+    pub name: String,
+    pub a_lat: f64,
+    pub a_lon: f64,
+    pub b_lat: f64,
+    pub b_lon: f64,
+    pub heading_true: f64,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Airport {
+    pub icao: String,
+    pub name: String,
+    pub latitude: f64,
+    pub longitude: f64,
+    pub radius_km: f64,
+    pub runways: Vec<Runway>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Observation {
+    pub icao24: String,
+    pub callsign: String,
+    pub latitude: f64,
+    pub longitude: f64,
+    pub altitude_m: Option<f64>,
+    pub heading_deg: Option<f64>,
+    pub velocity_ms: Option<f64>,
+    pub vertical_rate_ms: Option<f64>,
+    pub on_ground: Option<bool>,
+    pub callsign_reported: bool,
+    pub observed_at: u64,
+    pub source: String,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Aircraft {
+    pub observation: Observation,
+    pub inferred_phase: String,
+    pub trail: Vec<(f64, f64)>,
+    #[serde(default)]
+    pub schedule_match: Option<crate::schedule::Flight>,
+    #[serde(default)]
+    pub assigned_heading_deg: Option<u16>,
+    #[serde(default)]
+    pub assigned_altitude_ft: Option<u16>,
+    #[serde(default)]
+    pub takeoff_cleared: bool,
+    #[serde(default)]
+    pub flight_id: Option<String>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Transmission {
+    pub id: String,
+    pub speaker: String,
+    pub callsign: String,
+    pub text: String,
+    pub audio_url: Option<String>,
+    pub audio_status: String,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct CockpitTransmission {
+    pub id: String,
+    pub flight_id: String,
+    pub pilot_id: String,
+    pub callsign: String,
+    pub event: String,
+    pub text: String,
+    pub audio_url: Option<String>,
+    pub audio_status: String,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Snapshot {
+    #[serde(default)]
+    pub cockpit_transmissions: Vec<CockpitTransmission>,
+    #[serde(default)]
+    pub runway_occupancy: Option<String>,
+    #[serde(default)]
+    pub flight_id: Option<String>,
+    pub tick: u64,
+    pub aircraft: Vec<Aircraft>,
+    pub transmissions: Vec<Transmission>,
+    pub mode: String,
+    pub status: String,
+    #[serde(default)]
+    pub playing: bool,
+    #[serde(default)]
+    pub generation: u64,
+    #[serde(default)]
+    pub schedule: crate::schedule::Board,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Recording {
+    pub version: u32,
+    pub airport: Airport,
+    pub frames: Vec<Snapshot>,
+}
+
+pub fn kpdx() -> anyhow::Result<Airport> {
+    Ok(toml::from_str(include_str!("../config/kpdx.toml"))?)
+}

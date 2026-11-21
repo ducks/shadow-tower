@@ -1,0 +1,79 @@
+//! A deliberately sparse synthetic sample inspired by PDX's October 2025 morning arrival wave.
+use crate::schedule::{Board, Flight};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlannedArrival {
+    pub callsign: &'static str,
+    pub origin: &'static str,
+    pub scheduled_local: &'static str,
+}
+// About 21 reporting-carrier arrivals per hour were scheduled in the 09:00 local
+// hour. Three-minute spacing approximates that rate, but these are invented flights.
+pub const ARRIVALS: [PlannedArrival; 4] = [
+    PlannedArrival {
+        callsign: "CASCADE21",
+        origin: "SEA",
+        scheduled_local: "09:10",
+    },
+    PlannedArrival {
+        callsign: "COLUMBIA42",
+        origin: "DEN",
+        scheduled_local: "09:13",
+    },
+    PlannedArrival {
+        callsign: "TIMBER73",
+        origin: "LAX",
+        scheduled_local: "09:16",
+    },
+    PlannedArrival {
+        callsign: "CASCADE84",
+        origin: "SFO",
+        scheduled_local: "09:19",
+    },
+];
+pub const SPAWN_INTERVAL_SECONDS: u64 = 180;
+pub const WINDOW_SECONDS: u64 = 360;
+
+pub fn board(started: usize, active: &[usize]) -> Board {
+    Board {
+        flights: ARRIVALS.iter().enumerate().map(|(i, f)| Flight {
+            number: f.callsign.into(), callsign: Some(f.callsign.into()),
+            direction: "arrival".into(), other_airport: Some(f.origin.into()),
+            scheduled_local: Some(format!("{} simulated local", f.scheduled_local)),
+            status: Some(if active.contains(&i) { "in simulation" } else if i < started { "observation window ended" } else { "planned" }.into()),
+        }).collect(),
+        updated_at: Some(0),
+        status: "Simulated plans · inspired by PDX October 2025 BTS hourly patterns · not actual flights".into(),
+    }
+}
+pub fn departure_board(phase: &str) -> Board {
+    Board {
+        flights: vec![Flight {
+            number: "CASCADE21".into(),
+            callsign: Some("CASCADE21".into()),
+            direction: "departure".into(),
+            other_airport: Some("PDX circuit".into()),
+            scheduled_local: Some("09:00 simulated local".into()),
+            status: Some(phase.into()),
+        }],
+        updated_at: Some(0),
+        status: "Fictional scheduled departure · AI-cleared departure · scripted path · return not simulated yet".into(),
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn plans_are_reproducible_and_show_lifecycle_honestly() {
+        let first = board(1, &[0]);
+        let second = board(2, &[1]);
+        assert_eq!(first.flights.len(), 4);
+        assert_eq!(first.flights[0].status.as_deref(), Some("in simulation"));
+        assert_eq!(
+            second.flights[0].status.as_deref(),
+            Some("observation window ended")
+        );
+        assert_eq!(second.flights[1].status.as_deref(), Some("in simulation"));
+        assert_eq!(first.flights[0].number, second.flights[0].number);
+    }
+}

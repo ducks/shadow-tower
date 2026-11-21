@@ -1,0 +1,1276 @@
+use crate::{
+    agents::Model,
+    domain::{Aircraft, Airport, CockpitTransmission, Recording, Snapshot, Transmission},
+    radio::Speech,
+    traffic::{self, Tracker},
+};
+use askama::Template;
+use axum::{
+    extract::{Path, State},
+    http::StatusCode,
+    response::{sse::Event, Html, IntoResponse, Sse},
+    routing::{get, post},
+    Router,
+};
+use std::{
+    convert::Infallible,
+    path::PathBuf,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+use tokio::sync::{broadcast, mpsc, Mutex};
+use tokio_stream::{wrappers::BroadcastStream, StreamExt};
+use tower_http::services::ServeDir;
+
+#[derive(Template)]
+#[template(path = "index.html")]
+struct Page;
+#[derive(Clone)]
+pub struct App {
+    inner: Arc<Mutex<Sim>>,
+    events: broadcast::Sender<String>,
+    jobs: mpsc::Sender<Job>,
+    cockpit_jobs: mpsc::Sender<CockpitJob>,
+    data: PathBuf,
+    store: crate::store::Store,
+}
+struct Job {
+    created: Instant,
+    generation: u64,
+    agent_mode: crate::agents::AgentMode,
+    aircraft: Aircraft,
+    traffic: Vec<Aircraft>,
+    recent: Vec<Transmission>,
+    runway_occupancy: Option<String>,
+}
+struct CockpitJob {
+    generation: u64,
+    flight_id: String,
+    pilot: crate::world::PilotIdentity,
+    aircraft: Aircraft,
+    radio: Vec<Transmission>,
+    cockpit: Vec<CockpitTransmission>,
+}
+struct Sim {
+    world: crate::world::World,
+    openap_departure: Option<crate::departure::OpenApDeparture>,
+    departure_step_seconds: u64,
+    next_plan: usize,
+    spawn_interval: u64,
+    assessment_interval: u64,
+    window_seconds: u64,
+    tick: u64,
+    playing: bool,
+    generation: u64,
+    mode: String,
+    source_mode: String,
+    live_max_age: u64,
+    status: String,
+    configured_status: String,
+    transmissions: Vec<Transmission>,
+    frames: Vec<Snapshot>,
+    replay: Vec<Snapshot>,
+    replay_index: usize,
+}
+impl Sim {
+    fn aircraft(&self) -> Vec<Aircraft> {
+        let mut aircraft = self.world.tracker.aircraft();
+        for item in &mut aircraft {
+            if self.mode == "simulation" {
+                if let Some(flight) = self
+                    .world
+                    .active_flights
+                    .iter()
+                    .find(|f| f.arrival.observation().icao24 == item.observation.icao24)
+                {
+                    item.assigned_heading_deg = flight.arrival.target_heading();
+                    item.assigned_altitude_ft = flight.arrival.target_altitude_ft();
+                    item.flight_id = Some(flight.id.clone());
+                }
+                item.schedule_match =
+                    crate::schedule::unique_match(&self.world.schedule, &item.observation.callsign)
+                        .cloned();
+            }
+            if self.mode == "departure" {
+                if let Some(frame) = &self.world.departure_frame {
+                    item.inferred_phase = frame.phase.into();
+                }
+                item.flight_id = self.world.departure_id.clone();
+                item.takeoff_cleared = self.world.departure_started_at.is_some();
+                item.schedule_match =
+                    crate::schedule::unique_match(&self.world.schedule, &item.observation.callsign)
+                        .cloned();
+            }
+            if item.observation.source == "opensky" && item.observation.callsign_reported {
+                item.schedule_match =
+                    crate::schedule::unique_match(&self.world.schedule, &item.observation.callsign)
+                        .cloned();
+            }
+        }
+        aircraft
+    }
+    fn snapshot(&self) -> Snapshot {
+        if self.mode == "replay" || self.mode == "replay_ai" {
+            if let Some(frame) = self.replay.get(self.replay_index.saturating_sub(1)) {
+                let mut frame = frame.clone();
+                frame.mode = self.mode.clone();
+                if self.mode == "replay_ai" {
+                    frame.cockpit_transmissions.clear();
+                    frame.transmissions = self.transmissions.clone();
+                }
+                frame.playing = self.playing;
+                frame.generation = self.generation;
+                frame.status = self.status.clone();
+                return frame;
+            }
+        }
+        Snapshot {
+            cockpit_transmissions: if self.mode == "departure" {
+                self.world.cockpit_conversation.clone()
+            } else {
+                vec![]
+            },
+            runway_occupancy: if self.mode == "departure" {
+                self.world.departure_frame.as_ref().map(|f| {
+                    if f.runway_occupied {
+                        "10L OCCUPIED · SIMULATED".into()
+                    } else {
+                        "10L CLEAR · SIMULATED".into()
+                    }
+                })
+            } else {
+                None
+            },
+            flight_id: if self.mode == "departure" {
+                self.world.departure_id.clone()
+            } else if self.mode == "simulation" {
+                self.world.active_flights.first().map(|f| f.id.clone())
+            } else {
+                None
+            },
+            tick: self.tick,
+            aircraft: self.aircraft(),
+            transmissions: self.transmissions.clone(),
+            mode: self.mode.clone(),
+            status: self.status.clone(),
+            playing: self.playing,
+            generation: self.generation,
+            schedule: self.world.schedule.clone(),
+        }
+    }
+}
+impl App {
+    pub async fn new(airport: Airport, data: PathBuf) -> anyhow::Result<Self> {
+        tokio::fs::create_dir_all(data.join("audio")).await?;
+        let source_mode = std::env::var("SHADOW_TELEMETRY").unwrap_or_else(|_| "live".into());
+        anyhow::ensure!(
+            matches!(
+                source_mode.as_str(),
+                "live" | "synthetic" | "simulation" | "departure"
+            ),
+            "SHADOW_TELEMETRY must be live, synthetic, simulation, or departure"
+        );
+        let live = if source_mode == "live" {
+            Some(crate::opensky::OpenSky::from_env()?)
+        } else {
+            None
+        };
+        let max_age = live
+            .as_ref()
+            .map(|p| p.poll_seconds().saturating_mul(2).clamp(60, 900))
+            .unwrap_or(30);
+        let schedule = if source_mode == "live" {
+            crate::schedule::Schedule::from_env()?
+        } else {
+            None
+        };
+        let openap_departure = if source_mode == "departure" {
+            match std::env::var_os("SHADOW_OPENAP_DATA_DIR") {
+                Some(path) => {
+                    let aircraft =
+                        std::env::var("SHADOW_OPENAP_AIRCRAFT").unwrap_or_else(|_| "A320".into());
+                    Some(crate::departure::OpenApDeparture::from_data(
+                        std::path::Path::new(&path),
+                        &aircraft,
+                    )?)
+                }
+                None => None,
+            }
+        } else {
+            None
+        };
+        let store = crate::store::Store::open(&data.join("flights.sqlite3")).await?;
+        let arrival = crate::simulation::Arrival::new();
+        let flight_id = if source_mode == "simulation" {
+            let id = uuid::Uuid::new_v4().to_string();
+            store
+                .create(
+                    &id,
+                    arrival.observation(),
+                    Some(crate::scenario::ARRIVALS[0]),
+                )
+                .await?;
+            Some(id)
+        } else {
+            None
+        };
+        let (departure_id, pilot) = if source_mode == "departure" {
+            let id = uuid::Uuid::new_v4().to_string();
+            let frame = crate::departure::frame(&airport.runways[0], 0);
+            let pilot = crate::world::PilotIdentity {
+                id: uuid::Uuid::new_v4().to_string(),
+                flight_id: id.clone(),
+            };
+            store
+                .create_departure(&id, &frame.observation, &pilot.id)
+                .await?;
+            (Some(id), Some(pilot))
+        } else {
+            (None, None)
+        };
+        let model = Model::from_env()?;
+        let speech = Speech::from_env(&data.join("audio"))?;
+        let status = if model.is_some() {
+            if speech.is_some() {
+                "AI radio ready"
+            } else {
+                "AI radio ready · neural TTS not configured"
+            }
+        } else {
+            "AI radio not configured"
+        };
+        let initial_schedule = if source_mode == "simulation" {
+            crate::scenario::board(1, &[0])
+        } else if source_mode == "departure" {
+            crate::scenario::departure_board("scheduled")
+        } else {
+            crate::schedule::Board {
+                status: if schedule.is_some() {
+                    "Schedule connecting".into()
+                } else {
+                    "Schedule not configured".into()
+                },
+                ..Default::default()
+            }
+        };
+        let initial_flights = flight_id
+            .map(|id| {
+                vec![crate::world::ActiveFlight {
+                    id,
+                    plan_index: 0,
+                    started: 0,
+                    arrival,
+                }]
+            })
+            .unwrap_or_default();
+        let (events, _) = broadcast::channel(64);
+        let (jobs, rx) = mpsc::channel(8);
+        let (cockpit_jobs, cockpit_rx) = mpsc::channel(4);
+        let app = Self {
+            inner: Arc::new(Mutex::new(Sim {
+                openap_departure,
+                world: crate::world::World::new(
+                    airport,
+                    departure_id,
+                    pilot,
+                    Tracker::with_max_age(max_age),
+                    initial_schedule,
+                    initial_flights,
+                ),
+                departure_step_seconds: std::env::var("SHADOW_DEPARTURE_STEP_SECONDS")
+                    .ok()
+                    .and_then(|v| v.parse::<u64>().ok())
+                    .filter(|v| (1..=15).contains(v))
+                    .unwrap_or(1),
+                next_plan: if source_mode == "simulation" { 1 } else { 0 },
+                spawn_interval: std::env::var("SHADOW_SIM_SPAWN_SECONDS")
+                    .ok()
+                    .and_then(|v| v.parse::<u64>().ok())
+                    .filter(|v| (1..=3600).contains(v))
+                    .unwrap_or(crate::scenario::SPAWN_INTERVAL_SECONDS),
+                assessment_interval: std::env::var("SHADOW_ASSESS_SECONDS")
+                    .ok()
+                    .and_then(|v| v.parse::<u64>().ok())
+                    .filter(|v| (1..=3600).contains(v))
+                    .unwrap_or(30),
+                window_seconds: std::env::var("SHADOW_SIM_WINDOW_SECONDS")
+                    .ok()
+                    .and_then(|v| v.parse::<u64>().ok())
+                    .filter(|v| (1..=3600).contains(v))
+                    .unwrap_or(crate::scenario::WINDOW_SECONDS),
+                tick: 0,
+                playing: true,
+                generation: 0,
+                mode: source_mode.clone(),
+                source_mode: source_mode.clone(),
+                live_max_age: max_age,
+                status: status.into(),
+                configured_status: status.into(),
+                transmissions: vec![],
+                frames: vec![],
+                replay: vec![],
+                replay_index: 0,
+            })),
+            events,
+            jobs,
+            cockpit_jobs,
+            data,
+            store,
+        };
+        tokio::spawn(clock(app.clone()));
+        if let Some(provider) = live {
+            tokio::spawn(live_feed(app.clone(), provider));
+        }
+        if let Some(provider) = schedule {
+            tokio::spawn(schedule_feed(app.clone(), provider));
+        }
+        tokio::spawn(cockpit_loop(
+            app.clone(),
+            cockpit_rx,
+            model.clone(),
+            speech.clone(),
+        ));
+        tokio::spawn(radio_loop(app.clone(), rx, model, speech));
+        Ok(app)
+    }
+    fn emit(&self, s: &Snapshot) {
+        if let Ok(json) = serde_json::to_string(s) {
+            let _ = self.events.send(json);
+        }
+    }
+}
+async fn clock(app: App) {
+    let mut timer = tokio::time::interval(Duration::from_secs(1));
+    loop {
+        timer.tick().await;
+        let mut s = app.inner.lock().await;
+        if !s.playing {
+            continue;
+        }
+        if s.mode == "replay" || s.mode == "replay_ai" {
+            if s.replay_index < s.replay.len() {
+                s.replay_index += 1;
+                if s.mode == "replay_ai"
+                    && ((s.replay_index - 1) as u64).is_multiple_of(s.assessment_interval)
+                {
+                    enqueue(&app, &s);
+                }
+                let snapshot = s.snapshot();
+                if s.mode == "replay_ai" && s.frames.len() < 3600 {
+                    s.frames.push(snapshot.clone());
+                }
+                app.emit(&snapshot);
+            } else {
+                s.playing = false;
+                s.status = "Replay complete".into();
+                app.emit(&s.snapshot());
+            }
+            continue;
+        }
+        let tick = s.tick;
+        if s.mode == "departure" {
+            let seconds = s
+                .world
+                .departure_started_at
+                .map(|started| {
+                    tick.saturating_sub(started)
+                        .saturating_mul(s.departure_step_seconds)
+                })
+                .unwrap_or(0);
+            let mut frame = if let Some(profile) = &s.openap_departure {
+                profile.frame(
+                    &s.world.airport.runways[0],
+                    seconds,
+                    s.world.departure_started_at.is_some(),
+                )
+            } else {
+                crate::departure::frame(&s.world.airport.runways[0], seconds)
+            };
+            frame.observation.observed_at = tick;
+            let phase_changed = s
+                .world
+                .departure_frame
+                .as_ref()
+                .is_none_or(|old| old.phase != frame.phase);
+            let occupancy_changed = s
+                .world
+                .departure_frame
+                .as_ref()
+                .is_none_or(|old| old.runway_occupied != frame.runway_occupied);
+            if let Some(id) = &s.world.departure_id {
+                if let Err(error) = app
+                    .store
+                    .departure_tick(
+                        id,
+                        tick,
+                        &frame.observation,
+                        phase_changed.then_some(frame.phase),
+                        frame.runway_occupied,
+                        occupancy_changed,
+                    )
+                    .await
+                {
+                    tracing::error!(%error, "departure checkpoint failed");
+                    s.playing = false;
+                    s.status = "Flight storage unavailable · simulation paused".into();
+                    app.emit(&s.snapshot());
+                    continue;
+                }
+            }
+            s.world
+                .tracker
+                .update(vec![frame.observation.clone()], tick);
+            s.world.schedule = crate::scenario::departure_board(frame.phase);
+            let cockpit_trigger = phase_changed && frame.phase == "initial climb";
+            s.world.departure_frame = Some(frame);
+            if cockpit_trigger {
+                if let (Some(flight_id), Some(pilot), Some(aircraft)) = (
+                    s.world.departure_id.clone(),
+                    s.world.pilot.clone(),
+                    s.aircraft().into_iter().next(),
+                ) {
+                    let job = CockpitJob {
+                        generation: s.generation,
+                        flight_id,
+                        pilot,
+                        aircraft,
+                        radio: s.world.pilot_conversation.clone(),
+                        cockpit: s.world.cockpit_conversation.clone(),
+                    };
+                    if app.cockpit_jobs.try_send(job).is_err() {
+                        tracing::warn!("cockpit reaction queue full");
+                    }
+                }
+            }
+            if s.world
+                .departure_frame
+                .as_ref()
+                .is_some_and(|frame| frame.phase == "departure complete")
+            {
+                s.playing = false;
+                s.status = if s.openap_departure.is_some() {
+                    "OpenAP departure complete · return not yet simulated"
+                } else {
+                    "Scripted departure complete · return not yet simulated"
+                }
+                .into();
+                let snapshot = s.snapshot();
+                s.frames.push(snapshot.clone());
+                app.emit(&snapshot);
+                continue;
+            }
+        } else if s.mode == "simulation" {
+            let mut next = s.world.active_flights.clone();
+            let ended: Vec<_> = next
+                .iter()
+                .filter(|f| tick.saturating_sub(f.started) >= s.window_seconds)
+                .cloned()
+                .collect();
+            next.retain(|f| tick.saturating_sub(f.started) < s.window_seconds);
+            let mut spawned = None;
+            if s.next_plan < crate::scenario::ARRIVALS.len()
+                && tick >= s.next_plan as u64 * s.spawn_interval
+            {
+                let index = s.next_plan;
+                let arrival = crate::simulation::Arrival::for_plan(index);
+                let id = uuid::Uuid::new_v4().to_string();
+                spawned = Some((
+                    id.clone(),
+                    arrival.observation().clone(),
+                    crate::scenario::ARRIVALS[index],
+                ));
+                next.push(crate::world::ActiveFlight {
+                    id,
+                    plan_index: index,
+                    started: tick,
+                    arrival,
+                });
+            }
+            let observations: Vec<_> = next
+                .iter_mut()
+                .map(|f| {
+                    let observation = f.arrival.step(tick);
+                    (
+                        f.id.clone(),
+                        observation,
+                        f.arrival.target_heading(),
+                        f.arrival.target_altitude_ft(),
+                    )
+                })
+                .collect();
+            if let Err(error) = app
+                .store
+                .simulation_tick(
+                    tick,
+                    observations.clone(),
+                    ended.iter().map(|f| f.id.clone()).collect(),
+                    spawned.clone(),
+                )
+                .await
+            {
+                tracing::error!(%error, "flight checkpoint failed");
+                s.playing = false;
+                s.status = "Flight storage unavailable · simulation paused".into();
+                app.emit(&s.snapshot());
+                continue;
+            }
+            if spawned.is_some() {
+                s.next_plan += 1;
+            }
+            for flight in ended {
+                s.world.tracker.remove(&flight.arrival.observation().icao24);
+            }
+            s.world.active_flights = next;
+            let indices: Vec<_> = s
+                .world
+                .active_flights
+                .iter()
+                .map(|f| f.plan_index)
+                .collect();
+            s.world.schedule = crate::scenario::board(s.next_plan, &indices);
+            s.world.tracker.update(
+                observations
+                    .into_iter()
+                    .map(|(_, observation, _, _)| observation)
+                    .collect(),
+                tick,
+            );
+            if s.next_plan >= crate::scenario::ARRIVALS.len() && s.world.active_flights.is_empty() {
+                s.playing = false;
+                s.status = "Arrival scenario complete · landings not simulated".into();
+                app.emit(&s.snapshot());
+                continue;
+            }
+        } else if s.mode == "synthetic" {
+            s.world.tracker.update(traffic::synthetic(tick), tick);
+        } else {
+            s.world.tracker.update(vec![], unix_now());
+        }
+        if tick.is_multiple_of(s.assessment_interval) {
+            enqueue(&app, &s);
+        }
+        let snapshot = s.snapshot();
+        if s.frames.len() < 3600 {
+            s.frames.push(snapshot.clone());
+        } else {
+            s.status = "Recording limit reached (one hour)".into();
+        }
+        s.tick = s.tick.saturating_add(1);
+        drop(s);
+        app.emit(&snapshot);
+    }
+}
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+fn enqueue(app: &App, s: &Sim) {
+    let mut aircraft = if s.mode == "replay_ai" {
+        s.snapshot().aircraft
+    } else {
+        s.aircraft()
+    };
+    aircraft.sort_by(|a, b| {
+        let distance = |v: &Aircraft| {
+            (v.observation.latitude - s.world.airport.latitude).powi(2)
+                + ((v.observation.longitude - s.world.airport.longitude) * 0.7).powi(2)
+        };
+        distance(a).total_cmp(&distance(b))
+    });
+    // The model may only select identifiable and, in live mode, fresh aircraft.
+    aircraft.retain(|a| {
+        a.observation.callsign_reported
+            && (s.mode == "replay_ai"
+                || a.observation.source != "opensky"
+                || unix_now().saturating_sub(a.observation.observed_at) <= 90)
+    });
+    aircraft.truncate(24);
+    if let Some(a) = aircraft.iter().find(|a| {
+        a.observation.callsign_reported
+            && (s.mode == "replay_ai"
+                || a.observation.source != "opensky"
+                || unix_now().saturating_sub(a.observation.observed_at) <= 90)
+    }) {
+        let _ = app.jobs.try_send(Job {
+            created: Instant::now(),
+            generation: s.generation,
+            agent_mode: match s.mode.as_str() {
+                "simulation" => crate::agents::AgentMode::Simulation,
+                "departure" => crate::agents::AgentMode::Departure,
+                _ => crate::agents::AgentMode::Shadow,
+            },
+            aircraft: a.clone(),
+            traffic: aircraft.clone(),
+            recent: s.transmissions.iter().rev().take(6).cloned().collect(),
+            runway_occupancy: s.snapshot().runway_occupancy,
+        });
+    }
+}
+async fn live_feed(app: App, mut provider: crate::opensky::OpenSky) {
+    let interval = provider.poll_seconds();
+    loop {
+        {
+            let s = app.inner.lock().await;
+            if s.mode != "live" || !s.playing {
+                drop(s);
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                continue;
+            }
+        }
+        let result = provider.fetch(unix_now()).await;
+        let wait = result
+            .as_ref()
+            .err()
+            .and_then(|e| e.downcast_ref::<crate::opensky::RateLimit>())
+            .map(|e| e.0)
+            .unwrap_or(interval);
+        let mut s = app.inner.lock().await;
+        if s.mode == "live" && s.playing {
+            match result {
+                Ok(observations) => {
+                    s.world.tracker.update(observations, unix_now());
+                    s.status = format!("OpenSky updated · {}", s.configured_status);
+                }
+                Err(error) => {
+                    tracing::warn!(error=%error,"OpenSky unavailable");
+                    s.status =
+                        "OpenSky unavailable or rate-limited · observations may be stale".into();
+                }
+            }
+            app.emit(&s.snapshot());
+        }
+        drop(s);
+        tokio::time::sleep(Duration::from_secs(wait)).await;
+    }
+}
+async fn schedule_feed(app: App, provider: crate::schedule::Schedule) {
+    loop {
+        {
+            let s = app.inner.lock().await;
+            if s.mode != "live" || !s.playing {
+                drop(s);
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                continue;
+            }
+        }
+        let result = provider.fetch(unix_now()).await;
+        let mut s = app.inner.lock().await;
+        if s.mode == "live" && s.playing {
+            match result {
+                Ok(board) => s.world.schedule = board,
+                Err(error) => {
+                    tracing::warn!(error=%error,"schedule unavailable");
+                    s.world.schedule.status =
+                        "Schedule unavailable · previous data may be stale".into();
+                }
+            }
+            app.emit(&s.snapshot());
+        }
+        drop(s);
+        tokio::time::sleep(Duration::from_secs(900)).await;
+    }
+}
+async fn radio_loop(
+    app: App,
+    mut jobs: mpsc::Receiver<Job>,
+    model: Option<Model>,
+    speech: Option<Speech>,
+) {
+    let spacing = Duration::from_secs(
+        std::env::var("SHADOW_RADIO_INTERVAL_SECONDS")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(25)
+            .min(600),
+    );
+    let mut next_exchange = Instant::now();
+    let mut generation = None;
+    while let Some(job) = jobs.recv().await {
+        let Some(model) = &model else { continue };
+        if generation != Some(job.generation) {
+            generation = Some(job.generation);
+            next_exchange = Instant::now();
+        }
+        if let Some(wait) = next_exchange.checked_duration_since(Instant::now()) {
+            tokio::time::sleep(wait).await;
+        }
+        let now = Instant::now();
+        if now.duration_since(job.created) > Duration::from_secs(30) {
+            continue;
+        }
+        if !active(&app, &job).await {
+            continue;
+        }
+        let (callsign, controller, instruction) = match model
+            .speak(
+                &job.aircraft,
+                &job.traffic,
+                crate::agents::AgentContext {
+                    recent: &job.recent,
+                    pilot: None,
+                    runway_occupancy: job.runway_occupancy.as_deref(),
+                },
+                None,
+                false,
+                job.agent_mode,
+            )
+            .await
+        {
+            Ok(Some(t)) => t,
+            Ok(None) => continue,
+            Err(e) => {
+                radio_error(&app, job.generation, &e.to_string()).await;
+                continue;
+            }
+        };
+        let Some(selected) = job
+            .traffic
+            .iter()
+            .find(|a| a.observation.callsign == callsign)
+            .cloned()
+        else {
+            continue;
+        };
+        let job = Job {
+            aircraft: selected,
+            ..job
+        };
+        if !active(&app, &job).await {
+            continue;
+        }
+        if !publish(&app, &job, "controller", &controller, speech.as_ref()).await {
+            continue;
+        }
+        if !active(&app, &job).await {
+            continue;
+        }
+        let (pilot, pilot_recent) = {
+            let s = app.inner.lock().await;
+            if s.mode == "departure" && s.generation == job.generation {
+                (
+                    s.world.pilot.clone(),
+                    s.world
+                        .pilot_conversation
+                        .iter()
+                        .rev()
+                        .take(6)
+                        .cloned()
+                        .collect::<Vec<_>>(),
+                )
+            } else {
+                (
+                    None,
+                    job.recent
+                        .iter()
+                        .filter(|t| t.callsign == job.aircraft.observation.callsign)
+                        .cloned()
+                        .collect(),
+                )
+            }
+        };
+        match model
+            .speak(
+                &job.aircraft,
+                &job.traffic,
+                crate::agents::AgentContext {
+                    recent: &pilot_recent,
+                    pilot: pilot.as_ref(),
+                    runway_occupancy: job.runway_occupancy.as_deref(),
+                },
+                Some(&controller),
+                true,
+                job.agent_mode,
+            )
+            .await
+        {
+            Ok(Some((_, t, _))) => {
+                if !publish(&app, &job, "pilot", &t, speech.as_ref()).await {
+                    continue;
+                }
+                if let Some(instruction) = instruction {
+                    let mut s = app.inner.lock().await;
+                    if matches!(instruction, crate::agents::Instruction::Takeoff)
+                        && s.mode == "departure"
+                        && s.playing
+                        && s.generation == job.generation
+                        && s.world.departure_started_at.is_none()
+                        && job.aircraft.observation.icao24 == "sim-departure-0"
+                    {
+                        if let Some(id) = &s.world.departure_id {
+                            if let Err(error) = app
+                                .store
+                                .event(
+                                    id,
+                                    s.tick,
+                                    "takeoff_clearance_accepted",
+                                    serde_json::json!({"runway":"10L","source":"simulation"}),
+                                    None,
+                                    None,
+                                )
+                                .await
+                            {
+                                tracing::error!(%error, "departure clearance event failed");
+                                s.playing = false;
+                                s.status = "Flight storage unavailable · simulation paused".into();
+                                app.emit(&s.snapshot());
+                                continue;
+                            }
+                        }
+                        s.world.departure_started_at = Some(s.tick);
+                        app.emit(&s.snapshot());
+                    }
+                    if s.mode == "simulation" && s.playing && s.generation == job.generation {
+                        if let Some(index) = s.world.active_flights.iter().position(|f| {
+                            f.arrival.observation().icao24 == job.aircraft.observation.icao24
+                        }) {
+                            let id = s.world.active_flights[index].id.clone();
+                            let (kind, details, heading, altitude) = match instruction {
+                                crate::agents::Instruction::Heading(h) => (
+                                    "heading_assigned",
+                                    serde_json::json!({"heading_deg_true":h}),
+                                    Some(h),
+                                    None,
+                                ),
+                                crate::agents::Instruction::Takeoff => (
+                                    "takeoff_clearance_accepted",
+                                    serde_json::json!({"runway":"10L", "source":"simulation"}),
+                                    None,
+                                    None,
+                                ),
+                                crate::agents::Instruction::Altitude(a) => (
+                                    "altitude_assigned",
+                                    serde_json::json!({"altitude_ft":a}),
+                                    None,
+                                    Some(a),
+                                ),
+                            };
+                            if let Err(error) = app
+                                .store
+                                .event(&id, s.tick, kind, details, heading, altitude)
+                                .await
+                            {
+                                tracing::error!(%error, "flight event failed");
+                                s.playing = false;
+                                s.status = "Flight storage unavailable · simulation paused".into();
+                                app.emit(&s.snapshot());
+                                continue;
+                            }
+                            match instruction {
+                                crate::agents::Instruction::Heading(h) => {
+                                    s.world.active_flights[index].arrival.set_heading(h)
+                                }
+                                crate::agents::Instruction::Altitude(a) => {
+                                    s.world.active_flights[index].arrival.set_altitude(a)
+                                }
+                                crate::agents::Instruction::Takeoff => unreachable!(),
+                            }
+                            app.emit(&s.snapshot());
+                        }
+                    }
+                }
+            }
+            Ok(None) => {}
+            Err(e) => radio_error(&app, job.generation, &e.to_string()).await,
+        }
+        next_exchange = Instant::now() + spacing;
+    }
+}
+async fn cockpit_loop(
+    app: App,
+    mut jobs: mpsc::Receiver<CockpitJob>,
+    model: Option<Model>,
+    speech: Option<Speech>,
+) {
+    while let Some(job) = jobs.recv().await {
+        let Some(model) = &model else { continue };
+        {
+            let s = app.inner.lock().await;
+            if s.mode != "departure"
+                || s.generation != job.generation
+                || s.world.departure_id.as_deref() != Some(&job.flight_id)
+            {
+                continue;
+            }
+        }
+        let text = match model
+            .cockpit_speak(&job.aircraft, &job.pilot, &job.radio, &job.cockpit)
+            .await
+        {
+            Ok(Some(text)) => text,
+            Ok(None) => continue,
+            Err(error) => {
+                tracing::warn!(%error,"cockpit generation failed");
+                continue;
+            }
+        };
+        let id = uuid::Uuid::new_v4().to_string();
+        let (audio_url, audio_status) = match &speech {
+            Some(tts) => match tts.synthesize(&id, &text, true, false).await {
+                Ok(url) => (Some(url), "ready"),
+                Err(error) => {
+                    tracing::warn!(%error,"cockpit speech failed");
+                    (None, "unavailable")
+                }
+            },
+            None => (None, "unconfigured"),
+        };
+        let mut s = app.inner.lock().await;
+        if s.mode != "departure"
+            || s.generation != job.generation
+            || s.world.departure_id.as_deref() != Some(&job.flight_id)
+        {
+            continue;
+        }
+        let line = CockpitTransmission {
+            id,
+            flight_id: job.flight_id.clone(),
+            pilot_id: job.pilot.id.clone(),
+            callsign: job.aircraft.observation.callsign.clone(),
+            event: "initial climb".into(),
+            text,
+            audio_url,
+            audio_status: audio_status.into(),
+        };
+        let details = match serde_json::to_value(&line) {
+            Ok(v) => v,
+            Err(error) => {
+                tracing::warn!(%error,"cockpit serialization failed");
+                continue;
+            }
+        };
+        if let Err(error) = app
+            .store
+            .event(
+                &job.flight_id,
+                s.tick,
+                "cockpit_transmission",
+                details,
+                None,
+                None,
+            )
+            .await
+        {
+            tracing::error!(%error,"cockpit history failed");
+            s.playing = false;
+            s.status = "Flight storage unavailable · simulation paused".into();
+            app.emit(&s.snapshot());
+            continue;
+        }
+        s.world.cockpit_conversation.push(line);
+        if s.world.cockpit_conversation.len() > 100 {
+            s.world.cockpit_conversation.remove(0);
+        }
+        let snapshot = s.snapshot();
+        if !s.playing {
+            if let Some(last) = s.frames.last_mut() {
+                *last = snapshot.clone();
+            }
+        }
+        drop(s);
+        app.emit(&snapshot);
+    }
+}
+async fn active(app: &App, job: &Job) -> bool {
+    let s = app.inner.lock().await;
+    s.mode != "replay"
+        && s.generation == job.generation
+        && s.playing
+        && (if s.mode == "replay_ai" {
+            s.snapshot().aircraft
+        } else {
+            s.world.tracker.aircraft()
+        })
+        .iter()
+        .any(|a| a.observation.icao24 == job.aircraft.observation.icao24)
+        && (s.mode == "replay_ai"
+            || job.aircraft.observation.source != "opensky"
+            || unix_now().saturating_sub(job.aircraft.observation.observed_at) <= 90)
+}
+async fn radio_error(app: &App, generation: u64, error: &str) {
+    tracing::warn!(error=%error,"simulated radio unavailable");
+    let mut s = app.inner.lock().await;
+    if s.generation == generation && s.mode != "replay" {
+        s.status = "AI radio unavailable · check server configuration".into();
+    }
+}
+async fn publish(app: &App, job: &Job, speaker: &str, text: &str, speech: Option<&Speech>) -> bool {
+    let id = uuid::Uuid::new_v4().to_string();
+    let (audio_url, audio_status) = match speech {
+        Some(tts) => match tts.synthesize(&id, text, speaker == "pilot", true).await {
+            Ok(url) => (Some(url), "ready"),
+            Err(e) => {
+                tracing::warn!(error=%e,"speech unavailable");
+                (None, "unavailable")
+            }
+        },
+        None => (None, "unconfigured"),
+    };
+    let mut s = app.inner.lock().await;
+    if s.generation != job.generation
+        || s.mode == "replay"
+        || !s.playing
+        || (s.mode == "simulation"
+            && !s
+                .world
+                .active_flights
+                .iter()
+                .any(|f| f.arrival.observation().icao24 == job.aircraft.observation.icao24))
+    {
+        return false;
+    }
+    if s.mode == "departure" {
+        if let Some(flight_id) = &s.world.departure_id {
+            if let Err(error) = app.store.event(flight_id, s.tick, "radio_transmission", serde_json::json!({"id":id,"speaker":speaker,"callsign":job.aircraft.observation.callsign,"text":text,"audio_url":audio_url,"audio_status":audio_status}), None, None).await {
+                tracing::error!(%error, "departure radio event failed"); s.playing=false; s.status="Flight storage unavailable · simulation paused".into(); app.emit(&s.snapshot()); return false;
+            }
+        }
+    }
+    if s.mode == "simulation" {
+        if let Some(flight_id) = s
+            .world
+            .active_flights
+            .iter()
+            .find(|f| f.arrival.observation().icao24 == job.aircraft.observation.icao24)
+            .map(|f| f.id.clone())
+        {
+            if let Err(error) = app.store.event(&flight_id, s.tick, "radio_transmission", serde_json::json!({"id":id,"speaker":speaker,"callsign":job.aircraft.observation.callsign,"text":text,"audio_url":audio_url,"audio_status":audio_status}), None, None).await {
+                tracing::error!(%error, "flight event failed");
+                s.playing = false;
+                s.status = "Flight storage unavailable · simulation paused".into();
+                app.emit(&s.snapshot());
+                return false;
+            }
+        }
+    }
+    let transmission = Transmission {
+        id,
+        speaker: speaker.into(),
+        callsign: job.aircraft.observation.callsign.clone(),
+        text: text.into(),
+        audio_url,
+        audio_status: audio_status.into(),
+    };
+    if s.mode == "departure" {
+        s.world.pilot_conversation.push(transmission.clone());
+        if s.world.pilot_conversation.len() > 100 {
+            s.world.pilot_conversation.remove(0);
+        }
+    }
+    s.transmissions.push(transmission);
+    if s.transmissions.len() > 30 {
+        s.transmissions.remove(0);
+    }
+    let snapshot = s.snapshot();
+    drop(s);
+    app.emit(&snapshot);
+    true
+}
+async fn flights(State(app): State<App>) -> impl IntoResponse {
+    match app.store.list().await {
+        Ok(flights) => axum::Json(flights).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+async fn flight_events(State(app): State<App>, Path(id): Path<String>) -> impl IntoResponse {
+    match app.store.events(&id).await {
+        Ok(Some(events)) => axum::Json(events).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+async fn index() -> impl IntoResponse {
+    match Page.render() {
+        Ok(page) => Html(page).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+async fn state(State(app): State<App>) -> impl IntoResponse {
+    let s = app.inner.lock().await;
+    axum::Json(serde_json::json!({"airport":s.world.airport,"snapshot":s.snapshot()}))
+}
+async fn stream(
+    State(app): State<App>,
+) -> Sse<impl tokio_stream::Stream<Item = Result<Event, Infallible>>> {
+    let stream = BroadcastStream::new(app.events.subscribe())
+        .filter_map(|item| item.ok())
+        .map(|s| Ok(Event::default().data(s)));
+    Sse::new(stream).keep_alive(axum::response::sse::KeepAlive::default())
+}
+async fn control(State(app): State<App>, Path(command): Path<String>) -> impl IntoResponse {
+    match command.as_str() {
+        "start" => {
+            let mut s = app.inner.lock().await;
+            s.playing = true;
+        }
+        "pause" => {
+            let mut s = app.inner.lock().await;
+            s.playing = false;
+        }
+        "reset" => {
+            let mut s = app.inner.lock().await;
+            let new_arrival = crate::simulation::Arrival::new();
+            let flight_id = if s.source_mode == "simulation" {
+                let id = uuid::Uuid::new_v4().to_string();
+                if app
+                    .store
+                    .create(
+                        &id,
+                        new_arrival.observation(),
+                        Some(crate::scenario::ARRIVALS[0]),
+                    )
+                    .await
+                    .is_err()
+                {
+                    return (StatusCode::INTERNAL_SERVER_ERROR, "Could not create flight")
+                        .into_response();
+                }
+                Some(id)
+            } else {
+                None
+            };
+            let (departure_id, pilot) = if s.source_mode == "departure" {
+                let id = uuid::Uuid::new_v4().to_string();
+                let frame = crate::departure::frame(&s.world.airport.runways[0], 0);
+                let pilot = crate::world::PilotIdentity {
+                    id: uuid::Uuid::new_v4().to_string(),
+                    flight_id: id.clone(),
+                };
+                if app
+                    .store
+                    .create_departure(&id, &frame.observation, &pilot.id)
+                    .await
+                    .is_err()
+                {
+                    return (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "Could not create departure",
+                    )
+                        .into_response();
+                }
+                (Some(id), Some(pilot))
+            } else {
+                (None, None)
+            };
+            s.world.pilot = pilot;
+            s.world.pilot_conversation.clear();
+            s.world.cockpit_conversation.clear();
+            s.world.departure_id = departure_id;
+            s.world.departure_frame = None;
+            s.world.departure_started_at = None;
+            if s.source_mode == "departure" {
+                s.world.schedule = crate::scenario::departure_board("scheduled");
+            }
+            s.world.active_flights = flight_id
+                .map(|id| {
+                    vec![crate::world::ActiveFlight {
+                        id,
+                        plan_index: 0,
+                        started: 0,
+                        arrival: new_arrival,
+                    }]
+                })
+                .unwrap_or_default();
+            s.next_plan = if s.source_mode == "simulation" { 1 } else { 0 };
+            if s.source_mode == "simulation" {
+                s.world.schedule = crate::scenario::board(1, &[0]);
+            }
+            s.generation += 1;
+            s.tick = 0;
+            s.mode = s.source_mode.clone();
+            s.world.tracker = Tracker::with_max_age(s.live_max_age);
+            s.transmissions.clear();
+            s.frames.clear();
+            s.playing = true;
+            s.status = s.configured_status.clone();
+        }
+        "save" => {
+            let (recording, filename) = {
+                let s = app.inner.lock().await;
+                (
+                    Recording {
+                        version: 1,
+                        airport: s.world.airport.clone(),
+                        frames: s.frames.clone(),
+                    },
+                    if s.mode == "replay_ai" {
+                        "derived-session.json"
+                    } else {
+                        "session.json"
+                    },
+                )
+            };
+            if recording.frames.is_empty() {
+                return (StatusCode::BAD_REQUEST, "Nothing to save").into_response();
+            }
+            let bytes = match serde_json::to_vec(&recording) {
+                Ok(v) => v,
+                Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+            };
+            if tokio::fs::write(app.data.join(filename), bytes)
+                .await
+                .is_err()
+            {
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            }
+        }
+        "replay" | "imagine" => {
+            match tokio::fs::metadata(app.data.join("session.json")).await {
+                Ok(m) if m.len() <= 20_000_000 => {}
+                _ => return (StatusCode::NOT_FOUND, "No saved session").into_response(),
+            }
+            let bytes = match tokio::fs::read(app.data.join("session.json")).await {
+                Ok(v) if v.len() <= 20_000_000 => v,
+                _ => return (StatusCode::NOT_FOUND, "No saved session").into_response(),
+            };
+            let record: Recording = match serde_json::from_slice(&bytes) {
+                Ok(v) => v,
+                Err(_) => return StatusCode::BAD_REQUEST.into_response(),
+            };
+            if record.version != 1
+                || record.frames.is_empty()
+                || record.frames.len() > 3600
+                || record.airport.icao != "KPDX"
+            {
+                return StatusCode::BAD_REQUEST.into_response();
+            }
+            let mut s = app.inner.lock().await;
+            s.generation += 1;
+            s.replay = record.frames;
+            s.replay_index = 0;
+            s.world.airport = record.airport;
+            s.mode = if command == "imagine" {
+                "replay_ai"
+            } else {
+                "replay"
+            }
+            .into();
+            s.frames.clear();
+            s.transmissions.clear();
+            s.status = if command == "imagine" {
+                format!("Recorded traffic · {}", s.configured_status)
+            } else {
+                "Exact recorded replay".into()
+            };
+            s.playing = true;
+        }
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    }
+    let snapshot = app.inner.lock().await.snapshot();
+    app.emit(&snapshot);
+    StatusCode::NO_CONTENT.into_response()
+}
+pub fn router(app: App) -> Router {
+    let audio = app.data.join("audio");
+    Router::new()
+        .route("/", get(index))
+        .route("/state", get(state))
+        .route("/flights", get(flights))
+        .route("/flights/{id}/events", get(flight_events))
+        .route("/events", get(stream))
+        .route("/control/{command}", post(control))
+        .nest_service("/static", ServeDir::new("web"))
+        .nest_service("/audio", ServeDir::new(audio))
+        .with_state(app)
+}

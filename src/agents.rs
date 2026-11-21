@@ -1,0 +1,332 @@
+use crate::domain::{Aircraft, Transmission};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::time::Duration;
+
+#[derive(Clone)]
+pub struct Model {
+    client: reqwest::Client,
+    endpoint: String,
+    model: String,
+    key: Option<String>,
+}
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Reply {
+    speak: bool,
+    callsign: String,
+    text: String,
+    #[serde(default)]
+    heading: Option<u16>,
+    #[serde(default)]
+    altitude_ft: Option<u16>,
+    #[serde(default)]
+    takeoff_clearance: bool,
+    #[serde(default)]
+    acknowledged: bool,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum AgentMode {
+    Shadow,
+    Simulation,
+    Departure,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum Instruction {
+    Heading(u16),
+    Altitude(u16),
+    Takeoff,
+}
+pub struct AgentContext<'a> {
+    pub recent: &'a [Transmission],
+    pub pilot: Option<&'a crate::world::PilotIdentity>,
+    pub runway_occupancy: Option<&'a str>,
+}
+impl Model {
+    pub fn from_env() -> anyhow::Result<Option<Self>> {
+        let endpoint = match std::env::var("SHADOW_LLM_ENDPOINT") {
+            Ok(v) if !v.is_empty() => v,
+            _ => return Ok(None),
+        };
+        let url = reqwest::Url::parse(&endpoint)?;
+        anyhow::ensure!(
+            url.scheme() == "https"
+                || (url.scheme() == "http"
+                    && matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"))),
+            "LLM endpoint must use HTTPS or loopback HTTP"
+        );
+        anyhow::ensure!(
+            url.username().is_empty()
+                && url.password().is_none()
+                && url.query().is_none()
+                && url.fragment().is_none(),
+            "invalid endpoint"
+        );
+        let model = std::env::var("SHADOW_LLM_MODEL")?;
+        anyhow::ensure!(!model.trim().is_empty(), "model is empty");
+        Ok(Some(Self {
+            client: reqwest::Client::builder()
+                .timeout(Duration::from_secs(45))
+                .build()?,
+            endpoint,
+            model,
+            key: std::env::var("SHADOW_LLM_KEY").ok(),
+        }))
+    }
+    pub async fn speak(
+        &self,
+        aircraft: &Aircraft,
+        traffic: &[Aircraft],
+        context: AgentContext<'_>,
+        previous: Option<&str>,
+        pilot: bool,
+        mode: AgentMode,
+    ) -> anyhow::Result<Option<(String, String, Option<Instruction>)>> {
+        let instruction = if pilot && matches!(mode, AgentMode::Departure) {
+            include_str!("../prompts/departure-pilot.txt")
+        } else if pilot {
+            include_str!("../prompts/pilot.txt")
+        } else if matches!(mode, AgentMode::Simulation) {
+            include_str!("../prompts/simulation-controller.txt")
+        } else if matches!(mode, AgentMode::Departure) {
+            include_str!("../prompts/departure-controller.txt")
+        } else {
+            include_str!("../prompts/controller.txt")
+        };
+        let input = json!({"airport":"KPDX","aircraft":if pilot { Some(aircraft) } else { None },"traffic":if pilot { &[][..] } else { traffic },"recent_simulated_transmissions":context.recent,"pilot_identity":if pilot { context.pilot } else { None },"runway_occupancy":context.runway_occupancy,"event":"Periodic traffic assessment","controller_transmission":previous});
+        let reply = self.complete(instruction, input).await?;
+        if pilot {
+            anyhow::ensure!(
+                reply.heading.is_none() && reply.altitude_ft.is_none() && !reply.takeoff_clearance,
+                "pilot returned an instruction"
+            );
+            if matches!(mode, AgentMode::Departure) {
+                anyhow::ensure!(
+                    reply.acknowledged
+                        && reply
+                            .text
+                            .to_ascii_lowercase()
+                            .contains("cleared for takeoff"),
+                    "invalid takeoff acknowledgement"
+                );
+            } else {
+                anyhow::ensure!(!reply.acknowledged, "unexpected acknowledgement field");
+            }
+            Ok(validate(&reply, &aircraft.observation.callsign)?
+                .map(|text| (reply.callsign, text, None)))
+        } else if !reply.speak {
+            anyhow::ensure!(
+                reply.callsign.is_empty()
+                    && reply.text.is_empty()
+                    && reply.heading.is_none()
+                    && reply.altitude_ft.is_none()
+                    && !reply.takeoff_clearance
+                    && !reply.acknowledged,
+                "silent response contains speech"
+            );
+            Ok(None)
+        } else {
+            let target = traffic
+                .iter()
+                .find(|a| {
+                    a.observation.callsign_reported && a.observation.callsign == reply.callsign
+                })
+                .ok_or_else(|| anyhow::anyhow!("controller selected an unknown callsign"))?;
+            anyhow::ensure!(
+                !reply.acknowledged,
+                "controller cannot acknowledge for pilot"
+            );
+            let action = if matches!(mode, AgentMode::Departure) {
+                anyhow::ensure!(
+                    reply.takeoff_clearance
+                        && reply.heading.is_none()
+                        && reply.altitude_ft.is_none()
+                        && reply
+                            .text
+                            .to_ascii_lowercase()
+                            .contains("cleared for takeoff")
+                        && target.observation.on_ground == Some(true)
+                        && !target.takeoff_cleared,
+                    "invalid takeoff clearance"
+                );
+                Some(Instruction::Takeoff)
+            } else if matches!(mode, AgentMode::Simulation) {
+                anyhow::ensure!(!reply.takeoff_clearance, "takeoff clearance not available");
+                let number_is_spoken = |value: u16| {
+                    reply
+                        .text
+                        .split(|c: char| !c.is_ascii_digit())
+                        .any(|token| token == value.to_string())
+                };
+                match (reply.heading, reply.altitude_ft) {
+                    (Some(h), None) if (1..=360).contains(&h) && number_is_spoken(h) => {
+                        Some(Instruction::Heading(h))
+                    }
+                    (None, Some(a))
+                        if (1000..=18000).contains(&a) && a % 100 == 0 && number_is_spoken(a) =>
+                    {
+                        Some(Instruction::Altitude(a))
+                    }
+                    _ => anyhow::bail!("invalid or inconsistent simulated instruction"),
+                }
+            } else {
+                anyhow::ensure!(
+                    reply.heading.is_none()
+                        && reply.altitude_ft.is_none()
+                        && !reply.takeoff_clearance,
+                    "actions only supported in simulation"
+                );
+                None
+            };
+            Ok(validate(&reply, &target.observation.callsign)?
+                .map(|text| (reply.callsign, text, action)))
+        }
+    }
+    pub async fn cockpit_speak(
+        &self,
+        aircraft: &Aircraft,
+        pilot: &crate::world::PilotIdentity,
+        recent_radio: &[Transmission],
+        recent_cockpit: &[crate::domain::CockpitTransmission],
+    ) -> anyhow::Result<Option<String>> {
+        let input = json!({"aircraft":aircraft,"pilot_identity":pilot,"event":"initial climb","recent_radio":recent_radio,"recent_cockpit":recent_cockpit});
+        let reply = self
+            .complete(include_str!("../prompts/cockpit-pilot.txt"), input)
+            .await?;
+        anyhow::ensure!(
+            reply.heading.is_none()
+                && reply.altitude_ft.is_none()
+                && !reply.takeoff_clearance
+                && !reply.acknowledged,
+            "cockpit reply contains an action"
+        );
+        validate_cockpit(&reply, &aircraft.observation.callsign)
+    }
+    async fn complete(&self, instruction: &str, input: Value) -> anyhow::Result<Reply> {
+        let mut request=self.client.post(&self.endpoint).json(&json!({"model":self.model,"temperature":0.7,"max_tokens":180,"messages":[{"role":"system","content":instruction},{"role":"user","content":input.to_string()}]}));
+        if let Some(key) = &self.key {
+            request = request.bearer_auth(key);
+        }
+        let mut response = request.send().await?.error_for_status()?;
+        anyhow::ensure!(
+            response.content_length().unwrap_or(0) <= 65536,
+            "model response too large"
+        );
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await? {
+            anyhow::ensure!(
+                bytes.len().saturating_add(chunk.len()) <= 65536,
+                "model response too large"
+            );
+            bytes.extend_from_slice(&chunk);
+        }
+        let body: Value = serde_json::from_slice(&bytes)?;
+        let content = body["choices"][0]["message"]["content"]
+            .as_str()
+            .ok_or_else(|| anyhow::anyhow!("model response missing content"))?;
+        Ok(serde_json::from_str(content.trim())?)
+    }
+}
+fn validate_cockpit(reply: &Reply, callsign: &str) -> anyhow::Result<Option<String>> {
+    anyhow::ensure!(reply.callsign == callsign, "cockpit reply changed callsign");
+    if !reply.speak {
+        anyhow::ensure!(
+            reply.text.trim().is_empty(),
+            "silent cockpit response contains speech"
+        );
+        return Ok(None);
+    }
+    let text = reply.text.trim();
+    anyhow::ensure!(
+        !text.is_empty()
+            && text.len() <= 300
+            && !text.chars().any(char::is_control)
+            && !text.to_ascii_lowercase().contains("gear"),
+        "invalid cockpit remark or unsupported gear claim"
+    );
+    Ok(Some(text.into()))
+}
+fn validate(reply: &Reply, callsign: &str) -> anyhow::Result<Option<String>> {
+    anyhow::ensure!(reply.callsign == callsign, "model changed callsign");
+    if !reply.speak {
+        anyhow::ensure!(
+            reply.text.trim().is_empty(),
+            "silent response contains speech"
+        );
+        return Ok(None);
+    }
+    let text = reply.text.trim();
+    anyhow::ensure!(
+        !text.is_empty()
+            && text.len() <= 300
+            && !text.chars().any(char::is_control)
+            && text.contains(callsign),
+        "invalid transmission"
+    );
+    Ok(Some(text.into()))
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn cockpit_rejects_unmodelled_gear_claims() {
+        let mut reply = Reply {
+            speak: true,
+            callsign: "ONE".into(),
+            text: "Positive rate, gear up".into(),
+            heading: None,
+            altitude_ft: None,
+            takeoff_clearance: false,
+            acknowledged: false,
+        };
+        assert!(validate_cockpit(&reply, "ONE").is_err());
+        reply.text = "Positive rate.".into();
+        assert_eq!(
+            validate_cockpit(&reply, "ONE").unwrap().as_deref(),
+            Some("Positive rate.")
+        );
+    }
+    #[test]
+    fn rejects_wrong_callsign_and_empty_speech() {
+        assert!(validate(
+            &Reply {
+                speak: true,
+                callsign: "OTHER".into(),
+                text: "OTHER hello".into(),
+                heading: None,
+                altitude_ft: None,
+                takeoff_clearance: false,
+                acknowledged: false
+            },
+            "ONE"
+        )
+        .is_err());
+        assert!(validate(
+            &Reply {
+                speak: true,
+                callsign: "ONE".into(),
+                text: "".into(),
+                heading: None,
+                altitude_ft: None,
+                takeoff_clearance: false,
+                acknowledged: false
+            },
+            "ONE"
+        )
+        .is_err());
+        assert!(validate(
+            &Reply {
+                speak: false,
+                callsign: "ONE".into(),
+                text: "".into(),
+                heading: None,
+                altitude_ft: None,
+                takeoff_clearance: false,
+                acknowledged: false
+            },
+            "ONE"
+        )
+        .unwrap()
+        .is_none());
+    }
+}
