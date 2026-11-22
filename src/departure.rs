@@ -5,6 +5,17 @@ use crate::domain::{Observation, Runway};
 #[derive(Clone)]
 pub struct OpenApDeparture {
     rows: Vec<openap_rs::ClimbRow>,
+    requested_aircraft: String,
+    resolved_aircraft: String,
+}
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum TrajectorySource {
+    Scripted,
+    Openap {
+        requested_aircraft: String,
+        resolved_aircraft: String,
+    },
 }
 impl OpenApDeparture {
     pub fn from_data(path: &std::path::Path, aircraft: &str) -> anyhow::Result<Self> {
@@ -21,7 +32,17 @@ impl OpenApDeparture {
             rows.last().is_some_and(|r| r.altitude_m >= 1000.0),
             "OpenAP climb did not reach the simulation exit altitude"
         );
-        Ok(Self { rows })
+        Ok(Self {
+            rows,
+            requested_aircraft: wrap.requested_type.clone(),
+            resolved_aircraft: wrap.resolved_type.clone(),
+        })
+    }
+    pub fn source(&self) -> TrajectorySource {
+        TrajectorySource::Openap {
+            requested_aircraft: self.requested_aircraft.clone(),
+            resolved_aircraft: self.resolved_aircraft.clone(),
+        }
     }
     pub fn frame(&self, runway: &Runway, seconds: u64, cleared: bool) -> Frame {
         let idx = usize::try_from(seconds)
@@ -164,6 +185,8 @@ mod tests {
             segment,
         };
         let profile = OpenApDeparture {
+            requested_aircraft: "a320".into(),
+            resolved_aircraft: "a320".into(),
             rows: vec![
                 row(0.0, 0.0, 0.0, 0.0, 0.0, None),
                 row(1.0, 10.0, 0.0, 20.0, 0.0, Some(ClimbSegment::Takeoff)),

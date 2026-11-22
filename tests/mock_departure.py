@@ -51,6 +51,8 @@ def run_case(mode):
             with urllib.request.urlopen(base+path,timeout=2) as r:return json.load(r)
         try:
             start=wait_for(lambda:(s if (s:=get('/state')['snapshot'])['aircraft'] else None))
+            expected_trajectory = {'kind':'openap', 'requested_aircraft':'a320', 'resolved_aircraft':'a320'} if env.get('SHADOW_OPENAP_DATA_DIR') else {'kind':'scripted'}
+            assert start['trajectory']==expected_trajectory
             flight_id=start['flight_id']; assert flight_id
             assert start['schedule']['flights'][0]['direction']=='departure'
             if mode!='ok':
@@ -70,6 +72,7 @@ def run_case(mode):
                 assert cockpit['text']=='Positive rate.' and cockpit['audio_status']=='unconfigured'
                 assert not any(t['text']=='Positive rate.' for t in get('/state')['snapshot']['transmissions'])
                 events=get('/flights/'+flight_id+'/events')
+                assert events[0]['details']['trajectory']==expected_trajectory
                 assert [e['kind'] for e in events].count('cockpit_transmission')==1
                 phases=[e['details']['phase'] for e in events if e['kind']=='departure_phase']
                 assert phases==['on runway','takeoff roll','initial climb','climb out','departure complete']
@@ -94,10 +97,12 @@ def run_case(mode):
                 request=urllib.request.Request(base+'/control/reset',data=b'',method='POST')
                 with urllib.request.urlopen(request,timeout=5) as response: assert response.status==204
                 fresh=get('/state')['snapshot']
+                assert fresh['trajectory']==expected_trajectory
                 assert fresh['flight_id']!=flight_id and fresh['generation']>done['generation'] and fresh['playing']
                 assert get('/flights/'+flight_id+'/events')==events
                 new_events=get('/flights/'+fresh['flight_id']+'/events')
                 assert new_events[0]['details']['pilot_id']!=pilot_id
+                assert new_events[0]['details']['trajectory']==expected_trajectory
         finally:
             child.terminate()
             try:child.wait(timeout=5)

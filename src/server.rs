@@ -125,6 +125,17 @@ impl Sim {
             }
         }
         Snapshot {
+            trajectory: if self.mode == "departure" {
+                Some(
+                    self.openap_departure
+                        .as_ref()
+                        .map_or(crate::departure::TrajectorySource::Scripted, |profile| {
+                            profile.source()
+                        }),
+                )
+            } else {
+                None
+            },
             cockpit_transmissions: if self.mode == "departure" {
                 self.world.cockpit_conversation.clone()
             } else {
@@ -222,7 +233,16 @@ impl App {
                 flight_id: id.clone(),
             };
             store
-                .create_departure(&id, &frame.observation, &pilot.id)
+                .create_departure(
+                    &id,
+                    &frame.observation,
+                    &pilot.id,
+                    openap_departure
+                        .as_ref()
+                        .map_or(crate::departure::TrajectorySource::Scripted, |profile| {
+                            profile.source()
+                        }),
+                )
                 .await?;
             (Some(id), Some(pilot))
         } else {
@@ -1139,7 +1159,16 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
                 };
                 if app
                     .store
-                    .create_departure(&id, &frame.observation, &pilot.id)
+                    .create_departure(
+                        &id,
+                        &frame.observation,
+                        &pilot.id,
+                        s.openap_departure
+                            .as_ref()
+                            .map_or(crate::departure::TrajectorySource::Scripted, |profile| {
+                                profile.source()
+                            }),
+                    )
                     .await
                     .is_err()
                 {

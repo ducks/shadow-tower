@@ -82,6 +82,7 @@ impl Store {
         id: &str,
         observation: &Observation,
         pilot_id: &str,
+        trajectory: crate::departure::TrajectorySource,
     ) -> anyhow::Result<()> {
         let id = id.to_owned();
         let obs = observation.clone();
@@ -89,7 +90,7 @@ impl Store {
         self.run(move |conn| {
             let tx=conn.transaction()?;
             tx.execute("INSERT INTO flights(id,callsign,source,tick,observation,assigned_heading) VALUES (?1,?2,'simulation',0,?3,NULL)",params![id,obs.callsign,serde_json::to_string(&obs)?])?;
-            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,0,'flight_created',?2)",params![id,serde_json::json!({"source":"simulation","basis":"scripted runway departure","pilot_id":pilot_id}).to_string()])?;
+            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,0,'flight_created',?2)",params![id,serde_json::json!({"source":"simulation","basis":"simulated runway departure","pilot_id":pilot_id,"trajectory":trajectory}).to_string()])?;
             tx.commit()?; Ok(())
         }).await
     }
@@ -218,6 +219,46 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn departure_trajectory_is_persisted_with_flight_creation() {
+        use crate::departure::TrajectorySource;
+        let path = std::env::temp_dir().join(format!(
+            "shadow-provenance-{}.sqlite3",
+            uuid::Uuid::new_v4()
+        ));
+        let obs = crate::simulation::Arrival::new().observation().clone();
+        let store = Store::open(&path).await.unwrap();
+        store
+            .create_departure(
+                "openap",
+                &obs,
+                "pilot",
+                TrajectorySource::Openap {
+                    requested_aircraft: "a320".into(),
+                    resolved_aircraft: "a320".into(),
+                },
+            )
+            .await
+            .unwrap();
+        store
+            .create_departure("scripted", &obs, "pilot-2", TrajectorySource::Scripted)
+            .await
+            .unwrap();
+        drop(store);
+        let reopened = Store::open(&path).await.unwrap();
+        let openap = reopened.events("openap").await.unwrap().unwrap();
+        assert_eq!(
+            openap[0].details["trajectory"],
+            serde_json::json!({"kind":"openap", "requested_aircraft":"a320", "resolved_aircraft":"a320"})
+        );
+        let scripted = reopened.events("scripted").await.unwrap().unwrap();
+        assert_eq!(
+            scripted[0].details["trajectory"],
+            serde_json::json!({"kind":"scripted"})
+        );
+        drop(reopened);
+        std::fs::remove_file(path).unwrap();
+    }
     #[tokio::test]
     async fn persists_flight_checkpoints_and_ordered_events() {
         let path =
