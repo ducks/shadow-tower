@@ -1,6 +1,24 @@
 //! A deliberately sparse synthetic sample inspired by PDX's October 2025 morning arrival wave.
 use crate::schedule::{Board, Flight};
 
+/// Session choice; all choices use the common session-start path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Selection {
+    Original,
+    ScriptedDeparture,
+    OpenapDeparture,
+}
+impl Selection {
+    pub fn from_command(command: &str) -> Option<Self> {
+        match command {
+            "scenario-original" => Some(Self::Original),
+            "scenario-scripted" => Some(Self::ScriptedDeparture),
+            "scenario-openap" => Some(Self::OpenapDeparture),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlannedArrival {
     pub callsign: &'static str,
@@ -57,7 +75,7 @@ pub fn departure_board(phase: &str) -> Board {
             status: Some(phase.into()),
         }],
         updated_at: Some(0),
-        status: "Fictional scheduled departure · AI-cleared departure · scripted path · return not simulated yet".into(),
+        status: "Fictional scheduled departure · AI-cleared departure · simulated path · return not simulated yet".into(),
     }
 }
 #[cfg(test)]

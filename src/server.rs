@@ -54,6 +54,9 @@ struct CockpitJob {
 struct Sim {
     world: crate::world::World,
     openap_departure: Option<crate::departure::OpenApDeparture>,
+    departure_uses_openap: bool,
+    original_mode: String,
+    original_uses_openap: bool,
     departure_step_seconds: u64,
     next_plan: usize,
     spawn_interval: u64,
@@ -120,15 +123,18 @@ impl Sim {
                 }
                 frame.playing = self.playing;
                 frame.generation = self.generation;
+                frame.openap_available = self.openap_departure.is_some();
                 frame.status = self.status.clone();
                 return frame;
             }
         }
         Snapshot {
+            openap_available: self.openap_departure.is_some(),
             trajectory: if self.mode == "departure" {
                 Some(
                     self.openap_departure
                         .as_ref()
+                        .filter(|_| self.departure_uses_openap)
                         .map_or(crate::departure::TrajectorySource::Scripted, |profile| {
                             profile.source()
                         }),
@@ -195,7 +201,7 @@ impl App {
         } else {
             None
         };
-        let openap_departure = if source_mode == "departure" {
+        let openap_departure = {
             match std::env::var_os("SHADOW_OPENAP_DATA_DIR") {
                 Some(path) => {
                     let aircraft =
@@ -207,9 +213,8 @@ impl App {
                 }
                 None => None,
             }
-        } else {
-            None
         };
+        let departure_uses_openap = source_mode == "departure" && openap_departure.is_some();
         let store = crate::store::Store::open(&data.join("flights.sqlite3")).await?;
         let arrival = crate::simulation::Arrival::new();
         let flight_id = if source_mode == "simulation" {
@@ -289,6 +294,9 @@ impl App {
         let app = Self {
             inner: Arc::new(Mutex::new(Sim {
                 openap_departure,
+                departure_uses_openap,
+                original_uses_openap: departure_uses_openap,
+                original_mode: source_mode.clone(),
                 world: crate::world::World::new(
                     airport,
                     departure_id,
@@ -397,7 +405,11 @@ async fn clock(app: App) {
                         .saturating_mul(s.departure_step_seconds)
                 })
                 .unwrap_or(0);
-            let mut frame = if let Some(profile) = &s.openap_departure {
+            let mut frame = if let Some(profile) = s
+                .openap_departure
+                .as_ref()
+                .filter(|_| s.departure_uses_openap)
+            {
                 profile.frame(
                     &s.world.airport.runways[0],
                     seconds,
@@ -468,7 +480,7 @@ async fn clock(app: App) {
                 .is_some_and(|frame| frame.phase == "departure complete")
             {
                 s.playing = false;
-                s.status = if s.openap_departure.is_some() {
+                s.status = if s.departure_uses_openap {
                     "OpenAP departure complete · return not yet simulated"
                 } else {
                     "Scripted departure complete · return not yet simulated"
@@ -1128,10 +1140,30 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
             let mut s = app.inner.lock().await;
             s.playing = false;
         }
-        "reset" => {
+        "reset" | "scenario-original" | "scenario-scripted" | "scenario-openap" => {
             let mut s = app.inner.lock().await;
+            let (target_mode, use_openap) =
+                match crate::scenario::Selection::from_command(&command) {
+                    Some(crate::scenario::Selection::Original) => {
+                        (s.original_mode.clone(), s.original_uses_openap)
+                    }
+                    Some(crate::scenario::Selection::ScriptedDeparture) => {
+                        ("departure".to_owned(), false)
+                    }
+                    Some(crate::scenario::Selection::OpenapDeparture)
+                        if s.openap_departure.is_some() =>
+                    {
+                        ("departure".to_owned(), true)
+                    }
+                    Some(crate::scenario::Selection::OpenapDeparture) => return (
+                        StatusCode::BAD_REQUEST,
+                        "OpenAP data is not configured. Set SHADOW_OPENAP_DATA_DIR and restart.",
+                    )
+                        .into_response(),
+                    None => (s.source_mode.clone(), s.departure_uses_openap),
+                };
             let new_arrival = crate::simulation::Arrival::new();
-            let flight_id = if s.source_mode == "simulation" {
+            let flight_id = if target_mode == "simulation" {
                 let id = uuid::Uuid::new_v4().to_string();
                 if app
                     .store
@@ -1150,7 +1182,7 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
             } else {
                 None
             };
-            let (departure_id, pilot) = if s.source_mode == "departure" {
+            let (departure_id, pilot) = if target_mode == "departure" {
                 let id = uuid::Uuid::new_v4().to_string();
                 let frame = crate::departure::frame(&s.world.airport.runways[0], 0);
                 let pilot = crate::world::PilotIdentity {
@@ -1165,6 +1197,7 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
                         &pilot.id,
                         s.openap_departure
                             .as_ref()
+                            .filter(|_| use_openap)
                             .map_or(crate::departure::TrajectorySource::Scripted, |profile| {
                                 profile.source()
                             }),
@@ -1188,7 +1221,7 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
             s.world.departure_id = departure_id;
             s.world.departure_frame = None;
             s.world.departure_started_at = None;
-            if s.source_mode == "departure" {
+            if target_mode == "departure" {
                 s.world.schedule = crate::scenario::departure_board("scheduled");
             }
             s.world.active_flights = flight_id
@@ -1201,13 +1234,15 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
                     }]
                 })
                 .unwrap_or_default();
-            s.next_plan = if s.source_mode == "simulation" { 1 } else { 0 };
-            if s.source_mode == "simulation" {
+            s.next_plan = if target_mode == "simulation" { 1 } else { 0 };
+            if target_mode == "simulation" {
                 s.world.schedule = crate::scenario::board(1, &[0]);
             }
             s.generation += 1;
             s.tick = 0;
-            s.mode = s.source_mode.clone();
+            s.source_mode = target_mode.clone();
+            s.departure_uses_openap = use_openap;
+            s.mode = target_mode;
             s.world.tracker = Tracker::with_max_age(s.live_max_age);
             s.transmissions.clear();
             s.frames.clear();

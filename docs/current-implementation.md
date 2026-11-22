@@ -24,6 +24,6 @@ Each departure creates a fresh pilot identity in the same database transaction a
 
 ## Departure scenarios and OpenAP
 
-The departure mode models one aircraft holding for an AI-generated clearance and pilot readback, then following either a scripted trajectory or a deterministic climb from the sibling `openap-rs` crate. Shadow Tower projects the OpenAP distance along a runway heading and ends the current scene at 1,000 m above its assumed runway elevation. Turns, return, landing, ground movement, and airport resource conflict resolution are not modeled. OpenAP requires a configured external data directory.
+The departure mode models one aircraft holding for an AI-generated clearance and pilot readback, then following either a scripted trajectory or a deterministic climb from the sibling `openap-rs` crate. Shadow Tower projects the OpenAP distance along a runway heading and ends the current scene at 1,000 m above its assumed runway elevation. Turns, return, landing, ground movement, and airport resource conflict resolution are not modeled. The scenario selector can switch departure types or return to the original session; OpenAP requires a configured external data directory.
 
 Flight creation records trajectory provenance and the requested and resolved aircraft types. This history and recorded snapshots support inspection and playback, but they do not yet provide deterministic action replay, a headless kernel, or a general scenario format.

@@ -42,6 +42,9 @@
   function update(snapshot) {
     if(lastMode!==snapshot.mode && snapshot.mode==='departure'){scheduleFilter='departure';document.querySelectorAll('[data-schedule]').forEach(b=>{const isSelected=b.dataset.schedule===scheduleFilter;b.classList.toggle('active',isSelected);b.setAttribute('aria-pressed',String(isSelected));});}
     if((lastMode && lastMode!==snapshot.mode) || (lastGeneration!==null && lastGeneration!==snapshot.generation)){seen.clear();queue=[];audio.pause();playing=false;activeId=null;positions.clear();} lastMode=snapshot.mode;lastGeneration=snapshot.generation;
+    const openapButton=document.querySelector('[data-scenario="openap"]');openapButton.disabled=!snapshot.openap_available;openapButton.title=snapshot.openap_available?'Start an OpenAP-backed departure':'Set SHADOW_OPENAP_DATA_DIR and restart the server to enable';
+    const selectedScenario=snapshot.mode==='departure'?(snapshot.trajectory?.kind==='openap'?'openap':'scripted'):'original';document.querySelectorAll('[data-scenario]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scenario===selectedScenario)));
+    text('#scenario-hint',snapshot.openap_available?'Starting a scenario creates a fresh flight.':'OpenAP departure requires SHADOW_OPENAP_DATA_DIR; restart after configuring it.');
     simPlaying=snapshot.playing; if(!simPlaying && playing) audio.pause(); else if(simPlaying && unlocked && playing && audio.paused) audio.play().catch(()=>{});
     currentSchedule=snapshot.schedule || {flights:[],status:'Schedule not configured'};renderSchedule();
     current=snapshot.aircraft;const chosen=current.find(a=>a.observation.icao24===selected)||current[0];const history=document.querySelector('#flight-history');history.hidden=!(['simulation','departure'].includes(snapshot.mode) && chosen?.flight_id);if(!history.hidden)history.href='/flights/'+encodeURIComponent(chosen.flight_id)+'/events';

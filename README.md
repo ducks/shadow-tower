@@ -67,6 +67,8 @@ To use the OpenAP-backed departure instead, check out `openap-rs` as a sibling o
 SHADOW_TELEMETRY=departure SHADOW_OPENAP_DATA_DIR=/path/to/openap/data cargo run
 ```
 
+The **Set the scene** selector can start either departure or return to the server’s original session; switching creates a fresh flight. The OpenAP option is available when its data directory is configured at server startup.
+
 `SHADOW_OPENAP_AIRCRAFT` selects the type (default `A320`). The Rust library generates the one-second climb rows; Shadow Tower projects their distance along the configured runway heading and ends the scene at 1,000 m above the assumed runway elevation of 10 m. The projection, runway occupancy estimate and completion height are Shadow Tower simulation behavior, not OpenAP outputs. There are no turns, return flight or landing. If no data directory is supplied, the original scripted departure remains available. At present Cargo requires the sibling `../openap-rs` checkout even when using another mode.
 
 ## Flight history

@@ -71,6 +71,8 @@ pub struct CockpitTransmission {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Snapshot {
+    #[serde(default)]
+    pub openap_available: bool,
     /// Simulated departure trajectory provenance, absent in older recordings.
     #[serde(default)]
     pub trajectory: Option<crate::departure::TrajectorySource>,
