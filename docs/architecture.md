@@ -1,21 +1,99 @@
-# Architecture
+# Shadow Tower — Architecture
 
-Shadow Tower is one Rust process. Domain structures in `domain` describe observations, inferred aircraft state, airport geometry, transmissions, and snapshots; they do not depend on the web framework or a provider. `opensky` and `schedule` isolate external data, and `traffic` maintains tracks and derives simple phase changes. Observations are retained as observations, not changed by fictional radio.
+## Status
 
-The server polls traffic independently of the radio worker. A bounded queue periodically passes a traffic snapshot and recent conversation to an OpenAI-compatible model adapter, which decides whether to speak and selects an observed aircraft. The controller can stay silent; when it speaks, a second model call generates the pilot response. Responses must reference the relevant callsign and pass validation. Optional Piper or OpenRouter speech synthesis happens in the radio worker; the browser queues completed WAV or MP3 files in order. Neither slow inference nor TTS blocks traffic ingestion. HTMX serves controls, SSE carries snapshots, and Canvas draws aircraft and interpolated motion.
+**Draft — architectural baseline.** This is the intended architecture, not a claim that every component is implemented. The [current implementation](current-implementation.md) and source code describe what works today. Reconcile architectural changes with existing functionality and avoid unnecessary rewrites.
 
-A local recording stores snapshots with aircraft, inferred state, schedule board, and radio audio references. Exact replay emits the recorded snapshots without querying models or traffic services. AI replay uses the recorded aircraft positions and generates a separate stream of new radio, without changing the input recording. The audio files are separate local artifacts, so keep the `audio` directory alongside the recording when moving it. AI replay timing and output depend on model and TTS latency; it is not deterministic generation. Exact replay preserves recorded ordering, but playback speed is currently fixed.
+## System overview
 
-Live traffic data can be stale, incomplete, or inaccurate. Arrival/departure labels are heuristics and schedule matches are tentative. The controllable-arrival mode has a simple in-memory heading and movement model; it is not a realistic flight dynamics or safety simulator. Real movement is never treated as a response to fictional instructions. A meaningful controller benchmark would need richer controlled simulation and measurable outcomes. The local server lacks authentication and must not be exposed without independent access controls.
+Seven logical subsystems form a modular monolith, not necessarily separate processes or crates:
 
-## Simulated flight persistence
+1. Simulation core
+2. Airport and aircraft models
+3. Scenario and historical data
+4. Agent runtime
+5. Communications
+6. Evaluation and replay
+7. Presentation and external interfaces
 
-Each controllable arrival gets a UUID, an independent SQLite flight row, and an ordered event history. State checkpoints and event writes run through a storage module on Tokio's blocking pool, serialized through a connection. Each heading assignment and its event are committed in one transaction before the simulated flight changes. Controller and pilot transmissions are recorded separately before display. A failed write pauses simulated movement. The database records simulated flights only; OpenSky observations remain separate immutable observations.
+```text
+Historical / synthetic data -> Scenario builder -> Simulation engine
+                                                     |          ^
+                                              Observations   Validated actions
+                                                     v          |
+                                                 Agent runtime
+                                                     |
+                                               Agent decisions
 
-History is durable across restarts, but the runtime does not yet resume an old flight or record every position as an event. A restart creates a new flight. The database does not replace session recordings for replay, and event timestamps currently use simulation ticks rather than a wall-clock time. Additional work is needed for broader flight lifecycles, recovery, data retention, real-world validation, and any safety-critical use.
+Simulation engine -> Events / snapshots -> Evaluation, replay, web, reports
+```
 
-## Shared world and departure pilot
+The engine owns authoritative state. Agents receive observations and propose actions; they do not mutate the environment directly.
 
-The in-process `World` owns the airport geometry, traffic tracker, schedule, active simulated arrivals, and departure runway/flight state. The existing lock serializes updates, and the UI and controller derive their snapshots from that state. This is an initial consolidation: historical observations, simulation engines, and recording still have separate responsibilities, and a process restart starts a new flight rather than recovering a running world.
+## Simulation core
 
-Each departure creates a fresh pilot identity in the same database transaction as the flight; the ID is stored in the `flight_created` event. Its flight-scoped radio history is maintained in the world and the radio events are persisted in the flight history. The controller request receives the airport-wide traffic view; the pilot request receives its own aircraft, its identity, runway status, and only its flight's recent radio. Aircraft and event content remain untrusted model input. At initial climb, the departure can enqueue one cockpit reaction to a separate bounded worker. It receives only that flight’s pilot identity, aircraft state, and flight-scoped history; the resulting line is stored as a `cockpit_transmission` event and never added to tower radio or controller context. The worker uses the pilot voice without radio effects. Snapshots preserve the separate cockpit channel for exact replay. There is no multi-person cockpit conversation or independent scheduled behavior yet. Arrival-mode pilots do not yet have durable individual identities. No model state is assumed to persist between requests.
+The core owns world state, simulation time, scheduled events, action validation, state transitions, modeled invariants, and structured event emission. Simulation time, wall time, event timestamps, and agent response latency are distinct. Support pause, resume, stepping, and acceleration; agent responses must not implicitly advance simulation time.
+
+For fixed initial state, scenario, configuration, random seed, and ordered accepted actions, produce equivalent states and events. Use explicit seeds, deterministic ordering, stable entity IDs, controlled numerical behavior, explicit tie-breaking, and no uncontrolled external I/O during transitions. Replay recorded actions instead of expecting identical LLM responses.
+
+Actions proceed through proposal, authorization, validation against modeled constraints, acceptance or rejection, state transition, and event emission. Rejections are observable and cannot partially mutate state. Authorization, model validity, and physical feasibility are distinct; modeled rules are not evidence of real-world aviation safety.
+
+## Domain model
+
+An **airport** has geographic reference and elevation, runways, taxiways and intersections, aprons, stands and gates, operational areas, resource constraints, and optional airspace and procedure models. Topology should be structured and versioned.
+
+An **aircraft** has a stable simulation ID, type and performance profile, operation ID, position and movement state, operational phase, assigned resources, intentions or instructions, and relevant constraints. Start with simplified kinematics and allow replacement without changing agent interfaces.
+
+Arrival and departure lifecycles have explicit, validated, recorded transitions: scheduled, approaching or parked, landing or preparing, taxiing, parked or departing, and completed. Model their differences rather than forcing identical sequences.
+
+Shared resources such as runways, taxiway segments, and stands need occupancy, reservations, availability, constraints, conflict detection, and ownership or assignment. Resolve conflicts in engine rules, not prompts.
+
+## Scenarios and historical data
+
+Scenario builders transform historical or synthetic schedules, aircraft movement, published airport data, aircraft types, weather, and operational assumptions into executable scenarios. Record source identity, retrieval or extraction date, terms, time range, original time zone, transformation version, and known limitations. Preserve distinctions between observation, inference, and synthetic assumption. Normalize timestamps internally while retaining source-time information.
+
+A portable, versioned scenario specifies airport model and version, start and end times, initial state, demand, environment, scheduled events, seed, fidelity, and constraints. Missing details require explicit policies: exclude unsupported operations, apply documented inference, generate synthetic values, or mark them unknown. Do not present inference as historical fact.
+
+## Agent runtime
+
+The runtime registers agents, assigns roles and permissions, builds observations, dispatches decisions, enforces deadlines, parses structured actions, records interactions, and handles failures. The conceptual interface is `observe(context) -> Observation` and `decide(observation) -> ProposedAction[]`.
+
+Support deterministic, LLM-backed, human, and hybrid agents; separate identity from provider. Tower, ground, pilot, gate allocation, airport operations, scheduling, and disruption management are configurable roles, not mandatory processes. Capabilities such as inspecting resources, requesting allocation, proposing taxi movement, communicating, or modifying schedules must be enforced outside the model.
+
+Define observable, configurable behavior for timeouts, invalid output, unavailable providers, conflicting proposals, stale observations, repeated rejections, and excess consumption. Agent failure must not corrupt state. Compare centralized, hierarchical, peer-to-peer, rule-based, and hybrid strategies as experimental variables.
+
+## Communications
+
+Communications are separate from operational authority. Canonical structured messages identify sender, recipient or audience, message type, semantic payload, simulation timestamp, correlation ID, and delivery status. Voice is optional: structured message -> text realization -> speech synthesis -> simulated radio. Speech recognition may propose structured messages, with uncertainty and interpretation errors observable. Generated audio is not authoritative, and synthetic radio must never be transmitted on aviation frequencies.
+
+## Event log and replay
+
+Significant events need an ID, schema version, simulation timestamp, deterministic sequence, type, entity IDs, causation and correlation IDs, and structured payload. Wall-clock timestamps may be retained separately.
+
+Distinguish **action replay**, which reconstructs simulation from the initial scenario and recorded accepted actions, from **playback**, which inspects recorded states, events, and communications. Neither requires live models. Snapshots may accelerate inspection but are an optimization, not a replacement for the scenario and action/event history. Manage snapshot compatibility and event schema evolution.
+
+## Evaluation
+
+Compare AI execution against at least one deterministic policy using the same scenario and constraints. Potential metrics include completed operations, delays, runway utilization, taxi duration, resource conflicts, rejected actions, modeled constraint violations, timeouts, communication errors, model usage and cost, and wall-clock execution time. Distinguish simulation outcomes from implementation artifacts.
+
+Record scenario and engine versions, agent implementation, model identifiers and configuration, seed, evaluation configuration, and relevant dependency versions. Reports should be reproducible from stored artifacts.
+
+## Presentation, persistence, and deployment
+
+Rust, HTMX, SSE, and dedicated visualization components are the preferred direction without making the engine depend on the web interface. The UI is an observer and authorized command client, not the source of truth. It should eventually expose airport maps, aircraft and resource state, controls, agent activity, communications, event timelines, scenario selection, replay, and reports.
+
+Favor local-first single-machine execution, minimal infrastructure, portable scenario files and experiment artifacts, configurable providers, and offline deterministic agents. Select persistence based on access patterns. Distributed deployment is not initially required.
+
+## Testing
+
+Use unit tests for transitions, permissions, resources, event order, and invariants; property-based tests for generated scenarios; integration tests for persistence, replay, and adapters; scenario tests for complete synthetic runs; differential tests for policies on identical scenarios; and fault injection for malformed actions, unavailable providers, stale observations, and disruptions.
+
+## Open decisions and engineering constraints
+
+Defer exact crate boundaries, event storage, snapshots, aircraft movement, topology representation, historical providers, agent framework, voice providers, visualization, and artifact formats until evidence justifies a choice. Record consequential decisions in ADRs.
+
+Avoid premature microservices, model-specific domain logic, excessive physical fidelity, hidden mutable state, implicit real-time assumptions, unversioned artifacts, and authoritative LLM output. Prefer small replaceable interfaces and reproducibility.
+
+## Architectural success criteria
+
+A scenario can run without an AI provider or web interface; the same scenario supports different agents; recorded actions can reproduce a run; invalid actions cannot bypass constraints; historical and synthetic data remain distinguishable; experiments produce comparable evidence; and new airport models do not require rewriting the core. Enforce these criteria with automated tests where practical.

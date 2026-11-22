@@ -2,6 +2,10 @@
 
 An experimental airport instrument: watch traffic around Portland International Airport and listen to fictional, AI-generated controller and pilot conversations. **This is entertainment, not an aviation tool.** It cannot transmit radio, and its fictional instructions do not affect real aircraft.
 
+## Project direction
+
+See the [vision](docs/vision.md), [target architecture](docs/architecture.md), [roadmap](docs/roadmap.md), and [current implementation](docs/current-implementation.md). The first three describe intended capabilities, not claims of current functionality.
+
 ## Run locally
 
 Install Rust and run `cargo run`, then open <http://127.0.0.1:8080>. By default, the app polls anonymous OpenSky traffic; access and availability are subject to OpenSky's terms and rate limits. To run without any external service:
@@ -104,4 +108,4 @@ python3 tests/mock_opensky.py
 python3 tests/mock_openrouter_tts.py
 ```
 
-The integration fixtures use local loopback HTTP servers, a scripted model, and a mock speech executable; they do not make paid API calls. See [architecture](docs/architecture.md) for data flow and limitations.
+The integration fixtures use local loopback HTTP servers, a scripted model, and a mock speech executable; they do not make paid API calls. See [current implementation](docs/current-implementation.md) for data flow and limitations.
