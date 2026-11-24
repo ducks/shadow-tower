@@ -4,7 +4,7 @@ An experimental airport instrument: watch traffic around Portland International 
 
 ## Project direction
 
-See the [vision](docs/vision.md), [target architecture](docs/architecture.md), [roadmap](docs/roadmap.md), and [current implementation](docs/current-implementation.md). The first three describe intended capabilities, not claims of current functionality.
+See the [vision](docs/vision.md), [target architecture](docs/architecture.md), [roadmap](docs/roadmap.md), [current implementation](docs/current-implementation.md), and [foundation audit](docs/foundation-audit.md). The first three describe intended capabilities, not claims of current functionality.
 
 ## Run locally
 

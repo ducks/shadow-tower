@@ -99,7 +99,7 @@ impl Sim {
                     item.inferred_phase = frame.phase.into();
                 }
                 item.flight_id = self.world.departure_id.clone();
-                item.takeoff_cleared = self.world.departure_started_at.is_some();
+                item.takeoff_cleared = self.world.departure_state.is_cleared();
                 item.schedule_match =
                     crate::schedule::unique_match(&self.world.schedule, &item.observation.callsign)
                         .cloned();
@@ -397,24 +397,31 @@ async fn clock(app: App) {
         }
         let tick = s.tick;
         if s.mode == "departure" {
-            let seconds = s
-                .world
-                .departure_started_at
-                .map(|started| {
-                    tick.saturating_sub(started)
-                        .saturating_mul(s.departure_step_seconds)
-                })
-                .unwrap_or(0);
+            let (next_state, event) =
+                match s.world.departure_state.step(tick, s.departure_step_seconds) {
+                    Ok(result) => result,
+                    Err(error) => {
+                        tracing::error!(?error, "invalid departure simulation step");
+                        s.playing = false;
+                        s.status = "Invalid simulation step · simulation paused".into();
+                        app.emit(&s.snapshot());
+                        continue;
+                    }
+                };
+            let crate::kernel::DepartureEvent::Stepped {
+                elapsed_seconds: seconds,
+                cleared,
+                ..
+            } = event
+            else {
+                unreachable!("step returns a step event")
+            };
             let mut frame = if let Some(profile) = s
                 .openap_departure
                 .as_ref()
                 .filter(|_| s.departure_uses_openap)
             {
-                profile.frame(
-                    &s.world.airport.runways[0],
-                    seconds,
-                    s.world.departure_started_at.is_some(),
-                )
+                profile.frame(&s.world.airport.runways[0], seconds, cleared)
             } else {
                 crate::departure::frame(&s.world.airport.runways[0], seconds)
             };
@@ -449,6 +456,7 @@ async fn clock(app: App) {
                     continue;
                 }
             }
+            s.world.departure_state = next_state;
             s.world
                 .tracker
                 .update(vec![frame.observation.clone()], tick);
@@ -827,9 +835,15 @@ async fn radio_loop(
                         && s.mode == "departure"
                         && s.playing
                         && s.generation == job.generation
-                        && s.world.departure_started_at.is_none()
+                        && !s.world.departure_state.is_cleared()
                         && job.aircraft.observation.icao24 == "sim-departure-0"
                     {
+                        let Ok((next_state, _event)) = s.world.departure_state.propose(
+                            s.tick,
+                            crate::kernel::DepartureAction::GrantTakeoffClearance,
+                        ) else {
+                            continue;
+                        };
                         if let Some(id) = &s.world.departure_id {
                             if let Err(error) = app
                                 .store
@@ -850,7 +864,7 @@ async fn radio_loop(
                                 continue;
                             }
                         }
-                        s.world.departure_started_at = Some(s.tick);
+                        s.world.departure_state = next_state;
                         app.emit(&s.snapshot());
                     }
                     if s.mode == "simulation" && s.playing && s.generation == job.generation {
@@ -1220,7 +1234,7 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
             s.world.cockpit_conversation.clear();
             s.world.departure_id = departure_id;
             s.world.departure_frame = None;
-            s.world.departure_started_at = None;
+            s.world.departure_state = crate::kernel::DepartureState::default();
             if target_mode == "departure" {
                 s.world.schedule = crate::scenario::departure_board("scheduled");
             }

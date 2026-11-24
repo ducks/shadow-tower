@@ -27,3 +27,7 @@ Each departure creates a fresh pilot identity in the same database transaction a
 The departure mode models one aircraft holding for an AI-generated clearance and pilot readback, then following either a scripted trajectory or a deterministic climb from the sibling `openap-rs` crate. Shadow Tower projects the OpenAP distance along a runway heading and ends the current scene at 1,000 m above its assumed runway elevation. Turns, return, landing, ground movement, and airport resource conflict resolution are not modeled. The scenario selector can switch departure types or return to the original session; OpenAP requires a configured external data directory.
 
 Flight creation records trajectory provenance and the requested and resolved aircraft types. This history and recorded snapshots support inspection and playback, but they do not yet provide deterministic action replay, a headless kernel, or a general scenario format.
+
+## Departure transition kernel
+
+`kernel::DepartureState` computes takeoff-clearance proposals and explicitly timed departure steps without model, database, network, or web dependencies. The server persists an accepted clearance or a flight checkpoint before replacing the live state. The kernel returns typed transition events; step events are not yet a durable replay log. The server still owns the clock, movement projection, and orchestration, and arrival actions are not yet routed through this kernel. This is a narrow extraction, not a complete headless simulation or action replay.
