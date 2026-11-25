@@ -6,13 +6,24 @@
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DepartureState {
+    release_tick: u64,
+    ready_tick: u64,
     cleared_at: Option<u64>,
     last_tick: Option<u64>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum DepartureAction {
     GrantTakeoffClearance,
+}
+
+/// Versioned accepted action for reconstructing departure timing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RecordedAction {
+    pub version: u8,
+    pub tick: u64,
+    pub action: DepartureAction,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,6 +40,9 @@ pub enum DepartureEvent {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rejection {
+    NotScheduled,
+    TaxiInProgress,
+    MissingTaxiRoute,
     AlreadyCleared,
     StaleTick,
     InvalidStep,
@@ -36,6 +50,35 @@ pub enum Rejection {
 }
 
 impl DepartureState {
+    /// A flight is eligible to depart at or after this simulation tick.
+    pub fn scheduled(release_tick: u64) -> Self {
+        Self {
+            release_tick,
+            ready_tick: release_tick,
+            ..Self::default()
+        }
+    }
+    pub fn with_ready_tick(release_tick: u64, ready_tick: u64) -> Option<Self> {
+        (ready_tick >= release_tick).then_some(Self {
+            release_tick,
+            ready_tick,
+            ..Self::default()
+        })
+    }
+    pub fn is_ready(self, tick: u64) -> bool {
+        tick >= self.ready_tick
+    }
+    pub fn since_release(self, tick: u64, seconds_per_tick: u64) -> Result<u64, Rejection> {
+        if !self.is_due(tick) {
+            return Err(Rejection::NotScheduled);
+        }
+        (tick - self.release_tick)
+            .checked_mul(seconds_per_tick)
+            .ok_or(Rejection::TimeOverflow)
+    }
+    pub fn is_due(self, tick: u64) -> bool {
+        tick >= self.release_tick
+    }
     pub fn is_cleared(self) -> bool {
         self.cleared_at.is_some()
     }
@@ -49,6 +92,12 @@ impl DepartureState {
         if self.last_tick.is_some_and(|last| tick < last) {
             return Err(Rejection::StaleTick);
         }
+        if !self.is_due(tick) {
+            return Err(Rejection::NotScheduled);
+        }
+        if !self.is_ready(tick) {
+            return Err(Rejection::TaxiInProgress);
+        }
         match action {
             DepartureAction::GrantTakeoffClearance if self.is_cleared() => {
                 Err(Rejection::AlreadyCleared)
@@ -57,6 +106,8 @@ impl DepartureState {
                 Self {
                     cleared_at: Some(tick),
                     last_tick: self.last_tick,
+                    release_tick: self.release_tick,
+                    ready_tick: self.ready_tick,
                 },
                 DepartureEvent::TakeoffClearanceAccepted { tick },
             )),
@@ -101,6 +152,21 @@ impl DepartureState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn scheduled_departure_cannot_be_cleared_early() {
+        let state = DepartureState::scheduled(5);
+        assert!(!state.is_due(4));
+        assert_eq!(
+            state.propose(4, DepartureAction::GrantTakeoffClearance),
+            Err(Rejection::NotScheduled)
+        );
+        assert!(state.is_due(5));
+        assert!(state
+            .propose(5, DepartureAction::GrantTakeoffClearance)
+            .unwrap()
+            .0
+            .is_cleared());
+    }
     #[test]
     fn clearance_and_steps_are_deterministic() {
         let initial = DepartureState::default();
@@ -148,5 +214,28 @@ mod tests {
         assert_eq!(cleared.step(9, 1), Err(Rejection::StaleTick));
         assert_eq!(cleared.step(u64::MAX, 2), Err(Rejection::TimeOverflow));
         assert!(cleared.is_cleared());
+    }
+    #[test]
+    fn recorded_action_roundtrips_and_reconstructs_timing() {
+        let action = RecordedAction {
+            version: 1,
+            tick: 8,
+            action: DepartureAction::GrantTakeoffClearance,
+        };
+        let json = serde_json::to_string(&action).unwrap();
+        let decoded: RecordedAction = serde_json::from_str(&json).unwrap();
+        assert_eq!(decoded, action);
+        let state = DepartureState::default()
+            .propose(decoded.tick, decoded.action)
+            .unwrap()
+            .0;
+        assert_eq!(
+            state.step(10, 15).unwrap().1,
+            DepartureEvent::Stepped {
+                tick: 10,
+                elapsed_seconds: 30,
+                cleared: true
+            }
+        );
     }
 }

@@ -37,6 +37,7 @@ impl World {
         tracker: crate::traffic::Tracker,
         schedule: crate::schedule::Board,
         active_flights: Vec<ActiveFlight>,
+        departure_state: crate::kernel::DepartureState,
     ) -> Self {
         Self {
             airport,
@@ -45,7 +46,7 @@ impl World {
             schedule,
             departure_id,
             departure_frame: None,
-            departure_state: crate::kernel::DepartureState::default(),
+            departure_state,
             pilot,
             pilot_conversation: vec![],
             cockpit_conversation: vec![],

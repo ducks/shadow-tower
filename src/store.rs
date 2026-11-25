@@ -27,6 +27,12 @@ pub struct FlightEvent {
     pub kind: String,
     pub details: serde_json::Value,
 }
+#[derive(Clone, Copy)]
+pub struct DepartureTiming {
+    pub seconds_per_tick: u64,
+    pub release_tick: u64,
+    pub ready_tick: u64,
+}
 impl Store {
     pub async fn open(path: &Path) -> anyhow::Result<Self> {
         let path = path.to_owned();
@@ -83,6 +89,7 @@ impl Store {
         observation: &Observation,
         pilot_id: &str,
         trajectory: crate::departure::TrajectorySource,
+        timing: DepartureTiming,
     ) -> anyhow::Result<()> {
         let id = id.to_owned();
         let obs = observation.clone();
@@ -90,7 +97,7 @@ impl Store {
         self.run(move |conn| {
             let tx=conn.transaction()?;
             tx.execute("INSERT INTO flights(id,callsign,source,tick,observation,assigned_heading) VALUES (?1,?2,'simulation',0,?3,NULL)",params![id,obs.callsign,serde_json::to_string(&obs)?])?;
-            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,0,'flight_created',?2)",params![id,serde_json::json!({"source":"simulation","basis":"simulated runway departure","pilot_id":pilot_id,"trajectory":trajectory}).to_string()])?;
+            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,0,'flight_created',?2)",params![id,serde_json::json!({"source":"simulation","basis":"simulated runway departure","pilot_id":pilot_id,"trajectory":trajectory,"seconds_per_tick":timing.seconds_per_tick,"release_tick":timing.release_tick,"ready_tick":timing.ready_tick,"ground_route":if timing.ready_tick > timing.release_tick { Some("fictional-demo-v1") } else { None }}).to_string()])?;
             tx.commit()?; Ok(())
         }).await
     }
@@ -237,11 +244,26 @@ mod tests {
                     requested_aircraft: "a320".into(),
                     resolved_aircraft: "a320".into(),
                 },
+                DepartureTiming {
+                    seconds_per_tick: 15,
+                    release_tick: 0,
+                    ready_tick: 0,
+                },
             )
             .await
             .unwrap();
         store
-            .create_departure("scripted", &obs, "pilot-2", TrajectorySource::Scripted)
+            .create_departure(
+                "scripted",
+                &obs,
+                "pilot-2",
+                TrajectorySource::Scripted,
+                DepartureTiming {
+                    seconds_per_tick: 1,
+                    release_tick: 0,
+                    ready_tick: 0,
+                },
+            )
             .await
             .unwrap();
         drop(store);
@@ -251,6 +273,7 @@ mod tests {
             openap[0].details["trajectory"],
             serde_json::json!({"kind":"openap", "requested_aircraft":"a320", "resolved_aircraft":"a320"})
         );
+        assert_eq!(openap[0].details["seconds_per_tick"], 15);
         let scripted = reopened.events("scripted").await.unwrap().unwrap();
         assert_eq!(
             scripted[0].details["trajectory"],

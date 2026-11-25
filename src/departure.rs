@@ -1,6 +1,127 @@
 //! A single scripted departure, using configured runway endpoints as approximate geometry.
 use crate::domain::{Observation, Runway};
 
+/// Illustrative ground route; its geometry is not airport survey data.
+pub struct TaxiPlan {
+    route: shadow_tower::ground::GroundRoute,
+    hold_seconds: u64,
+}
+impl TaxiPlan {
+    pub fn fictional(runway: &Runway) -> anyhow::Result<Self> {
+        use shadow_tower::ground::{GroundRoute, Position};
+        let points = vec![
+            Position {
+                latitude_deg: runway.a_lat - 0.002,
+                longitude_deg: runway.a_lon - 0.003,
+            },
+            Position {
+                latitude_deg: runway.a_lat - 0.001,
+                longitude_deg: runway.a_lon - 0.001,
+            },
+            Position {
+                latitude_deg: runway.a_lat,
+                longitude_deg: runway.a_lon,
+            },
+        ];
+        let route = GroundRoute::new(points, 6.0)
+            .map_err(|e| anyhow::anyhow!("invalid fictional taxi route: {e:?}"))?;
+        Ok(Self {
+            route,
+            hold_seconds: 5,
+        })
+    }
+    pub fn duration_ticks(&self, seconds_per_tick: u64) -> u64 {
+        ((self.hold_seconds as f64 + self.route.duration_seconds()) / seconds_per_tick as f64)
+            .ceil() as u64
+    }
+    pub fn frame(&self, elapsed: u64, tick: u64) -> Frame {
+        let ground = self
+            .route
+            .sample(elapsed.saturating_sub(self.hold_seconds) as f64)
+            .expect("valid taxi elapsed time");
+        Frame {
+            observation: Observation {
+                icao24: "sim-departure-0".into(),
+                callsign: "CASCADE21".into(),
+                latitude: ground.position.latitude_deg,
+                longitude: ground.position.longitude_deg,
+                altitude_m: Some(10.0),
+                velocity_ms: Some(if elapsed < self.hold_seconds {
+                    0.0
+                } else {
+                    ground.speed_mps
+                }),
+                heading_deg: Some(ground.heading_true_deg),
+                vertical_rate_ms: Some(0.0),
+                on_ground: Some(true),
+                callsign_reported: true,
+                observed_at: tick,
+                source: "simulation".into(),
+            },
+            phase: if elapsed < self.hold_seconds {
+                "at gate"
+            } else {
+                "taxiing"
+            },
+            runway_occupied: false,
+        }
+    }
+}
+
+/// An injected movement model for the departure simulation.
+pub enum MovementModel<'a> {
+    Scripted,
+    OpenAp(&'a OpenApDeparture),
+}
+
+/// A proposed simulation step. Callers may persist it before committing state.
+pub struct DepartureStep {
+    pub state: crate::kernel::DepartureState,
+    pub event: crate::kernel::DepartureEvent,
+    pub frame: Option<Frame>,
+}
+
+/// Calculate a departure step without a server, clock, model call, or storage.
+pub fn step(
+    state: crate::kernel::DepartureState,
+    tick: u64,
+    seconds_per_tick: u64,
+    runway: &Runway,
+    model: MovementModel<'_>,
+    taxi: Option<&TaxiPlan>,
+) -> Result<DepartureStep, crate::kernel::Rejection> {
+    let (state, event) = state.step(tick, seconds_per_tick)?;
+    let crate::kernel::DepartureEvent::Stepped {
+        elapsed_seconds,
+        cleared,
+        ..
+    } = event
+    else {
+        unreachable!("departure state step returns a step event")
+    };
+    let frame = if state.is_due(tick) && !state.is_ready(tick) {
+        let elapsed = state.since_release(tick, seconds_per_tick)?;
+        Some(
+            taxi.ok_or(crate::kernel::Rejection::MissingTaxiRoute)?
+                .frame(elapsed, tick),
+        )
+    } else if state.is_due(tick) {
+        let mut frame = match model {
+            MovementModel::Scripted => frame(runway, elapsed_seconds),
+            MovementModel::OpenAp(profile) => profile.frame(runway, elapsed_seconds, cleared),
+        };
+        frame.observation.observed_at = tick;
+        Some(frame)
+    } else {
+        None
+    };
+    Ok(DepartureStep {
+        state,
+        event,
+        frame,
+    })
+}
+
 /// An OpenAP scalar climb projected onto the runway heading by Shadow Tower.
 #[derive(Clone)]
 pub struct OpenApDeparture {
@@ -173,6 +294,34 @@ pub fn frame(runway: &Runway, seconds: u64) -> Frame {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn headless_departure_repeats_from_schedule_and_actions() {
+        use crate::kernel::{DepartureAction, DepartureState};
+        let airport = crate::domain::kpdx().unwrap();
+        let runway = &airport.runways[0];
+        let run = || {
+            let mut state = DepartureState::scheduled(2);
+            let mut frames = Vec::new();
+            for tick in 0..=15 {
+                if tick == 3 {
+                    state = state
+                        .propose(tick, DepartureAction::GrantTakeoffClearance)
+                        .unwrap()
+                        .0;
+                }
+                let result = step(state, tick, 15, runway, MovementModel::Scripted, None).unwrap();
+                state = result.state;
+                frames.push(result.frame);
+            }
+            frames
+        };
+        let frames = run();
+        assert_eq!(frames, run());
+        assert!(frames[0].is_none() && frames[1].is_none());
+        assert_eq!(frames[2].as_ref().unwrap().phase, "on runway");
+        assert_eq!(frames[4].as_ref().unwrap().phase, "takeoff roll");
+        assert_eq!(frames[15].as_ref().unwrap().phase, "departure complete");
+    }
     #[test]
     fn openap_frames_follow_rows_and_wait_for_clearance() {
         use openap_rs::{ClimbRow, ClimbSegment};

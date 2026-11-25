@@ -71,6 +71,10 @@ The **Set the scene** selector can start either departure or return to the serve
 
 `SHADOW_OPENAP_AIRCRAFT` selects the type (default `A320`). The Rust library generates the one-second climb rows; Shadow Tower projects their distance along the configured runway heading and ends the scene at 1,000 m above the assumed runway elevation of 10 m. The projection, runway occupancy estimate and completion height are Shadow Tower simulation behavior, not OpenAP outputs. There are no turns, return flight or landing. If no data directory is supplied, the original scripted departure remains available. At present Cargo requires the sibling `../openap-rs` checkout even when using another mode.
 
+Set `SHADOW_DEPARTURE_RELEASE_TICK` to a nonnegative simulation tick to delay the single departure. Before that tick the flight appears as scheduled, without an aircraft on the runway; the default is tick 0. This is a first scheduling slice, not yet a general flight-plan scheduler.
+
+For an experimental gate-to-runway sequence, add `SHADOW_TAXI_DEMO=1`. The aircraft waits briefly at a fictional gate and follows an invented ground route to the runway before the controller can issue takeoff clearance. The route is not real PDX taxiway data, and taxi is automatic; taxi clearances, ground traffic, and conflict detection are not modeled. The default departure still starts on the runway.
+
 ## Flight history
 
 In controllable-arrival mode, each new flight has a unique ID and is stored in `data/flights.sqlite3` (or the configured `SHADOW_DATA_DIR`). Its latest simulated observation and assigned heading are checkpointed, while flight creation, radio transmissions, and accepted heading assignments are recorded as ordered events. Select **View flight event history** to inspect the current flight, or query `/flights` and `/flights/{id}/events` for JSON. These endpoints expose local session data; the server has no authentication.

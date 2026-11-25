@@ -60,7 +60,7 @@ def run_case(mode):
                 held=get('/state')['snapshot']
                 assert held['aircraft'][0]['observation']['on_ground']
                 assert not held['aircraft'][0]['takeoff_cleared']
-                assert held['aircraft'][0]['inferred_phase']=='on runway'
+                assert held['aircraft'][0]['inferred_phase'] in (('at gate','taxiing','on runway') if env.get('SHADOW_TAXI_DEMO')=='1' else ('on runway',))
                 assert not any(e['kind']=='takeoff_clearance_accepted' for e in get('/flights/'+flight_id+'/events'))
             else:
                 expected_status = 'OpenAP departure complete' if env.get('SHADOW_OPENAP_DATA_DIR') else 'Scripted departure complete'
@@ -72,12 +72,20 @@ def run_case(mode):
                 assert cockpit['text']=='Positive rate.' and cockpit['audio_status']=='unconfigured'
                 assert not any(t['text']=='Positive rate.' for t in get('/state')['snapshot']['transmissions'])
                 events=get('/flights/'+flight_id+'/events')
+                assert events[0]['details']['seconds_per_tick']==15
+                if env.get('SHADOW_TAXI_DEMO')=='1':
+                    assert events[0]['details']['ground_route']=='fictional-demo-v1'
+                    assert events[0]['details']['ready_tick'] > events[0]['details']['release_tick']
                 assert events[0]['details']['trajectory']==expected_trajectory
                 assert [e['kind'] for e in events].count('cockpit_transmission')==1
                 phases=[e['details']['phase'] for e in events if e['kind']=='departure_phase']
-                assert phases==['on runway','takeoff roll','initial climb','climb out','departure complete']
-                assert [e['details']['occupied'] for e in events if e['kind']=='runway_occupancy']==[True,False]
+                expected_phases=(['at gate','taxiing'] if env.get('SHADOW_TAXI_DEMO')=='1' else [])+['on runway','takeoff roll','initial climb','climb out','departure complete']
+                assert phases==expected_phases, phases
+                expected_occupancy=([False] if env.get('SHADOW_TAXI_DEMO')=='1' else [])+[True,False]
+                assert [e['details']['occupied'] for e in events if e['kind']=='runway_occupancy']==expected_occupancy
                 kinds=[e['kind'] for e in events]; assert kinds.count('takeoff_clearance_accepted')==1
+                accepted=next(e for e in events if e['kind']=='takeoff_clearance_accepted')
+                assert accepted['details']['action']=={'version':1,'tick':accepted['tick'],'action':'grant_takeoff_clearance'}
                 pilot_id=events[0]['details']['pilot_id']
                 controller_view=next(ctx for role,ctx in Handler.requests if role=='controller')
                 pilot_view=next(ctx for role,ctx in Handler.requests if role=='pilot')
@@ -93,7 +101,11 @@ def run_case(mode):
                 assert not any('recent_cockpit' in ctx for role,ctx in Handler.requests if role=='controller')
                 clearance=kinds.index('takeoff_clearance_accepted')
                 assert [e['details']['speaker'] for e in events[:clearance] if e['kind']=='radio_transmission'][-2:]==['controller','pilot']
-                assert clearance < kinds.index('departure_phase',kinds.index('departure_phase')+1)
+                takeoff_phase=next(i for i,e in enumerate(events) if e['kind']=='departure_phase' and e['details']['phase']=='takeoff roll')
+                assert clearance < takeoff_phase
+                if env.get('SHADOW_TAXI_DEMO')=='1':
+                    runway_phase=next(i for i,e in enumerate(events) if e['kind']=='departure_phase' and e['details']['phase']=='on runway')
+                    assert runway_phase < clearance
                 request=urllib.request.Request(base+'/control/reset',data=b'',method='POST')
                 with urllib.request.urlopen(request,timeout=5) as response: assert response.status==204
                 fresh=get('/state')['snapshot']

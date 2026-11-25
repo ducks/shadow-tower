@@ -64,14 +64,14 @@ pub fn board(started: usize, active: &[usize]) -> Board {
         status: "Simulated plans · inspired by PDX October 2025 BTS hourly patterns · not actual flights".into(),
     }
 }
-pub fn departure_board(phase: &str) -> Board {
+pub fn departure_board(phase: &str, release_tick: u64) -> Board {
     Board {
         flights: vec![Flight {
             number: "CASCADE21".into(),
             callsign: Some("CASCADE21".into()),
             direction: "departure".into(),
             other_airport: Some("PDX circuit".into()),
-            scheduled_local: Some("09:00 simulated local".into()),
+            scheduled_local: Some(format!("T + {release_tick} ticks")),
             status: Some(phase.into()),
         }],
         updated_at: Some(0),

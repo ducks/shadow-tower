@@ -1,17 +1,17 @@
 (() => {
   const canvas = document.querySelector('#radar'), ctx = canvas.getContext('2d');
   const traffic = document.querySelector('#traffic'), messages = document.querySelector('#transmissions');
-  let airport, current = [], selected = null, lastMode = '', lastGeneration = null, unlocked = false, audio = new Audio(), queue = [], playing = false, simPlaying = true, activeId = null, trafficFilter = 'all', scheduleFilter = 'arrival', currentSchedule = {flights:[],status:'Schedule not configured'}, channel='tower', lastSnapshot=null;
+  let airport, viewRadius = 50, airportView = false, current = [], selected = null, lastMode = '', lastGeneration = null, unlocked = false, audio = new Audio(), queue = [], playing = false, simPlaying = true, activeId = null, trafficFilter = 'all', scheduleFilter = 'arrival', currentSchedule = {flights:[],status:'Schedule not configured'}, channel='tower', lastSnapshot=null;
   const seen = new Set(), positions = new Map();
   const text = (selector, value) => { document.querySelector(selector).textContent = value; };
-  function project(lat, lon, width, height) { const scale = Math.min(width, height) * .43 * 111 / airport.radius_km; return [width/2+(lon-airport.longitude)*Math.cos(airport.latitude*Math.PI/180)*scale, height/2-(lat-airport.latitude)*scale]; }
+  function project(lat, lon, width, height) { const scale = Math.min(width, height) * .43 * 111 / viewRadius; return [width/2+(lon-airport.longitude)*Math.cos(airport.latitude*Math.PI/180)*scale, height/2-(lat-airport.latitude)*scale]; }
   function resize() { const r=canvas.getBoundingClientRect(), d=devicePixelRatio||1; canvas.width=Math.round(r.width*d); canvas.height=Math.round(r.height*d); ctx.setTransform(d,0,0,d,0,0); }
   function draw() {
     requestAnimationFrame(draw); if (!airport) return;
     const {width:w,height:h}=canvas.getBoundingClientRect(); ctx.clearRect(0,0,w,h); const cx=w/2,cy=h/2, radius=Math.min(w,h)*.43;
     ctx.strokeStyle='#1d3828';ctx.lineWidth=1; for (let i=1;i<=4;i++){ctx.beginPath();ctx.arc(cx,cy,radius*i/4,0,Math.PI*2);ctx.stroke();}
     ctx.setLineDash([2,7]);ctx.beginPath();ctx.moveTo(cx-radius,cy);ctx.lineTo(cx+radius,cy);ctx.moveTo(cx,cy-radius);ctx.lineTo(cx,cy+radius);ctx.stroke();ctx.setLineDash([]);
-    ctx.strokeStyle='#405547';ctx.fillStyle='#6a826d';ctx.font='9px monospace';ctx.fillText('N',cx-3,cy-radius-12);ctx.fillText('12.5',cx+radius*.25+4,cy-5);ctx.fillText('25',cx+radius*.5+4,cy-5);ctx.fillText('37.5',cx+radius*.75+4,cy-5);
+    ctx.strokeStyle='#405547';ctx.fillStyle='#6a826d';ctx.font='9px monospace';ctx.fillText('N',cx-3,cy-radius-12);ctx.fillText(String(viewRadius*.25),cx+radius*.25+4,cy-5);ctx.fillText(String(viewRadius*.5),cx+radius*.5+4,cy-5);ctx.fillText(String(viewRadius*.75),cx+radius*.75+4,cy-5);
     airport.runways.forEach(r=>{let a=project(r.a_lat,r.a_lon,w,h),b=project(r.b_lat,r.b_lon,w,h);ctx.strokeStyle='#d7aa72';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();ctx.lineWidth=1;});
     current.forEach(a=>{const o=a.observation, target=project(o.latitude,o.longitude,w,h), old=positions.get(o.icao24)||target; const p=[old[0]+(target[0]-old[0])*.035,old[1]+(target[1]-old[1])*.035];positions.set(o.icao24,p);
       ctx.strokeStyle='#355a3b';ctx.beginPath();a.trail.forEach(([lat,lon],i)=>{const q=project(lat,lon,w,h);i?ctx.lineTo(...q):ctx.moveTo(...q)});ctx.lineTo(...p);ctx.stroke();
@@ -19,6 +19,9 @@
       ctx.fillStyle='#c0edb9';ctx.font='10px monospace';ctx.fillText(o.callsign,p[0]+10,p[1]-3);ctx.fillStyle='#779c79';ctx.fillText(o.altitude_m == null ? 'ALT —' : `${Math.round(o.altitude_m*3.28084)} FT`,p[0]+10,p[1]+10);
     });
   }
+  const zoomButton=document.querySelector('#scope-zoom');
+  function updateZoom() { viewRadius=airportView?5:(airport?.radius_km||50); zoomButton.textContent=airportView?'AIRSPACE VIEW':'AIRPORT VIEW'; zoomButton.setAttribute('aria-pressed',String(airportView)); text('#scope-range',`${viewRadius} KM RANGE`); positions.clear(); }
+  zoomButton.addEventListener('click',()=>{airportView=!airportView;updateZoom();});
   const audioToggle=document.querySelector('#audio-toggle'); audioToggle.setAttribute('aria-pressed','false');
   function playNext() { if(!unlocked || !simPlaying || playing || !queue.length)return; const item=queue.shift(); playing=true; activeId=item.id; document.querySelectorAll('.message').forEach(n=>n.classList.toggle('active',n.dataset.id===item.id)); audio.src=item.url; audio.play().catch(()=>{playing=false; unlocked=false;audioToggle.setAttribute('aria-pressed','false');audioToggle.textContent='◖ ENABLE AUDIO';text('#radio-status','Audio needs another click');}); }
   audio.onended=audio.onerror=()=>{playing=false;activeId=null;document.querySelectorAll('.message').forEach(n=>n.classList.remove('active'));playNext();};
@@ -56,7 +59,7 @@
     if(selected){const a=current.find(x=>x.observation.icao24===selected);if(a)showDetail(a);}
     lastSnapshot=snapshot;renderMessages(snapshot,true);
   }
-  fetch('/state').then(r=>r.json()).then(x=>{airport=x.airport;update(x.snapshot);resize();draw();});
+  fetch('/state').then(r=>r.json()).then(x=>{airport=x.airport;airportView=x.snapshot.mode==='departure';updateZoom();update(x.snapshot);resize();draw();});
   const events=new EventSource('/events');events.onopen=()=>text('#connection','CONNECTED');events.onerror=()=>text('#connection','RECONNECTING');events.onmessage=e=>{try{update(JSON.parse(e.data));}catch(err){console.error(err);}};
   window.addEventListener('resize',resize);
   document.body.addEventListener('htmx:responseError',e=>{text('#radio-status',e.detail.xhr.responseText||'Session action failed');});
