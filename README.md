@@ -83,6 +83,24 @@ authority for the demo; separate taxi/lineup clearances are not implemented. The
 route starts on K1, not at a gate. Scroll or pinch to zoom into K1 and drag to pan. **Fit airport** resets the map. Without a model it taxis to the hold point and stays there. See the
 [trace evidence and limitations](docs/airport-data.md#k1-connector-trace).
 
+For the C12 stand departure, use `SHADOW_TAXI_DEMO=c12`:
+
+```sh
+SHADOW_TELEMETRY=departure SHADOW_TAXI_DEMO=c12 cargo run
+```
+
+The aircraft waits at the mapped C12 parking-line position, pushes back tail-first
+at 1.5 m/s, pauses 10 seconds for simulated tug disconnect, then taxis at 4 m/s to
+the reviewed K1 hold point. A valid clearance and pilot readback release the existing
+lineup and takeoff. Without a model it stays holding short. Purple shows the proposed
+pushback, cyan the forward taxi route, and orange the clearance-dependent lineup.
+
+The pushback curve and rounded taxi corners are generated simulation geometry,
+not a published pushback procedure or aircraft-envelope validation. A separately
+reviewed apron connection removes a source-data backtracking kink. Source paths,
+review decisions and movement assumptions are retained in recordings. See
+[C12 movement generation](docs/airport-data.md#c12-movement-generation).
+
 ## Flight history
 
 In controllable-arrival mode, each new flight has a unique ID and is stored in `data/flights.sqlite3` (or the configured `SHADOW_DATA_DIR`). Its latest simulated observation and assigned heading are checkpointed, while flight creation, radio transmissions, and accepted heading assignments are recorded as ordered events. Select **View flight event history** to inspect the current flight, or query `/flights` and `/flights/{id}/events` for JSON. These endpoints expose local session data; the server has no authentication.

@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "scope": "simulation_geometry_only",
+  "input_sha256": "a4d77b37b7dff638fa09ddfe9083327249f6401a40dcc44116ad768a5c260d54",
+  "reviewed_at": "2026-11-26",
+  "reviewer": "Codex visual geometry review",
+  "finding": "Source way 1355192495 doubles back from node 6285234614 to 6285234615; connect 6285234614 directly to the overlapping apron lane for simulation to avoid the false hairpin. Continuous apron visible in OSIP 2024; this is inferred, not an upstream edit.",
+  "gap_m": 0.5480541041685268,
+  "splits": [
+    {
+      "feature": "osm-way-671176142",
+      "segment": [
+        "6285234615",
+        "review:c12-taxilane"
+      ],
+      "fraction": 0.13444429268557734,
+      "node": "review:c12-apron-exit",
+      "evidence": [
+        "data/airport-context/review/c12.jpg",
+        "2026-11-26 visual review of overlapping apron lines"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "review:c12-apron-exit-link",
+      "label": "Reviewed apron exit",
+      "node_ids": [
+        "review:c12-apron-exit",
+        "6285234614"
+      ],
+      "coordinates": [
+        [
+          -122.59832493880668,
+          45.59099859860057
+        ],
+        [
+          -122.5983215,
+          45.5910029
+        ]
+      ],
+      "evidence": [
+        "OSIP 2024 continuous apron; removes source-node backtracking kink"
+      ]
+    }
+  ]
+}

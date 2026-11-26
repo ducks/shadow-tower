@@ -331,3 +331,48 @@ this review does not switch its route.
 Tests verify source-version pinning, preserving the original bundle and one-way
 rules, tagging inferred legs, terminating at the traced hold rather than the old
 OSM target, and detecting polygon crossings with both endpoints outside.
+
+## C12 movement generation
+
+`tools/airports/pdx/build_c12_departure.py` builds the opt-in movement bundle:
+
+```sh
+python tools/airports/pdx/build_c12_departure.py
+SHADOW_TELEMETRY=departure SHADOW_TAXI_DEMO=c12 cargo run
+```
+
+It applies the source-hash-pinned ground review and the additional
+`config/kpdx-c12-movement-review.json` before routing. Movement review was necessary:
+source way `1355192495` doubles back from node `6285234614` to `6285234615`, causing
+an almost 180-degree turn in a naive path. A 0.55 m inferred connection from
+`6285234614` to the overlapping apron-lane segment bypasses that kink. The focused
+OSIP 2024 image supports continuous apron at that location. The source bundle is
+unchanged, and the added connection is explicit in the recorded structural route.
+
+The builder derives a quadratic pushback curve from the stand line and the forward
+taxi direction. It backs onto the lane in the opposite direction, pauses, then
+moves forward with approximately continuous nose heading. The corner construction
+uses 20 m trim distances, not a claim of a certified minimum turning radius.
+Forward taxi suppresses vertices under 3 m spacing and rounds corners with up to
+10 m trims, limited to one quarter of adjacent segment lengths. The original
+source path is preserved in provenance; these adjustments apply only to the
+movement proposal. Terminal gate and aircraft parking point remain distinct from
+the parking-line start position used by the simulated aircraft.
+
+The five-second stand wait, 1.5 m/s pushback, ten-second disconnect pause and 4 m/s
+taxi are scenario assumptions. Pushback and taxi centerlines are checked against
+the bundled approximate runway polygons; no intersections were found. Generated
+geometry is not a validated pushback procedure, turning envelope, acceleration
+model, or conflict-free multi-aircraft route. Ground clearance is automatic; the
+existing takeoff-clearance/readback flow still governs entry via K1 lineup.
+
+Rust tests sample the full sequence each second, checking tail-first pushback,
+stationary disconnect/hold, heading/position continuity, rejection of early
+clearance, and continuous handoff into lineup. Python tests reproduce the bundle,
+check stage joins, reverse-to-forward tangent alignment and stale-review rejection.
+`TEST_TAXI_MODE=c12 python tests/mock_traced_taxi.py` exercises server phases,
+invalid/valid readbacks, occupancy ordering and recording provenance with a local
+mock model. The default invocation continues to check the short K1 scenario.
+
+Local evidence: `data/airport-context/review/c12-movement-overlay.svg`,
+`c12-movement-overlay.png` and `c12-departure-demo.png`.

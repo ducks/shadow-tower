@@ -79,6 +79,25 @@ that stop point and is not used as the hold destination.
 
 The route has no centerline intersections with the supplied approximate runway
 polygons. Aircraft envelopes, pushback, turn constraints and operating permissions
-remain unvalidated. This route is a review artifact, not the live aircraft's path.
-The current demo still starts on the short K1 trace when `SHADOW_TAXI_DEMO=traced`.
+remain unvalidated. The original review route remains a source artifact. `SHADOW_TAXI_DEMO=c12` now uses a derived movement proposal, described below.
+`SHADOW_TAXI_DEMO=traced` retains the short K1 scenario.
 See `airport-data.md` for evidence and commands.
+
+
+## C12 departure movement
+
+`SHADOW_TAXI_DEMO=c12` loads `config/kpdx-c12-departure.json`: a proposed curved
+pushback, ten-second tug-disconnect pause, rounded forward taxi path and existing
+K1 lineup. Initial stand wait is five seconds. Pushback moves at 1.5 m/s with
+heading opposite travel; taxi and lineup move at 4 m/s. Clearance readiness includes
+all preceding stages. Runway occupancy remains clear until accepted clearance
+starts lineup. The route still ends in the original takeoff/climb sequence.
+
+The generated proposal preserves the structural source path and reviews, but
+introduces geometric maneuver assumptions. It removes a false source hairpin via
+a separately reviewed 0.55 m apron connection, suppresses movement vertices less
+than 3 m apart, and rounds taxi corners. It does not validate aircraft envelopes,
+actual steering limits, acceleration, pushback procedures, or ground conflicts.
+
+The active bundle appears in the airport display and is saved with recordings and
+flight creation provenance. Existing fictional and short K1 options are unchanged.

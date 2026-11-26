@@ -180,7 +180,7 @@ impl Sim {
     }
 }
 impl App {
-    pub async fn new(airport: Airport, data: PathBuf) -> anyhow::Result<Self> {
+    pub async fn new(mut airport: Airport, data: PathBuf) -> anyhow::Result<Self> {
         tokio::fs::create_dir_all(data.join("audio")).await?;
         let source_mode = std::env::var("SHADOW_TELEMETRY").unwrap_or_else(|_| "live".into());
         anyhow::ensure!(
@@ -227,13 +227,20 @@ impl App {
             .ok()
             .and_then(|v| v.parse::<u64>().ok())
             .unwrap_or(0);
-        let taxi_plan = if std::env::var("SHADOW_TAXI_DEMO").as_deref() == Ok("traced") {
+        let taxi_plan = if std::env::var("SHADOW_TAXI_DEMO").as_deref() == Ok("c12") {
+            Some(crate::departure::TaxiPlan::c12()?)
+        } else if std::env::var("SHADOW_TAXI_DEMO").as_deref() == Ok("traced") {
             Some(crate::departure::TaxiPlan::traced()?)
         } else if std::env::var("SHADOW_TAXI_DEMO").as_deref() == Ok("1") {
             Some(crate::departure::TaxiPlan::fictional(&airport.runways[0])?)
         } else {
             None
         };
+        if let Some(plan) = &taxi_plan {
+            if plan.source().is_object() {
+                airport.taxi_trace = Some(plan.source());
+            }
+        }
         let taxi_ticks = taxi_plan
             .as_ref()
             .map_or(0, |p| p.duration_ticks(departure_step_seconds));

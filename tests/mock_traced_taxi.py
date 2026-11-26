@@ -12,6 +12,8 @@ from mock_departure import Handler
 from mock_session import free_port, wait_for
 
 root = Path(__file__).resolve().parents[1]
+taxi_mode = os.environ.get('TEST_TAXI_MODE', 'traced')
+assert taxi_mode in ('traced', 'c12')
 Handler.acknowledge = False
 Handler.requests = []
 model = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
@@ -24,7 +26,7 @@ try:
         env = os.environ.copy()
         for key in ('SHADOW_OPENAP_DATA_DIR', 'SHADOW_LLM_KEY', 'SHADOW_DEPARTURE_RELEASE_TICK'):
             env.pop(key, None)
-        env.update(SHADOW_TELEMETRY='departure', SHADOW_TAXI_DEMO='traced',
+        env.update(SHADOW_TELEMETRY='departure', SHADOW_TAXI_DEMO=taxi_mode,
                    SHADOW_DATA_DIR=tmp, SHADOW_LISTEN=f'127.0.0.1:{port}',
                    SHADOW_DEPARTURE_STEP_SECONDS='15', SHADOW_ASSESS_SECONDS='1',
                    SHADOW_RADIO_INTERVAL_SECONDS='0', SHADOW_TTS_PROVIDER='none',
@@ -38,7 +40,7 @@ try:
             def held():
                 s = get('/state')['snapshot']
                 return s if s['aircraft'] and s['aircraft'][0]['inferred_phase'] == 'holding short' else None
-            state = wait_for(held, seconds=15)
+            state = wait_for(held, seconds=40 if taxi_mode == "c12" else 15)
             fid = state['flight_id']
             time.sleep(3)
             again = held()
@@ -52,7 +54,7 @@ try:
             wait_for(lambda: get('/state')['snapshot']['status'].startswith('Scripted departure complete'), seconds=30)
             events = get(f'/flights/{fid}/events')
             phases = [e['details']['phase'] for e in events if e['kind'] == 'departure_phase']
-            for phase in ['taxiing', 'holding short', 'lining up', 'takeoff roll', 'departure complete']:
+            for phase in (['pushing back'] if taxi_mode == 'c12' else []) + ['taxiing', 'holding short', 'lining up', 'takeoff roll', 'departure complete']:
                 assert phase in phases, phases
             assert phases.index('holding short') < phases.index('lining up') < phases.index('takeoff roll')
             accepted = next(e for e in events if e['kind'] == 'takeoff_clearance_accepted')
@@ -62,6 +64,10 @@ try:
                 pass
             saved = json.loads((Path(tmp)/'session.json').read_text())
             assert saved['airport']['taxi_trace'] == created['ground_route']
+            if taxi_mode == 'c12':
+                assert created['ground_route']['route_id'] == 'kpdx-c12-k1-departure-v1'
+                assert saved['airport']['taxi_trace']['pushback']
+                assert saved['airport']['context']['features']
         finally:
             child.terminate()
             child.wait(timeout=5)

@@ -40,9 +40,11 @@
     ctx.lineWidth=2;ctx.setLineDash([4,3]);
     for(const f of airport.taxi_trace?.display?.features || []){
       if(f.geometry?.type!=='LineString')continue;
-      ctx.strokeStyle=f.properties.stage==='approach'?'#7bd8cf':'#dfb56c';
+      ctx.strokeStyle=f.properties.stage==='pushback'?'#bca5ed':f.properties.stage==='approach'?'#7bd8cf':'#dfb56c';
       ctx.beginPath();f.geometry.coordinates.forEach(([lon,lat],i)=>{const p=project(lat,lon,w,h);i?ctx.lineTo(...p):ctx.moveTo(...p);});ctx.stroke();
     }
+    const stand=airport.taxi_trace?.pushback?.waypoints?.[0];
+    if(stand){const p=project(stand.latitude_deg,stand.longitude_deg,w,h);ctx.fillStyle='#c9b9ed';ctx.font='11px monospace';ctx.fillText('C12 · START',p[0]+10,p[1]+15);}
     const hold=airport.taxi_trace?.approach?.waypoints?.at(-1);
     if(hold){const p=project(hold.latitude_deg,hold.longitude_deg,w,h);ctx.setLineDash([]);ctx.strokeStyle='#eaf8ed';ctx.beginPath();ctx.arc(...p,4,0,Math.PI*2);ctx.stroke();if(viewRadius<1){ctx.fillStyle='#cde7d3';ctx.font='11px monospace';ctx.fillText('K1 · HOLD SHORT',p[0]+10,p[1]+15);}}
     ctx.restore();
@@ -141,7 +143,7 @@
     document.querySelector('#context-note').hidden=!airport.context;
     const available=pavementFeatures().some(f=>f.geometry.type==='Polygon');
     const sources=[...new Set(pavementFeatures().map(f=>f.properties.source?.name).filter(Boolean))].join(', ') || 'source recorded with geometry';
-    text('#surface-note',available?`Runway pavement approximations · ${sources}${airport.taxi_trace?' · K1: aerial-traced proposal, FAA diagram reference':''}`:'Runway centerlines · pavement geometry unavailable in this session');
+    text('#surface-note',available?`Runway pavement approximations · ${sources}${airport.taxi_trace?.pushback?' · C12 → K1: proposed pushback and taxi':airport.taxi_trace?' · K1: aerial-traced proposal, FAA diagram reference':''}`:'Runway centerlines · pavement geometry unavailable in this session');
   }
   const audioToggle=document.querySelector('#audio-toggle'); audioToggle.setAttribute('aria-pressed','false');
   function playNext() { if(!unlocked || !simPlaying || playing || !queue.length)return; const item=queue.shift(); playing=true; activeId=item.id; document.querySelectorAll('.message').forEach(n=>n.classList.toggle('active',n.dataset.id===item.id)); audio.src=item.url; audio.play().catch(()=>{playing=false; unlocked=false;audioToggle.setAttribute('aria-pressed','false');audioToggle.textContent='◖ ENABLE AUDIO';text('#radio-status','Audio needs another click');}); }
