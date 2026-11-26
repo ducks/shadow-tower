@@ -61,7 +61,7 @@ Start `SHADOW_TELEMETRY=simulation cargo run` for a small sequence of four inbou
 
 Run `SHADOW_TELEMETRY=departure cargo run` to watch one fictional scheduled flight begin on runway 10L, accelerate, lift off, and climb out. The aircraft waits for an AI-generated takeoff clearance and pilot acknowledgement; then its motion follows a scripted profile based on configured runway endpoints. Without a configured model, it stays on the runway. The board shows its phase, and the runway indicator describes simulated occupancy. The departure stops after about 150 seconds; it does not yet return or land. The geometry, altitude and movement are illustrative, not real aviation procedures.
 
-To use the OpenAP-backed departure instead, check out `openap-rs` as a sibling of this repository and supply an existing OpenAP 2.6.2 data directory:
+To use the OpenAP-backed departure instead, supply an existing OpenAP 2.6.2 data directory. Cargo downloads [openap-rs](https://crates.io/crates/openap-rs) from crates.io; no sibling checkout is needed:
 
 ```sh
 SHADOW_TELEMETRY=departure SHADOW_OPENAP_DATA_DIR=/path/to/openap/data cargo run
@@ -69,7 +69,7 @@ SHADOW_TELEMETRY=departure SHADOW_OPENAP_DATA_DIR=/path/to/openap/data cargo run
 
 The **Set the scene** selector can start either departure or return to the server’s original session; switching creates a fresh flight. The OpenAP option is available when its data directory is configured at server startup.
 
-`SHADOW_OPENAP_AIRCRAFT` selects the type (default `A320`). The Rust library generates the one-second climb rows; Shadow Tower projects their distance along the configured runway heading and ends the scene at 1,000 m above the assumed runway elevation of 10 m. The projection, runway occupancy estimate and completion height are Shadow Tower simulation behavior, not OpenAP outputs. There are no turns, return flight or landing. If no data directory is supplied, the original scripted departure remains available. At present Cargo requires the sibling `../openap-rs` checkout even when using another mode.
+`SHADOW_OPENAP_AIRCRAFT` selects the type (default `A320`). The Rust library generates the one-second climb rows; Shadow Tower projects their distance along the configured runway heading and ends the scene at 1,000 m above the assumed runway elevation of 10 m. The projection, runway occupancy estimate and completion height are Shadow Tower simulation behavior, not OpenAP outputs. There are no turns, return flight or landing. If no data directory is supplied, the original scripted departure remains available.
 
 Set `SHADOW_DEPARTURE_RELEASE_TICK` to a nonnegative simulation tick to delay the single departure. Before that tick the flight appears as scheduled, without an aircraft on the runway; the default is tick 0. This is a first scheduling slice, not yet a general flight-plan scheduler.
 

@@ -785,7 +785,9 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "openap-rs"
-version = "0.1.0"
+version = "20261126.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e7c1a71821324dfa4059f897b6ea371907c314f35d57b0758424e36bc85516d6"
 dependencies = [
  "serde",
  "serde_yaml",
