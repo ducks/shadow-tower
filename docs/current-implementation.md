@@ -33,3 +33,52 @@ Flight creation records trajectory provenance and the requested and resolved air
 `kernel::DepartureState` computes takeoff-clearance proposals and explicitly timed departure steps without model, database, network, or web dependencies. The server persists an accepted clearance or a flight checkpoint before replacing the live state. The kernel returns typed transition events. New departure histories record the step rate and a versioned accepted clearance action; older histories lack those fields. Step events and complete simulation inputs are not yet a durable replay log. The departure step function combines explicit timing with an injected scripted or OpenAP movement adapter without a server. The server still owns the clock and orchestration, and arrival actions are not yet routed through this interface. This is a narrow extraction, not a complete headless simulation or action replay.
 
 The departure scenario also supports a single configured release tick. Before release the flight is listed as scheduled and is not placed on the runway; at release it appears holding for AI clearance. This is not yet a general flight-plan scheduler, taxi model, or gate simulation.
+
+## Airport topology building block
+
+The airport map displays bundled runway pavement polygons at close zoom levels,
+including displaced-threshold markings. `config/kpdx-pavement.geojson` is generated
+from the provider-neutral input in `config/kpdx-pavement-input.json` by the offline
+airport tool. It is display geometry, not a taxi routing model. The airport object
+includes the GeoJSON in `/state` and saved recordings; older recordings without
+it fall back to runway centerlines. Wide zoom levels also use centerlines for clarity.
+No imagery service is called by the demo. `SHADOW_TAXI_DEMO=1` retains the fictional route; `SHADOW_TAXI_DEMO=traced` uses the short aerial-traced K1 approach and lineup described below.
+
+The `topology` library module accepts a versioned, source-independent airport graph with provenance and inferred-edge markers. It validates node and edge references, reports weakly connected components, finds a shortest directed route by geometric length, and can turn that route into the separate constant-speed ground movement model. An offline OpenStreetMap Overpass JSON adapter imports taxiways, taxilanes, runways, and point gates without inferring missing links; a separate example reports connectivity. A separate offline adapter parses FAA AM_Taxiway pavement polygons, but does not convert them into routes. Neither adapter fetches data, models operational constraints, or drives the airport demo; inferred route legs must be inspected explicitly by the caller. The fictional taxi option and the separately reviewed K1 trace remain distinct from these imported graphs.
+
+## Traced K1 taxi experiment
+
+The optional traced route loads bundled `config/kpdx-taxi-trace.json`. It starts
+on K1, moves to an estimated hold point, and stays there with runway occupancy
+false until the existing takeoff clearance/pilot readback flow accepts an action.
+That action releases lineup, reserves the runway, and then begins takeoff from
+the lineup endpoint, approximately 65 m along 10L from the source runway end.
+This avoids teleporting the aircraft back to the runway origin. The kernel still
+rejects clearance while the approach is in progress. Lineup and takeoff use one
+combined permission in this simplified model; independent ground clearances,
+conflict arbitration, and aircraft turning constraints remain unimplemented.
+
+Flight creation records the full ground-route geometry and provenance instead of
+assuming every taxi route is fictional. Recordings retain the displayed trace in
+the airport object. Zooming into K1 shows the two route stages and hold point.
+This is a short manually reviewed agent trace, not an imported full ground graph
+or an automatically segmented taxiway pavement polygon.
+
+The map now pans and zooms continuously, with a scale bar, north indicator and Fit airport control. Bundled OSM building, terminal, apron, gate, jet-bridge and taxiway reference geometry is preserved with recordings. This display context does not change the simulated K1 route. See `airport-data.md` for provenance and reproduction.
+
+
+## Reviewed C12 ground connection
+
+The offline network inspector constructs the mapped taxiway/taxilane/parking-line
+network from shared source node IDs. `config/kpdx-ground-review.json` contains
+explicit, source-hash-pinned simulation geometry decisions: a 3.87 m inferred
+C12 stand-to-taxilane connector, and a 2.61 m join into the existing traced K1
+approach. Applied to a copy of the source bundle, these produce a roughly 954 m
+structural route to the reviewed hold point. The prior OSM query target is beyond
+that stop point and is not used as the hold destination.
+
+The route has no centerline intersections with the supplied approximate runway
+polygons. Aircraft envelopes, pushback, turn constraints and operating permissions
+remain unvalidated. This route is a review artifact, not the live aircraft's path.
+The current demo still starts on the short K1 trace when `SHADOW_TAXI_DEMO=traced`.
+See `airport-data.md` for evidence and commands.

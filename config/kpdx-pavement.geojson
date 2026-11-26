@@ -1,0 +1,229 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -122.60020423779169,
+              45.59635719054223
+            ],
+            [
+              -122.5665862377917,
+              45.58324819054223
+            ],
+            [
+              -122.56630176220831,
+              45.58360780945777
+            ],
+            [
+              -122.5999197622083,
+              45.59671680945777
+            ],
+            [
+              -122.60020423779169,
+              45.59635719054223
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "airport": "KPDX",
+        "runway": "10L/28R",
+        "source": {
+          "name": "OurAirports",
+          "url": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/runways.csv",
+          "retrieved_at": "2026-11-25"
+        },
+        "source_record_id": "244054",
+        "review_status": "unreviewed",
+        "method": "endpoint-width-rectangle-v1",
+        "width_m": 45.72,
+        "reported_length_m": 2994.6600000000003,
+        "endpoint_length_m": 3000.7732381697406,
+        "length_difference_m": 6.113238169740271,
+        "derived_heading_true": 119.04746849045065,
+        "kind": "runway_pavement_proposal",
+        "surface": "ASP",
+        "closed": false,
+        "limitations": [
+          "Rectangular approximation; shoulders and blast pads excluded.",
+          "Not segmented from imagery; source dates may differ."
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -122.59579926360442,
+            45.59463951529025
+          ],
+          [
+            -122.59551478802102,
+            45.59499913420579
+          ]
+        ]
+      },
+      "properties": {
+        "airport": "KPDX",
+        "runway": "10L/28R",
+        "source": {
+          "name": "OurAirports",
+          "url": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/runways.csv",
+          "retrieved_at": "2026-11-25"
+        },
+        "source_record_id": "244054",
+        "review_status": "unreviewed",
+        "method": "endpoint-width-rectangle-v1",
+        "kind": "displaced_threshold",
+        "end": "a",
+        "offset_m": 393.192
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -122.56843018047475,
+            45.58396721739189
+          ],
+          [
+            -122.56814570489135,
+            45.58432683630743
+          ]
+        ]
+      },
+      "properties": {
+        "airport": "KPDX",
+        "runway": "10L/28R",
+        "source": {
+          "name": "OurAirports",
+          "url": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/runways.csv",
+          "retrieved_at": "2026-11-25"
+        },
+        "source_record_id": "244054",
+        "review_status": "unreviewed",
+        "method": "endpoint-width-rectangle-v1",
+        "kind": "displaced_threshold",
+        "end": "b",
+        "offset_m": 164.592
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -122.62165204090975,
+              45.59497511588006
+            ],
+            [
+              -122.58404304090975,
+              45.58033511588006
+            ],
+            [
+              -122.58375895909025,
+              45.580694884119936
+            ],
+            [
+              -122.62136795909025,
+              45.595334884119936
+            ],
+            [
+              -122.62165204090975,
+              45.59497511588006
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "airport": "KPDX",
+        "runway": "10R/28L",
+        "source": {
+          "name": "OurAirports",
+          "url": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/runways.csv",
+          "retrieved_at": "2026-11-25"
+        },
+        "source_record_id": "244053",
+        "review_status": "unreviewed",
+        "method": "endpoint-width-rectangle-v1",
+        "width_m": 45.72,
+        "reported_length_m": 3352.8,
+        "endpoint_length_m": 3355.7494053054634,
+        "length_difference_m": 2.9494053054631877,
+        "derived_heading_true": 119.00464246982989,
+        "kind": "runway_pavement_proposal",
+        "surface": "ASP",
+        "closed": false,
+        "limitations": [
+          "Rectangular approximation; shoulders and blast pads excluded.",
+          "Not segmented from imagery; source dates may differ."
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -122.6166488310197,
+              45.58225958134469
+            ],
+            [
+              -122.60004783101971,
+              45.59391858134469
+            ],
+            [
+              -122.6004621689803,
+              45.59420941865532
+            ],
+            [
+              -122.6170631689803,
+              45.582550418655316
+            ],
+            [
+              -122.6166488310197,
+              45.58225958134469
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "airport": "KPDX",
+        "runway": "3/21",
+        "source": {
+          "name": "OurAirports",
+          "url": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/runways.csv",
+          "retrieved_at": "2026-11-25"
+        },
+        "source_record_id": "244052",
+        "review_status": "unreviewed",
+        "method": "endpoint-width-rectangle-v1",
+        "width_m": 45.72,
+        "reported_length_m": 1828.8000000000002,
+        "endpoint_length_m": 1832.321069869135,
+        "length_difference_m": 3.5210698691348625,
+        "derived_heading_true": 44.99235947407755,
+        "kind": "runway_pavement_proposal",
+        "surface": "ASP",
+        "closed": false,
+        "limitations": [
+          "Rectangular approximation; shoulders and blast pads excluded.",
+          "Not segmented from imagery; source dates may differ."
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "airport": "KPDX",
+  "source": {
+    "name": "OurAirports",
+    "url": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/runways.csv",
+    "retrieved_at": "2026-11-25"
+  },
+  "runways": [
+    {
+      "id": "244054",
+      "name": "10L/28R",
+      "a": [
+        -122.600062,
+        45.596537
+      ],
+      "b": [
+        -122.566444,
+        45.583428
+      ],
+      "width_m": 45.72,
+      "reported_length_m": 2994.6600000000003,
+      "a_threshold_m": 393.192,
+      "b_threshold_m": 164.592,
+      "surface": "ASP",
+      "closed": false
+    },
+    {
+      "id": "244053",
+      "name": "10R/28L",
+      "a": [
+        -122.62151,
+        45.595155
+      ],
+      "b": [
+        -122.583901,
+        45.580515
+      ],
+      "width_m": 45.72,
+      "reported_length_m": 3352.8,
+      "a_threshold_m": 0.0,
+      "b_threshold_m": 0.0,
+      "surface": "ASP",
+      "closed": false
+    },
+    {
+      "id": "244052",
+      "name": "3/21",
+      "a": [
+        -122.616856,
+        45.582405
+      ],
+      "b": [
+        -122.600255,
+        45.594064
+      ],
+      "width_m": 45.72,
+      "reported_length_m": 1828.8000000000002,
+      "a_threshold_m": 0.0,
+      "b_threshold_m": 0.0,
+      "surface": "ASP",
+      "closed": false
+    }
+  ]
+}

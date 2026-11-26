@@ -227,7 +227,9 @@ impl App {
             .ok()
             .and_then(|v| v.parse::<u64>().ok())
             .unwrap_or(0);
-        let taxi_plan = if std::env::var("SHADOW_TAXI_DEMO").as_deref() == Ok("1") {
+        let taxi_plan = if std::env::var("SHADOW_TAXI_DEMO").as_deref() == Ok("traced") {
+            Some(crate::departure::TaxiPlan::traced()?)
+        } else if std::env::var("SHADOW_TAXI_DEMO").as_deref() == Ok("1") {
             Some(crate::departure::TaxiPlan::fictional(&airport.runways[0])?)
         } else {
             None
@@ -277,6 +279,7 @@ impl App {
                         seconds_per_tick: departure_step_seconds,
                         release_tick: departure_release_tick,
                         ready_tick: departure_ready_tick,
+                        ground_route: taxi_plan.as_ref().map(|p| p.source()),
                     },
                 )
                 .await?;
@@ -1278,6 +1281,7 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
                             seconds_per_tick: s.departure_step_seconds,
                             release_tick: s.departure_release_tick,
                             ready_tick: s.departure_ready_tick,
+                            ground_route: s.taxi_plan.as_ref().map(|p| p.source()),
                         },
                     )
                     .await

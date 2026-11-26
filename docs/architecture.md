@@ -42,6 +42,8 @@ Actions proceed through proposal, authorization, validation against modeled cons
 
 An **airport** has geographic reference and elevation, runways, taxiways and intersections, aprons, stands and gates, operational areas, resource constraints, and optional airspace and procedure models. Topology should be structured and versioned.
 
+Airport-data adapters translate provider-specific formats into that shared model; the simulation core and presentation do not call a particular data provider to understand the layout. Keep ingestion, topology validation, route selection, and movement as separate responsibilities. Airport models carry source and transformation provenance, including inferred or missing connections. A validated, versioned model should load offline and support both real-world and synthetic layouts. The current PDX prototype imports a bounded OpenStreetMap extract and has a separate FAA pavement adapter; coverage and operational suitability still require review.
+
 An **aircraft** has a stable simulation ID, type and performance profile, operation ID, position and movement state, operational phase, assigned resources, intentions or instructions, and relevant constraints. Start with simplified kinematics and allow replacement without changing agent interfaces.
 
 Arrival and departure lifecycles have explicit, validated, recorded transitions: scheduled, approaching or parked, landing or preparing, taxiing, parked or departing, and completed. Model their differences rather than forcing identical sequences.

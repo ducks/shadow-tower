@@ -75,6 +75,14 @@ Set `SHADOW_DEPARTURE_RELEASE_TICK` to a nonnegative simulation tick to delay th
 
 For an experimental gate-to-runway sequence, add `SHADOW_TAXI_DEMO=1`. The aircraft waits briefly at a fictional gate and follows an invented ground route to the runway before the controller can issue takeoff clearance. The route is not real PDX taxiway data, and taxi is automatic; taxi clearances, ground traffic, and conflict detection are not modeled. The default departure still starts on the runway.
 
+For the aerial-traced K1 connector experiment, use `SHADOW_TAXI_DEMO=traced`
+with departure mode. The aircraft starts on a short taxiway segment, follows the
+estimated centerline, and waits short of runway 10L. A valid takeoff clearance and
+pilot readback release lineup and then takeoff. This combines lineup and takeoff
+authority for the demo; separate taxi/lineup clearances are not implemented. The
+route starts on K1, not at a gate. Scroll or pinch to zoom into K1 and drag to pan. **Fit airport** resets the map. Without a model it taxis to the hold point and stays there. See the
+[trace evidence and limitations](docs/airport-data.md#k1-connector-trace).
+
 ## Flight history
 
 In controllable-arrival mode, each new flight has a unique ID and is stored in `data/flights.sqlite3` (or the configured `SHADOW_DATA_DIR`). Its latest simulated observation and assigned heading are checkpointed, while flight creation, radio transmissions, and accepted heading assignments are recorded as ordered events. Select **View flight event history** to inspect the current flight, or query `/flights` and `/flights/{id}/events` for JSON. These endpoints expose local session data; the server has no authentication.
@@ -86,6 +94,16 @@ A database write failure pauses the simulation. Stored history survives process 
 ## Recording
 
 Start, pause, and save using the controls. Save writes `data/session.json` (overwriting the previous saved session). **Replay** plays that file exactly, with no new LLM or TTS requests. **AI replay** uses the same recorded aircraft positions but generates new fictional dialogue when the configured model considers a transmission worthwhile. Save during AI replay writes `data/derived-session.json`, leaving the original untouched. To replay that derived file, explicitly copy it to `session.json` after backing up the original. Recordings and audio remain local and are gitignored; capture is limited to one hour. Replay currently runs at recorded speed.
+
+The zoomable map displays source-derived runway pavement polygons and displaced
+thresholds, bundled for offline use and preserved in new recordings. These outlines
+were compared with aerial imagery; they are approximate rectangles, not extracted
+pavement boundaries. Aircraft taxi uses the fictional route with
+`SHADOW_TAXI_DEMO=1` or the short traced K1 route with `SHADOW_TAXI_DEMO=traced`.
+
+The provider-neutral pavement tool, experimental offline airport graph, and source
+adapters are documented in [airport data experiments](docs/airport-data.md). The
+graph and source adapters do not yet drive aircraft movement.
 
 ## Sources and configuration
 

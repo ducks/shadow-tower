@@ -51,7 +51,7 @@ const EARTH_RADIUS_M: f64 = 6_371_008.8;
 fn longitude_delta(from: f64, to: f64) -> f64 {
     (to - from + 180.0).rem_euclid(360.0) - 180.0
 }
-fn distance(a: Position, b: Position) -> f64 {
+pub(crate) fn distance(a: Position, b: Position) -> f64 {
     let lat1 = a.latitude_deg.to_radians();
     let lat2 = b.latitude_deg.to_radians();
     let dlat = lat2 - lat1;

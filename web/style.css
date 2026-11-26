@@ -10,4 +10,6 @@
 
 .scenario-panel{border:1px solid var(--line);border-top:0;padding:22px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px;background:#101b17}.scenario-panel .hint{margin:6px 0 0}.scenario-actions{display:flex;gap:6px;flex-wrap:wrap}.scenario-actions button{border:1px solid var(--line);background:#14231b;color:var(--white);font-size:10px;letter-spacing:.08em;padding:10px 14px;cursor:pointer}.scenario-actions button:hover:not(:disabled),.scenario-actions button[aria-pressed="true"]{border-color:var(--green);color:var(--green)}.scenario-actions button:disabled{opacity:.4;cursor:not-allowed}@media(max-width:800px){.scenario-panel{align-items:start;flex-direction:column}}
 
-.scope-actions{display:flex;align-items:center;gap:8px}#scope-zoom{border:1px solid var(--line);background:#14231b;color:var(--white);padding:6px 8px;font:9px ui-monospace;letter-spacing:.08em;cursor:pointer}#scope-zoom:hover{border-color:var(--green);color:var(--green)}
+.scope-actions{display:flex;align-items:center;gap:8px}.scope-actions button{border:1px solid var(--line);background:#14231b;color:var(--white);padding:6px 8px;font:9px ui-monospace;letter-spacing:.08em;cursor:pointer}.scope-actions button:hover{border-color:var(--green);color:var(--green)}
+
+#radar{touch-action:none;cursor:grab}#radar.dragging{cursor:grabbing}#radar:focus-visible{outline:2px solid var(--green);outline-offset:-3px}.scope-actions{flex-wrap:wrap}#map-help,#surface-note{margin:10px 20px}
