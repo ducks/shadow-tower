@@ -1,27 +1,148 @@
 (() => {
   const canvas = document.querySelector('#radar'), ctx = canvas.getContext('2d');
   const traffic = document.querySelector('#traffic'), messages = document.querySelector('#transmissions');
-  let airport, viewRadius = 50, airportView = false, current = [], selected = null, lastMode = '', lastGeneration = null, unlocked = false, audio = new Audio(), queue = [], playing = false, simPlaying = true, activeId = null, trafficFilter = 'all', scheduleFilter = 'arrival', currentSchedule = {flights:[],status:'Schedule not configured'}, channel='tower', lastSnapshot=null;
+  let airport, viewRadius = 50, current = [], selected = null, lastMode = '', lastGeneration = null, unlocked = false, audio = new Audio(), queue = [], playing = false, simPlaying = true, activeId = null, trafficFilter = 'all', scheduleFilter = 'arrival', currentSchedule = {flights:[],status:'Schedule not configured'}, channel='tower', lastSnapshot=null;
   const seen = new Set(), positions = new Map();
+  let camera;
   const text = (selector, value) => { document.querySelector(selector).textContent = value; };
-  function project(lat, lon, width, height) { const scale = Math.min(width, height) * .43 * 111 / viewRadius; return [width/2+(lon-airport.longitude)*Math.cos(airport.latitude*Math.PI/180)*scale, height/2-(lat-airport.latitude)*scale]; }
+  function project(lat, lon, width, height) { return camera.project(lat,lon,width,height); }
+  function drawContext(w,h) {
+    if(viewRadius>8)return;
+    ctx.save();
+    const features=airport.context?.features || [], labels=[], named=new Set();
+    const order={apron:0,taxiway:1,taxilane:1,parking_position:2,building:3,hangar:3,terminal:4,jet_bridge:5,gate:6,holding_position:7};
+    for(const f of [...features].sort((a,b)=>(order[a.properties.kind]??0)-(order[b.properties.kind]??0))){
+      const g=f.geometry,k=f.properties.kind;
+      const polygon=g.type==='Polygon'||g.type==='MultiPolygon';
+      const paths=g.type==='Polygon'?g.coordinates:g.type==='MultiPolygon'?g.coordinates.flat():g.type==='LineString'?[g.coordinates]:[];
+      const points=paths.flat().map(([lon,lat])=>project(lat,lon,w,h));
+      if(points.length && (points.every(p=>p[0]<0)||points.every(p=>p[0]>w)||points.every(p=>p[1]<0)||points.every(p=>p[1]>h)))continue;
+      ctx.beginPath();
+      for(const path of paths){path.forEach(([lon,lat],i)=>{const p=project(lat,lon,w,h);i?ctx.lineTo(...p):ctx.moveTo(...p);});if(polygon)ctx.closePath();}
+      if(polygon){ctx.fillStyle=k==='apron'?'#24312f':k==='terminal'?'#607578':'#3e5054';ctx.fill('evenodd');ctx.strokeStyle=k==='apron'?'#41504a':'#91a4a3';ctx.lineWidth=1;ctx.stroke();}
+      else if(paths.length){ctx.strokeStyle=k==='jet_bridge'?'#b2c3be':k==='parking_position'?'#556c63':'#657f65';ctx.lineWidth=k==='jet_bridge'?3:1;ctx.stroke();}
+      else if(g.type==='Point' && (k==='gate'||k==='holding_position') && viewRadius<1.5){const p=project(g.coordinates[1],g.coordinates[0],w,h);ctx.fillStyle=k==='gate'?'#d9d7ae':'#b39662';ctx.fillRect(p[0]-2,p[1]-2,4,4);}
+      const name=f.properties.name||f.properties.ref;
+      const show=name && ((k==='terminal'&&viewRadius<4)||((k==='building'||k==='hangar')&&viewRadius<.8)||(k==='taxiway'&&viewRadius<2)||(k==='gate'&&viewRadius<.7));
+      if(show && !named.has(name)){
+        const p=g.type==='Point'?project(g.coordinates[1],g.coordinates[0],w,h):points.reduce((a,b)=>[a[0]+b[0]/points.length,a[1]+b[1]/points.length],[0,0]);
+        if(p[0]>20&&p[0]<w-20&&p[1]>30&&p[1]<h-35){labels.push({name,p,k});named.add(name);}
+      }
+    }
+    ctx.font='10px monospace';ctx.textAlign='center';
+    const placed=[];
+    for(const {name,p,k} of labels){const width=ctx.measureText(name).width+8,box=[p[0]-width/2,p[1]-12,width,15];if(placed.some(b=>box[0]<b[0]+b[2]&&box[0]+box[2]>b[0]&&box[1]<b[1]+b[3]&&box[1]+box[3]>b[1]))continue;placed.push(box);ctx.fillStyle='#101e19dd';ctx.fillRect(...box);ctx.fillStyle=k==='terminal'?'#dae5df':'#9fb6a2';ctx.fillText(name,p[0],p[1]);}
+    ctx.restore();
+  }
+  function drawTaxiTrace(w,h) {
+    if(viewRadius>8)return;
+    ctx.save();
+    ctx.lineWidth=2;ctx.setLineDash([4,3]);
+    for(const f of airport.taxi_trace?.display?.features || []){
+      if(f.geometry?.type!=='LineString')continue;
+      ctx.strokeStyle=f.properties.stage==='approach'?'#7bd8cf':'#dfb56c';
+      ctx.beginPath();f.geometry.coordinates.forEach(([lon,lat],i)=>{const p=project(lat,lon,w,h);i?ctx.lineTo(...p):ctx.moveTo(...p);});ctx.stroke();
+    }
+    const hold=airport.taxi_trace?.approach?.waypoints?.at(-1);
+    if(hold){const p=project(hold.latitude_deg,hold.longitude_deg,w,h);ctx.setLineDash([]);ctx.strokeStyle='#eaf8ed';ctx.beginPath();ctx.arc(...p,4,0,Math.PI*2);ctx.stroke();if(viewRadius<1){ctx.fillStyle='#cde7d3';ctx.font='11px monospace';ctx.fillText('K1 · HOLD SHORT',p[0]+10,p[1]+15);}}
+    ctx.restore();
+  }
   function resize() { const r=canvas.getBoundingClientRect(), d=devicePixelRatio||1; canvas.width=Math.round(r.width*d); canvas.height=Math.round(r.height*d); ctx.setTransform(d,0,0,d,0,0); }
+  function pavementFeatures() {
+    return (airport?.pavement?.features || []).filter(f => {
+      const g=f.geometry, p=f.properties;
+      if(p?.airport !== airport.icao || !g)return false;
+      const polygon=g.type==='Polygon' && p.kind==='runway_pavement_proposal';
+      if(!polygon && !(g.type==='LineString' && p.kind==='displaced_threshold'))return false;
+      const paths=polygon?g.coordinates:[g.coordinates];
+      return Array.isArray(paths) && paths.length>0 && paths.every(path=>Array.isArray(path) && path.length>=(polygon?4:2) && path.every(c=>Array.isArray(c) && c.length===2 && c.every(Number.isFinite) && Math.abs(c[0])<=180 && Math.abs(c[1])<=90));
+    });
+  }
+  function drawPavement(w,h) {
+    const features=pavementFeatures();
+    if(!features.some(f=>f.geometry.type==='Polygon'))return false;
+    ctx.save();
+    for(const f of features){
+      const polygon=f.geometry.type==='Polygon';
+      const paths=polygon?f.geometry.coordinates:[f.geometry.coordinates];
+      ctx.beginPath();
+      for(const path of paths){path.forEach(([lon,lat],i)=>{const point=project(lat,lon,w,h);i?ctx.lineTo(...point):ctx.moveTo(...point);});if(polygon)ctx.closePath();}
+      ctx.lineWidth=polygon?1:2;
+      ctx.strokeStyle=polygon?'#d7aa72':'#f5e49b';
+      if(polygon){ctx.fillStyle='#766043';ctx.fill('evenodd');}
+      ctx.stroke();
+      if(polygon){const [lon,lat]=paths[0][0],point=project(lat,lon,w,h);ctx.fillStyle='#e5c59b';ctx.font='10px monospace';ctx.fillText(f.properties.runway,point[0]+5,point[1]-7);}
+    }
+    ctx.restore();return true;
+  }
   function draw() {
     requestAnimationFrame(draw); if (!airport) return;
-    const {width:w,height:h}=canvas.getBoundingClientRect(); ctx.clearRect(0,0,w,h); const cx=w/2,cy=h/2, radius=Math.min(w,h)*.43;
-    ctx.strokeStyle='#1d3828';ctx.lineWidth=1; for (let i=1;i<=4;i++){ctx.beginPath();ctx.arc(cx,cy,radius*i/4,0,Math.PI*2);ctx.stroke();}
-    ctx.setLineDash([2,7]);ctx.beginPath();ctx.moveTo(cx-radius,cy);ctx.lineTo(cx+radius,cy);ctx.moveTo(cx,cy-radius);ctx.lineTo(cx,cy+radius);ctx.stroke();ctx.setLineDash([]);
-    ctx.strokeStyle='#405547';ctx.fillStyle='#6a826d';ctx.font='9px monospace';ctx.fillText('N',cx-3,cy-radius-12);ctx.fillText(String(viewRadius*.25),cx+radius*.25+4,cy-5);ctx.fillText(String(viewRadius*.5),cx+radius*.5+4,cy-5);ctx.fillText(String(viewRadius*.75),cx+radius*.75+4,cy-5);
-    airport.runways.forEach(r=>{let a=project(r.a_lat,r.a_lon,w,h),b=project(r.b_lat,r.b_lon,w,h);ctx.strokeStyle='#d7aa72';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();ctx.lineWidth=1;});
+    const {width:w,height:h}=canvas.getBoundingClientRect(); ctx.clearRect(0,0,w,h);
+    drawContext(w,h);
+    const pixelsPerKm=Math.min(w,h)*.43/viewRadius;
+    const target=130/pixelsPerKm, power=10**Math.floor(Math.log10(target));
+    const distance=[1,2,5,10].map(v=>v*power).filter(v=>v<=target).at(-1)||power;
+    const length=distance*pixelsPerKm;
+    ctx.strokeStyle='#91aa96';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(24,h-48);ctx.lineTo(24+length,h-48);ctx.stroke();
+    ctx.fillStyle='#91aa96';ctx.font='10px monospace';ctx.fillText(distance<1?`${Math.round(distance*1000)} m`:`${Number(distance.toPrecision(3))} km`,24,h-58);
+    ctx.fillText('N ↑',w-50,48);
+    if(viewRadius>8 || !drawPavement(w,h))airport.runways.forEach(r=>{let a=project(r.a_lat,r.a_lon,w,h),b=project(r.b_lat,r.b_lon,w,h);ctx.strokeStyle='#d7aa72';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();ctx.lineWidth=1;});
+    drawTaxiTrace(w,h);
     current.forEach(a=>{const o=a.observation, target=project(o.latitude,o.longitude,w,h), old=positions.get(o.icao24)||target; const p=[old[0]+(target[0]-old[0])*.035,old[1]+(target[1]-old[1])*.035];positions.set(o.icao24,p);
       ctx.strokeStyle='#355a3b';ctx.beginPath();a.trail.forEach(([lat,lon],i)=>{const q=project(lat,lon,w,h);i?ctx.lineTo(...q):ctx.moveTo(...q)});ctx.lineTo(...p);ctx.stroke();
       ctx.save();ctx.translate(...p);ctx.rotate((o.heading_deg ?? 0)*Math.PI/180);ctx.fillStyle=selected===o.icao24?'#e3bb87':'#b5ffb0';ctx.beginPath();if(o.heading_deg==null){ctx.arc(0,0,3,0,Math.PI*2)}else{ctx.moveTo(0,-7);ctx.lineTo(5,5);ctx.lineTo(0,3);ctx.lineTo(-5,5);ctx.closePath()}ctx.fill();ctx.restore();
       ctx.fillStyle='#c0edb9';ctx.font='10px monospace';ctx.fillText(o.callsign,p[0]+10,p[1]-3);ctx.fillStyle='#779c79';ctx.fillText(o.altitude_m == null ? 'ALT —' : `${Math.round(o.altitude_m*3.28084)} FT`,p[0]+10,p[1]+10);
     });
   }
-  const zoomButton=document.querySelector('#scope-zoom');
-  function updateZoom() { viewRadius=airportView?5:(airport?.radius_km||50); zoomButton.textContent=airportView?'AIRSPACE VIEW':'AIRPORT VIEW'; zoomButton.setAttribute('aria-pressed',String(airportView)); text('#scope-range',`${viewRadius} KM RANGE`); positions.clear(); }
-  zoomButton.addEventListener('click',()=>{airportView=!airportView;updateZoom();});
+  function updateCamera() {
+    viewRadius=camera.radius; positions.clear();
+    text('#scope-range',viewRadius<1?`${Math.round(viewRadius*1000)} M RANGE`:`${Number(viewRadius.toPrecision(3))} KM RANGE`);
+  }
+  function fitAirport() {
+    if(!camera)return;
+    camera.fit(airport.runways.flatMap(r=>[[r.a_lat,r.a_lon],[r.b_lat,r.b_lon]]));updateCamera();
+  }
+  function dimensions() { return canvas.getBoundingClientRect(); }
+  function zoomCenter(factor) { if(!camera)return;const r=dimensions();camera.zoom(factor,r.width/2,r.height/2,r.width,r.height);updateCamera(); }
+  document.querySelector('#map-fit').addEventListener('click',fitAirport);
+  document.querySelector('#map-in').addEventListener('click',()=>zoomCenter(0.7));
+  document.querySelector('#map-out').addEventListener('click',()=>zoomCenter(1/0.7));
+  canvas.addEventListener('wheel',e=>{
+    if(!camera)return;e.preventDefault();const r=dimensions();
+    const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?r.height:1);
+    camera.zoom(Math.exp(Math.max(-1,Math.min(1,delta*0.002))),e.clientX-r.left,e.clientY-r.top,r.width,r.height);updateCamera();
+  },{passive:false});
+  const pointers=new Map();
+  function gesture() {
+    const p=[...pointers.values()].slice(0,2);
+    return p.length===1?{x:p[0].x,y:p[0].y,d:0}:{x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2,d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)};
+  }
+  canvas.addEventListener('pointerdown',e=>{
+    if(!camera || e.button!==0)return;
+    canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.classList.add('dragging');
+  });
+  canvas.addEventListener('pointermove',e=>{
+    if(!pointers.has(e.pointerId))return;
+    const before=gesture();pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const after=gesture(),r=dimensions();
+    if(before.d>0 && after.d>0)camera.zoom(before.d/after.d,before.x-r.left,before.y-r.top,r.width,r.height);
+    camera.pan(after.x-before.x,after.y-before.y,r.width,r.height);updateCamera();
+  });
+  function releasePointer(e){pointers.delete(e.pointerId);if(!pointers.size)canvas.classList.remove('dragging');}
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,releasePointer);
+  canvas.addEventListener('keydown',e=>{
+    if(!camera)return;const r=dimensions();
+    const shifts={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]};
+    if(shifts[e.key]){e.preventDefault();camera.pan(...shifts[e.key],r.width,r.height);updateCamera();}
+    else if(['+','=','-','Home'].includes(e.key)){e.preventDefault();if(e.key==='Home')fitAirport();else zoomCenter(e.key==='-'?1/0.7:0.7);}
+  });
+  function setAirport(value) {
+    airport=value;
+    document.querySelector('#context-note').hidden=!airport.context;
+    const available=pavementFeatures().some(f=>f.geometry.type==='Polygon');
+    const sources=[...new Set(pavementFeatures().map(f=>f.properties.source?.name).filter(Boolean))].join(', ') || 'source recorded with geometry';
+    text('#surface-note',available?`Runway pavement approximations · ${sources}${airport.taxi_trace?' · K1: aerial-traced proposal, FAA diagram reference':''}`:'Runway centerlines · pavement geometry unavailable in this session');
+  }
   const audioToggle=document.querySelector('#audio-toggle'); audioToggle.setAttribute('aria-pressed','false');
   function playNext() { if(!unlocked || !simPlaying || playing || !queue.length)return; const item=queue.shift(); playing=true; activeId=item.id; document.querySelectorAll('.message').forEach(n=>n.classList.toggle('active',n.dataset.id===item.id)); audio.src=item.url; audio.play().catch(()=>{playing=false; unlocked=false;audioToggle.setAttribute('aria-pressed','false');audioToggle.textContent='◖ ENABLE AUDIO';text('#radio-status','Audio needs another click');}); }
   audio.onended=audio.onerror=()=>{playing=false;activeId=null;document.querySelectorAll('.message').forEach(n=>n.classList.remove('active'));playNext();};
@@ -59,8 +180,9 @@
     if(selected){const a=current.find(x=>x.observation.icao24===selected);if(a)showDetail(a);}
     lastSnapshot=snapshot;renderMessages(snapshot,true);
   }
-  fetch('/state').then(r=>r.json()).then(x=>{airport=x.airport;airportView=x.snapshot.mode==='departure';updateZoom();update(x.snapshot);resize();draw();});
+  fetch('/state').then(r=>r.json()).then(x=>{setAirport(x.airport);camera=new MapCamera(airport.latitude,airport.longitude);if(x.snapshot.mode==='departure')fitAirport();else updateCamera();update(x.snapshot);resize();draw();});
   const events=new EventSource('/events');events.onopen=()=>text('#connection','CONNECTED');events.onerror=()=>text('#connection','RECONNECTING');events.onmessage=e=>{try{update(JSON.parse(e.data));}catch(err){console.error(err);}};
-  window.addEventListener('resize',resize);
+  window.addEventListener('resize',()=>{resize();positions.clear();});
+  document.body.addEventListener('htmx:afterRequest',e=>{if(e.detail.successful)fetch('/state').then(r=>r.json()).then(x=>{setAirport(x.airport);update(x.snapshot);}).catch(console.error);});
   document.body.addEventListener('htmx:responseError',e=>{text('#radio-status',e.detail.xhr.responseText||'Session action failed');});
 })();

@@ -1,0 +1,430 @@
+{
+  "version": 1,
+  "airport_id": "KPDX",
+  "route_id": "kpdx-k-k1-traced-v1",
+  "name": "K1 connector to runway 10L",
+  "provenance": {
+    "imagery": {
+      "name": "Oregon OSIP 2024",
+      "url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer",
+      "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json",
+      "retrieved_at": "2026-11-25"
+    },
+    "imagery_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+    "diagram_url": "https://aeronav.faa.gov/d-tpp/2611/00330AD.PDF",
+    "diagram_effective": "2026-10-29/2026-11-26",
+    "diagram_sha256": "440e7dcb3409df242e810e9ec45fc8afa6632f12a5047e840629e42bb8e33697",
+    "method": "Agent-selected centerline and partial pavement boundary pixels, georeferenced using image extent; FAA diagram used for K1 identification.",
+    "limitations": [
+      "Short K1 connector segment, starting on taxiway; not a gate route or full airport graph.",
+      "2024 imagery and 2026 chart have different dates; operational validity is unverified.",
+      "Hold point estimated before visible markings; not survey data.",
+      "Takeoff clearance also releases lineup in this simplified demo; separate taxi/lineup clearances are not modeled.",
+      "Constant speed and polyline turns; no aircraft turning-radius or wing-clearance checks.",
+      "Pavement outline is a partial study area with explicit artificial cuts at the approach end and runway join; coverage checks the planned centerline only."
+    ]
+  },
+  "departure_offset_m": 65.0,
+  "approach": {
+    "version": 1,
+    "speed_mps": 4.0,
+    "waypoints": [
+      {
+        "latitude_deg": 45.594944667162025,
+        "longitude_deg": -122.60088845329693
+      },
+      {
+        "latitude_deg": 45.59502800051596,
+        "longitude_deg": -122.60092021177417
+      },
+      {
+        "latitude_deg": 45.59511133374618,
+        "longitude_deg": -122.60092815139348
+      },
+      {
+        "latitude_deg": 45.59519466685264,
+        "longitude_deg": -122.60090433253553
+      },
+      {
+        "latitude_deg": 45.59527799983534,
+        "longitude_deg": -122.60086463443899
+      },
+      {
+        "latitude_deg": 45.59538911028647,
+        "longitude_deg": -122.60079317786523
+      },
+      {
+        "latitude_deg": 45.59550022051758,
+        "longitude_deg": -122.60071378167216
+      },
+      {
+        "latitude_deg": 45.595611330528726,
+        "longitude_deg": -122.60061056662116
+      },
+      {
+        "latitude_deg": 45.59569466289269,
+        "longitude_deg": -122.60053117042808
+      }
+    ]
+  },
+  "lineup": {
+    "version": 1,
+    "speed_mps": 4.0,
+    "waypoints": [
+      {
+        "latitude_deg": 45.59569466289269,
+        "longitude_deg": -122.60053117042808
+      },
+      {
+        "latitude_deg": 45.59581132799436,
+        "longitude_deg": -122.60040413651917
+      },
+      {
+        "latitude_deg": 45.59596688108595,
+        "longitude_deg": -122.60027710261025
+      },
+      {
+        "latitude_deg": 45.59609465651721,
+        "longitude_deg": -122.60013418946272
+      },
+      {
+        "latitude_deg": 45.596194654477856,
+        "longitude_deg": -122.59995951783796
+      },
+      {
+        "latitude_deg": 45.59625576425496,
+        "longitude_deg": -122.59977690659389
+      },
+      {
+        "latitude_deg": 45.596305763114,
+        "longitude_deg": -122.59960223496911
+      },
+      {
+        "latitude_deg": 45.59631687396554,
+        "longitude_deg": -122.59949901991813
+      },
+      {
+        "latitude_deg": 45.596253598214325,
+        "longitude_deg": -122.5993313171279
+      }
+    ]
+  },
+  "pavement_coverage": {
+    "method": "segment-boundary-interval-union-v1",
+    "coordinate_space": "image pixels",
+    "scope": "planned centerline only; no aircraft footprint or operational validation",
+    "segments_checked": 16,
+    "outside_segments": []
+  },
+  "reference_pavement": {
+    "type": "FeatureCollection",
+    "features": [
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                -122.60020423779169,
+                45.59635719054223
+              ],
+              [
+                -122.5665862377917,
+                45.58324819054223
+              ],
+              [
+                -122.56630176220831,
+                45.58360780945777
+              ],
+              [
+                -122.5999197622083,
+                45.59671680945777
+              ],
+              [
+                -122.60020423779169,
+                45.59635719054223
+              ]
+            ]
+          ]
+        },
+        "properties": {
+          "airport": "KPDX",
+          "runway": "10L/28R",
+          "source": {
+            "name": "OurAirports",
+            "url": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/runways.csv",
+            "retrieved_at": "2026-11-25"
+          },
+          "source_record_id": "244054",
+          "review_status": "unreviewed",
+          "method": "endpoint-width-rectangle-v1",
+          "width_m": 45.72,
+          "reported_length_m": 2994.6600000000003,
+          "endpoint_length_m": 3000.7732381697406,
+          "length_difference_m": 6.113238169740271,
+          "derived_heading_true": 119.04746849045065,
+          "kind": "runway_pavement_proposal",
+          "surface": "ASP",
+          "closed": false,
+          "limitations": [
+            "Rectangular approximation; shoulders and blast pads excluded.",
+            "Not segmented from imagery; source dates may differ."
+          ]
+        }
+      }
+    ]
+  },
+  "display": {
+    "type": "FeatureCollection",
+    "features": [
+      {
+        "type": "Feature",
+        "properties": {
+          "kind": "taxiway_pavement_proposal",
+          "name": "K1 partial pavement",
+          "basis": "agent-traced visible pavement boundary",
+          "extent": "partial study area",
+          "clip_edges": [
+            {
+              "from": [
+                1118,
+                919
+              ],
+              "to": [
+                928,
+                920
+              ],
+              "reason": "Artificial study-area cut; pavement continues toward taxiway K."
+            },
+            {
+              "from": [
+                1120,
+                648
+              ],
+              "to": [
+                1246,
+                718
+              ],
+              "reason": "Join to separately modeled runway pavement; not a physical pavement edge."
+            }
+          ],
+          "review_status": "visual-review-only"
+        },
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                -122.60177769065939,
+                45.59488911152397
+              ],
+              [
+                -122.60026916299094,
+                45.59489466709025
+              ],
+              [
+                -122.60034855918401,
+                45.59497244496042
+              ],
+              [
+                -122.60042795537709,
+                45.59512800037738
+              ],
+              [
+                -122.6004120761385,
+                45.59527244430702
+              ],
+              [
+                -122.60030886108747,
+                45.595433554405304
+              ],
+              [
+                -122.60018976679788,
+                45.59558910854409
+              ],
+              [
+                -122.60003891403105,
+                45.59574466225169
+              ],
+              [
+                -122.59989600088349,
+                45.59586688271944
+              ],
+              [
+                -122.59972926887804,
+                45.59594465924212
+              ],
+              [
+                -122.59952283877604,
+                45.59599465837838
+              ],
+              [
+                -122.59925289171957,
+                45.59601132474722
+              ],
+              [
+                -122.60025328375234,
+                45.59640020528178
+              ],
+              [
+                -122.60038031766123,
+                45.59631687396554
+              ],
+              [
+                -122.60050735157017,
+                45.596150210961795
+              ],
+              [
+                -122.60061850624048,
+                45.59602799111112
+              ],
+              [
+                -122.6007534797687,
+                45.595939103779806
+              ],
+              [
+                -122.60094403063208,
+                45.59590021552808
+              ],
+              [
+                -122.60130131350093,
+                45.59588910459406
+              ],
+              [
+                -122.60150774360294,
+                45.59585021630768
+              ],
+              [
+                -122.60169829446632,
+                45.5957668841747
+              ],
+              [
+                -122.60184914723315,
+                45.59562244151773
+              ],
+              [
+                -122.60197618114209,
+                45.595450220940805
+              ],
+              [
+                -122.60203969809655,
+                45.59527244430702
+              ],
+              [
+                -122.60202381885792,
+                45.59512800037738
+              ],
+              [
+                -122.60192854342624,
+                45.59499466718925
+              ],
+              [
+                -122.60177769065939,
+                45.59488911152397
+              ]
+            ]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "properties": {
+          "stage": "approach",
+          "name": "K1 connector to runway 10L",
+          "basis": "aerial trace; diagram identification"
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              -122.60088845329693,
+              45.594944667162025
+            ],
+            [
+              -122.60092021177417,
+              45.59502800051596
+            ],
+            [
+              -122.60092815139348,
+              45.59511133374618
+            ],
+            [
+              -122.60090433253553,
+              45.59519466685264
+            ],
+            [
+              -122.60086463443899,
+              45.59527799983534
+            ],
+            [
+              -122.60079317786523,
+              45.59538911028647
+            ],
+            [
+              -122.60071378167216,
+              45.59550022051758
+            ],
+            [
+              -122.60061056662116,
+              45.595611330528726
+            ],
+            [
+              -122.60053117042808,
+              45.59569466289269
+            ]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "properties": {
+          "stage": "lineup",
+          "name": "K1 connector to runway 10L",
+          "basis": "aerial trace; diagram identification"
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              -122.60053117042808,
+              45.59569466289269
+            ],
+            [
+              -122.60040413651917,
+              45.59581132799436
+            ],
+            [
+              -122.60027710261025,
+              45.59596688108595
+            ],
+            [
+              -122.60013418946272,
+              45.59609465651721
+            ],
+            [
+              -122.59995951783796,
+              45.596194654477856
+            ],
+            [
+              -122.59977690659389,
+              45.59625576425496
+            ],
+            [
+              -122.59960223496911,
+              45.596305763114
+            ],
+            [
+              -122.59949901991813,
+              45.59631687396554
+            ],
+            [
+              -122.5993313171279,
+              45.596253598214325
+            ]
+          ]
+        }
+      }
+    ]
+  }
+}

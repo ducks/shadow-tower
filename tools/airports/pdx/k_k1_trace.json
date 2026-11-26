@@ -1,0 +1,316 @@
+{
+  "version": 1,
+  "airport_id": "KPDX",
+  "route_id": "kpdx-k-k1-traced-v1",
+  "name": "K1 connector to runway 10L",
+  "image": {
+    "version": 1,
+    "image": "aerial.jpg",
+    "crs": "EPSG:3857",
+    "bounds": [
+      -13648787.661177495,
+      5714888.113445689,
+      -13647196.759296356,
+      5716479.015326829
+    ],
+    "width": 1800,
+    "height": 1800,
+    "source": {
+      "name": "Oregon OSIP 2024",
+      "url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer",
+      "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json",
+      "retrieved_at": "2026-11-25"
+    }
+  },
+  "evidence": {
+    "imagery_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+    "diagram_url": "https://aeronav.faa.gov/d-tpp/2611/00330AD.PDF",
+    "diagram_effective": "2026-10-29/2026-11-26",
+    "diagram_sha256": "440e7dcb3409df242e810e9ec45fc8afa6632f12a5047e840629e42bb8e33697",
+    "method": "Agent-selected centerline and partial pavement boundary pixels, georeferenced using image extent; FAA diagram used for K1 identification.",
+    "limitations": [
+      "Short K1 connector segment, starting on taxiway; not a gate route or full airport graph.",
+      "2024 imagery and 2026 chart have different dates; operational validity is unverified.",
+      "Hold point estimated before visible markings; not survey data.",
+      "Takeoff clearance also releases lineup in this simplified demo; separate taxi/lineup clearances are not modeled.",
+      "Constant speed and polyline turns; no aircraft turning-radius or wing-clearance checks.",
+      "Pavement outline is a partial study area with explicit artificial cuts at the approach end and runway join; coverage checks the planned centerline only."
+    ]
+  },
+  "speed_mps": 4.0,
+  "approach_pixels": [
+    [
+      1040,
+      910
+    ],
+    [
+      1036,
+      895
+    ],
+    [
+      1035,
+      880
+    ],
+    [
+      1038,
+      865
+    ],
+    [
+      1043,
+      850
+    ],
+    [
+      1052,
+      830
+    ],
+    [
+      1062,
+      810
+    ],
+    [
+      1075,
+      790
+    ],
+    [
+      1085,
+      775
+    ]
+  ],
+  "lineup_pixels": [
+    [
+      1085,
+      775
+    ],
+    [
+      1101,
+      754
+    ],
+    [
+      1117,
+      726
+    ],
+    [
+      1135,
+      703
+    ],
+    [
+      1157,
+      685
+    ],
+    [
+      1180,
+      674
+    ],
+    [
+      1202,
+      665
+    ],
+    [
+      1215,
+      663
+    ],
+    [
+      1236.1222709452634,
+      674.3898960320995
+    ]
+  ],
+  "departure_offset_m": 65.0,
+  "pavement_pixels": [
+    {
+      "name": "K1 partial pavement",
+      "clip_edges": [
+        {
+          "from": [
+            1118,
+            919
+          ],
+          "to": [
+            928,
+            920
+          ],
+          "reason": "Artificial study-area cut; pavement continues toward taxiway K."
+        },
+        {
+          "from": [
+            1120,
+            648
+          ],
+          "to": [
+            1246,
+            718
+          ],
+          "reason": "Join to separately modeled runway pavement; not a physical pavement edge."
+        }
+      ],
+      "ring": [
+        [
+          928,
+          920
+        ],
+        [
+          909,
+          901
+        ],
+        [
+          897,
+          877
+        ],
+        [
+          895,
+          851
+        ],
+        [
+          903,
+          819
+        ],
+        [
+          919,
+          788
+        ],
+        [
+          938,
+          762
+        ],
+        [
+          962,
+          747
+        ],
+        [
+          988,
+          740
+        ],
+        [
+          1033,
+          738
+        ],
+        [
+          1057,
+          731
+        ],
+        [
+          1074,
+          715
+        ],
+        [
+          1088,
+          693
+        ],
+        [
+          1104,
+          663
+        ],
+        [
+          1120,
+          648
+        ],
+        [
+          1246,
+          718
+        ],
+        [
+          1212,
+          721
+        ],
+        [
+          1186,
+          730
+        ],
+        [
+          1165,
+          744
+        ],
+        [
+          1147,
+          766
+        ],
+        [
+          1128,
+          794
+        ],
+        [
+          1113,
+          822
+        ],
+        [
+          1100,
+          851
+        ],
+        [
+          1098,
+          877
+        ],
+        [
+          1108,
+          905
+        ],
+        [
+          1118,
+          919
+        ],
+        [
+          928,
+          920
+        ]
+      ]
+    }
+  ],
+  "reference_pavement": {
+    "type": "FeatureCollection",
+    "features": [
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                -122.60020423779169,
+                45.59635719054223
+              ],
+              [
+                -122.5665862377917,
+                45.58324819054223
+              ],
+              [
+                -122.56630176220831,
+                45.58360780945777
+              ],
+              [
+                -122.5999197622083,
+                45.59671680945777
+              ],
+              [
+                -122.60020423779169,
+                45.59635719054223
+              ]
+            ]
+          ]
+        },
+        "properties": {
+          "airport": "KPDX",
+          "runway": "10L/28R",
+          "source": {
+            "name": "OurAirports",
+            "url": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/runways.csv",
+            "retrieved_at": "2026-11-25"
+          },
+          "source_record_id": "244054",
+          "review_status": "unreviewed",
+          "method": "endpoint-width-rectangle-v1",
+          "width_m": 45.72,
+          "reported_length_m": 2994.6600000000003,
+          "endpoint_length_m": 3000.7732381697406,
+          "length_difference_m": 6.113238169740271,
+          "derived_heading_true": 119.04746849045065,
+          "kind": "runway_pavement_proposal",
+          "surface": "ASP",
+          "closed": false,
+          "limitations": [
+            "Rectangular approximation; shoulders and blast pads excluded.",
+            "Not segmented from imagery; source dates may differ."
+          ]
+        }
+      }
+    ]
+  }
+}

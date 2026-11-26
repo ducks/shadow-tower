@@ -36,7 +36,9 @@ Implement controllable simulation time, authoritative world state, event schedul
 
 Define topology, runway and taxiway resources, aircraft states, simplified ground movement, arrivals and departures, gates or stands where applicable, modeled conflicts, and deterministic coordination.
 
-**Acceptance:** Multiple aircraft complete modeled arrival and departure lifecycles; allocation is explicit; conflicts are rejected; movement respects implemented topology; a scripted controller completes a synthetic period; events explain significant transitions.
+For the first real-world airport model, evaluate FAA airport-diagram GIS data and OpenStreetMap for PDX coverage, usable geometry, update cycles, and usage terms. Import suitable runway, taxiway, stand, and gate features into a versioned airport ground graph. Use source-specific adapters so the simulator consumes the same airport model regardless of the source, and keep import, topology validation, route selection, movement, and presentation separable. Record source identity, version or retrieval date, transformations, and limitations; mark inferred connections and missing features explicitly. Use official airport diagrams as a reference when validating the model. Data availability and connectivity must be verified, not assumed.
+
+**Acceptance:** Multiple aircraft complete modeled arrival and departure lifecycles; allocation is explicit; conflicts are rejected; movement respects implemented topology; a scripted controller completes a synthetic period; events explain significant transitions. A sourced PDX ground model loads offline, identifies invalid or disconnected geometry, and supports at least one validated gate-to-runway route. Its provenance and inferred or missing connections are inspectable, and the simulation does not require a particular data provider at runtime.
 
 **Deliverable:** Functioning synthetic airport simulation.
 
@@ -156,3 +158,25 @@ A feature should enable the next milestone, remove a demonstrated limitation, im
 A milestone is done when its acceptance criteria are met, critical behavior has automated tests, limitations and architecture are documented, artifacts are reproducible, and no unexplained regression remains.
 
 **Build one airport completely before building many airports partially.** The value is meaningful experiments, not the number of features or agents.
+
+
+## Next playable increments (2026-11-26 discussion)
+
+1. **One complete PDX flight.** Scheduled release at a gate, pushback, taxi,
+   hold, takeoff, a simple circuit, landing, taxi-in and parking. Preserve one
+   flight identity and inspectable event history throughout. First resolve the
+   mapped stand/taxilane gaps and review runway crossings; the current K1 demo
+   covers only a short connector and departure.
+2. **A small PDX schedule.** Add another flight so runway occupancy, gate
+   availability and waiting affect decisions. Verify contention and resource
+   release before expanding geography.
+3. **Second airport, with Seattle as the proposed candidate.** Import its geometry
+   through the same pipeline and run PDX-to-destination with a simplified airborne
+   leg and explicit departure/arrival handoff. This is a proposal, not implemented
+   Seattle data or a realistic en-route model.
+4. **Aircraft reuse across flights.** Arrive, occupy a gate, turn around, and become
+   available for the next scheduled flight.
+
+Keep airport queries and routing separate from model dialogue. Shared inspection
+and route-validation functions can serve the app first and an MCP interface later.
+A model selects or requests actions; simulation code validates and applies them.

@@ -1,0 +1,166 @@
+{
+  "version": 1,
+  "scope": "simulation_geometry_only",
+  "input_sha256": "a4d77b37b7dff638fa09ddfe9083327249f6401a40dcc44116ad768a5c260d54",
+  "reviewed_at": "2026-11-26",
+  "reviewer": "Codex visual geometry review",
+  "limitations": [
+    "Historical imagery; not operational clearance",
+    "C12 requires pushback and aircraft-envelope review",
+    "Runway crossings require separate review and clearance",
+    "Inferred connectors remain explicitly marked"
+  ],
+  "findings": {
+    "C12": "3.87 m source gap across visible continuous apron; accepted as inferred simulation connection",
+    "K1": "OSM direct branch agrees with pavement corridor; earlier target node lies beyond reviewed hold; use traced hold instead",
+    "k1_join_gap_m": 2.612335051200844
+  },
+  "splits": [
+    {
+      "feature": "osm-way-671176142",
+      "segment": [
+        "6285234615",
+        "9728631279"
+      ],
+      "fraction": 0.4820754243574135,
+      "node": "review:c12-taxilane",
+      "evidence": [
+        {
+          "source": "OSIP 2024 aerial",
+          "path": "data/airport-context/review/c12.jpg",
+          "sha256": "6eee01ad3dd02492aebc4593ec2290e742d1d456a10e97b49ddbaea1ac65ffeb",
+          "observation": "Continuous apron pavement at the proposed short connector; supports simulated topological continuity, not a pushback trajectory or exact painted centerline.",
+          "image_metadata": "data/airport-context/review/c12-image.json",
+          "image_metadata_sha256": "4fb37bdadb4624f485ae9c45a8651b15ffe614a45296831d34639678c8c8c45f",
+          "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.599%2C45.5885%2C-122.5955%2C45.592&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+        }
+      ]
+    },
+    {
+      "feature": "osm-way-262298694",
+      "segment": [
+        "2679614806",
+        "2679614808"
+      ],
+      "fraction": 0.6523726150010059,
+      "node": "review:k1-join",
+      "evidence": [
+        {
+          "source": "OSIP 2024 aerial and reviewed K1 trace",
+          "path": "config/kpdx-taxi-trace.json",
+          "sha256": "6a37c496fa1c3625aade1d4f0db7231fbe1579701248558b375e376d28ce7c70",
+          "observation": "Join the existing reviewed approach before its hold point; do not use OSM node 8074090807 as the hold destination.",
+          "image_path": "data/pavement/taxi/aerial.jpg",
+          "image_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+          "image_metadata": "data/pavement/taxi/image-input.json",
+          "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "review:c12-connector",
+      "label": "C12 reviewed connector",
+      "node_ids": [
+        "12537602198",
+        "review:c12-taxilane"
+      ],
+      "coordinates": [
+        [
+          -122.5969859,
+          45.5904345
+        ],
+        [
+          -122.596961614966,
+          45.590464877324706
+        ]
+      ],
+      "evidence": [
+        {
+          "source": "OSIP 2024 aerial",
+          "path": "data/airport-context/review/c12.jpg",
+          "sha256": "6eee01ad3dd02492aebc4593ec2290e742d1d456a10e97b49ddbaea1ac65ffeb",
+          "observation": "Continuous apron pavement at the proposed short connector; supports simulated topological continuity, not a pushback trajectory or exact painted centerline.",
+          "image_metadata": "data/airport-context/review/c12-image.json",
+          "image_metadata_sha256": "4fb37bdadb4624f485ae9c45a8651b15ffe614a45296831d34639678c8c8c45f",
+          "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.599%2C45.5885%2C-122.5955%2C45.592&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+        }
+      ]
+    },
+    {
+      "id": "review:k1-traced-approach",
+      "label": "K1 reviewed approach to hold",
+      "node_ids": [
+        "review:k1-join",
+        "review:k1-trace-0",
+        "review:k1-trace-1",
+        "review:k1-trace-2",
+        "review:k1-trace-3",
+        "review:k1-trace-4",
+        "review:k1-trace-5",
+        "review:k1-trace-6",
+        "review:k1-trace-7",
+        "review:k1-hold"
+      ],
+      "coordinates": [
+        [
+          -122.60092106014187,
+          45.594939066189895
+        ],
+        [
+          -122.60088845329693,
+          45.594944667162025
+        ],
+        [
+          -122.60092021177417,
+          45.59502800051596
+        ],
+        [
+          -122.60092815139348,
+          45.59511133374618
+        ],
+        [
+          -122.60090433253553,
+          45.59519466685264
+        ],
+        [
+          -122.60086463443899,
+          45.59527799983534
+        ],
+        [
+          -122.60079317786523,
+          45.59538911028647
+        ],
+        [
+          -122.60071378167216,
+          45.59550022051758
+        ],
+        [
+          -122.60061056662116,
+          45.595611330528726
+        ],
+        [
+          -122.60053117042808,
+          45.59569466289269
+        ]
+      ],
+      "evidence": [
+        {
+          "source": "OSIP 2024 aerial and reviewed K1 trace",
+          "path": "config/kpdx-taxi-trace.json",
+          "sha256": "6a37c496fa1c3625aade1d4f0db7231fbe1579701248558b375e376d28ce7c70",
+          "observation": "Join the existing reviewed approach before its hold point; do not use OSM node 8074090807 as the hold destination.",
+          "image_path": "data/pavement/taxi/aerial.jpg",
+          "image_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+          "image_metadata": "data/pavement/taxi/image-input.json",
+          "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+        }
+      ]
+    }
+  ],
+  "route_query": {
+    "start": "12537602197",
+    "goal": "review:k1-hold"
+  }
+}

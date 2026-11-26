@@ -27,11 +27,12 @@ pub struct FlightEvent {
     pub kind: String,
     pub details: serde_json::Value,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct DepartureTiming {
     pub seconds_per_tick: u64,
     pub release_tick: u64,
     pub ready_tick: u64,
+    pub ground_route: Option<serde_json::Value>,
 }
 impl Store {
     pub async fn open(path: &Path) -> anyhow::Result<Self> {
@@ -97,7 +98,7 @@ impl Store {
         self.run(move |conn| {
             let tx=conn.transaction()?;
             tx.execute("INSERT INTO flights(id,callsign,source,tick,observation,assigned_heading) VALUES (?1,?2,'simulation',0,?3,NULL)",params![id,obs.callsign,serde_json::to_string(&obs)?])?;
-            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,0,'flight_created',?2)",params![id,serde_json::json!({"source":"simulation","basis":"simulated runway departure","pilot_id":pilot_id,"trajectory":trajectory,"seconds_per_tick":timing.seconds_per_tick,"release_tick":timing.release_tick,"ready_tick":timing.ready_tick,"ground_route":if timing.ready_tick > timing.release_tick { Some("fictional-demo-v1") } else { None }}).to_string()])?;
+            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,0,'flight_created',?2)",params![id,serde_json::json!({"source":"simulation","basis":"simulated runway departure","pilot_id":pilot_id,"trajectory":trajectory,"seconds_per_tick":timing.seconds_per_tick,"release_tick":timing.release_tick,"ready_tick":timing.ready_tick,"ground_route":timing.ground_route}).to_string()])?;
             tx.commit()?; Ok(())
         }).await
     }
@@ -248,6 +249,7 @@ mod tests {
                     seconds_per_tick: 15,
                     release_tick: 0,
                     ready_tick: 0,
+                    ground_route: None,
                 },
             )
             .await
@@ -262,6 +264,7 @@ mod tests {
                     seconds_per_tick: 1,
                     release_tick: 0,
                     ready_tick: 0,
+                    ground_route: None,
                 },
             )
             .await

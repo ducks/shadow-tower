@@ -17,6 +17,13 @@ pub struct Airport {
     pub longitude: f64,
     pub radius_km: f64,
     pub runways: Vec<Runway>,
+    /// Optional display geometry, retained with recordings. Older sessions omit it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pavement: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taxi_trace: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<serde_json::Value>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Observation {
@@ -102,5 +109,54 @@ pub struct Recording {
 }
 
 pub fn kpdx() -> anyhow::Result<Airport> {
-    Ok(toml::from_str(include_str!("../config/kpdx.toml"))?)
+    let mut airport: Airport = toml::from_str(include_str!("../config/kpdx.toml"))?;
+    airport.pavement = Some(serde_json::from_str(include_str!(
+        "../config/kpdx-pavement.geojson"
+    ))?);
+    airport.taxi_trace = Some(serde_json::from_str(include_str!(
+        "../config/kpdx-taxi-trace.json"
+    ))?);
+    airport.context = Some(serde_json::from_str(include_str!(
+        "../config/kpdx-context.geojson"
+    ))?);
+    Ok(airport)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pavement_survives_recording_and_old_airports_still_load() {
+        let airport = kpdx().unwrap();
+        let features = airport.pavement.as_ref().unwrap()["features"]
+            .as_array()
+            .unwrap();
+        assert_eq!(
+            features
+                .iter()
+                .filter(|f| f["geometry"]["type"] == "Polygon")
+                .count(),
+            3
+        );
+        assert_eq!(
+            features
+                .iter()
+                .filter(|f| f["geometry"]["type"] == "LineString")
+                .count(),
+            2
+        );
+        let recording = Recording {
+            version: 1,
+            airport,
+            frames: vec![],
+        };
+        let restored: Recording =
+            serde_json::from_str(&serde_json::to_string(&recording).unwrap()).unwrap();
+        assert_eq!(restored.airport.pavement, recording.airport.pavement);
+        assert_eq!(restored.airport.context, recording.airport.context);
+        let old: Airport = toml::from_str(include_str!("../config/kpdx.toml")).unwrap();
+        assert!(old.pavement.is_none());
+        assert!(old.context.is_none());
+    }
 }

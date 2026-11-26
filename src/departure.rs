@@ -5,8 +5,45 @@ use crate::domain::{Observation, Runway};
 pub struct TaxiPlan {
     route: shadow_tower::ground::GroundRoute,
     hold_seconds: u64,
+    lineup: Option<shadow_tower::ground::GroundRoute>,
+    provenance: Option<serde_json::Value>,
 }
 impl TaxiPlan {
+    pub fn traced() -> anyhow::Result<Self> {
+        #[derive(serde::Deserialize)]
+        struct Trace {
+            version: u32,
+            airport_id: String,
+            approach: shadow_tower::ground::GroundRouteSpec,
+            lineup: shadow_tower::ground::GroundRouteSpec,
+        }
+        let json: serde_json::Value =
+            serde_json::from_str(include_str!("../config/kpdx-taxi-trace.json"))?;
+        let trace: Trace = serde_json::from_value(json.clone())?;
+        anyhow::ensure!(
+            trace.version == 1 && trace.airport_id == "KPDX",
+            "unsupported taxi trace"
+        );
+        anyhow::ensure!(
+            trace.approach.waypoints.last() == trace.lineup.waypoints.first(),
+            "disconnected lineup"
+        );
+        let route = shadow_tower::ground::GroundRoute::from_spec(trace.approach)
+            .map_err(|e| anyhow::anyhow!("invalid traced approach: {e:?}"))?;
+        let lineup = shadow_tower::ground::GroundRoute::from_spec(trace.lineup)
+            .map_err(|e| anyhow::anyhow!("invalid traced lineup: {e:?}"))?;
+        Ok(Self {
+            route,
+            hold_seconds: 5,
+            lineup: Some(lineup),
+            provenance: Some(json),
+        })
+    }
+    pub fn source(&self) -> serde_json::Value {
+        self.provenance
+            .clone()
+            .unwrap_or_else(|| serde_json::json!("fictional-demo-v1"))
+    }
     pub fn fictional(runway: &Runway) -> anyhow::Result<Self> {
         use shadow_tower::ground::{GroundRoute, Position};
         let points = vec![
@@ -28,6 +65,8 @@ impl TaxiPlan {
         Ok(Self {
             route,
             hold_seconds: 5,
+            lineup: None,
+            provenance: None,
         })
     }
     pub fn duration_ticks(&self, seconds_per_tick: u64) -> u64 {
@@ -58,13 +97,63 @@ impl TaxiPlan {
                 observed_at: tick,
                 source: "simulation".into(),
             },
-            phase: if elapsed < self.hold_seconds {
+            phase: if self.lineup.is_some() && ground.complete {
+                "holding short"
+            } else if elapsed < self.hold_seconds && self.lineup.is_some() {
+                "on taxiway"
+            } else if elapsed < self.hold_seconds {
                 "at gate"
             } else {
                 "taxiing"
             },
             runway_occupied: false,
         }
+    }
+
+    fn cleared_frame(
+        &self,
+        runway: &Runway,
+        elapsed: u64,
+        tick: u64,
+        model: &MovementModel<'_>,
+        cleared: bool,
+    ) -> Frame {
+        let lineup = self.lineup.as_ref().expect("traced route has lineup");
+        if !cleared {
+            let mut held = self.frame(
+                self.hold_seconds + self.route.duration_seconds().ceil() as u64,
+                tick,
+            );
+            held.phase = "holding short";
+            return held;
+        }
+        let duration = lineup.duration_seconds().ceil() as u64;
+        if elapsed < duration {
+            let sample = lineup.sample(elapsed as f64).expect("valid elapsed time");
+            let mut frame = self.frame(self.hold_seconds, tick);
+            frame.observation.latitude = sample.position.latitude_deg;
+            frame.observation.longitude = sample.position.longitude_deg;
+            frame.observation.heading_deg = Some(sample.heading_true_deg);
+            frame.observation.velocity_ms = Some(sample.speed_mps);
+            frame.phase = "lining up";
+            // Reserve the runway conservatively throughout lineup, including
+            // the short approach from the waiting point to the hold marking.
+            frame.runway_occupied = true;
+            return frame;
+        }
+        let endpoint = lineup
+            .sample(lineup.duration_seconds())
+            .expect("valid endpoint")
+            .position;
+        let mut origin = runway.clone();
+        origin.a_lat = endpoint.latitude_deg;
+        origin.a_lon = endpoint.longitude_deg;
+        let mut result = match model {
+            MovementModel::Scripted => frame(&origin, elapsed - duration),
+            MovementModel::OpenAp(profile) => profile.frame(&origin, elapsed - duration, true),
+        };
+        result.observation.observed_at = tick;
+        result
     }
 }
 
@@ -104,6 +193,11 @@ pub fn step(
         Some(
             taxi.ok_or(crate::kernel::Rejection::MissingTaxiRoute)?
                 .frame(elapsed, tick),
+        )
+    } else if state.is_due(tick) && taxi.is_some_and(|p| p.lineup.is_some()) {
+        Some(
+            taxi.unwrap()
+                .cleared_frame(runway, elapsed_seconds, tick, &model, cleared),
         )
     } else if state.is_due(tick) {
         let mut frame = match model {
@@ -293,6 +387,80 @@ pub fn frame(runway: &Runway, seconds: u64) -> Frame {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn traced_taxi_waits_for_clearance_and_joins_takeoff_continuously() {
+        use crate::kernel::{DepartureAction, DepartureState, Rejection};
+        let airport = crate::domain::kpdx().unwrap();
+        let runway = &airport.runways[0];
+        let taxi = TaxiPlan::traced().unwrap();
+        let ready = taxi.duration_ticks(1);
+        let mut state = DepartureState::with_ready_tick(0, ready).unwrap();
+        assert_eq!(
+            state.propose(ready - 1, DepartureAction::GrantTakeoffClearance),
+            Err(Rejection::TaxiInProgress)
+        );
+        let hold = taxi
+            .route
+            .sample(taxi.route.duration_seconds())
+            .unwrap()
+            .position;
+        for tick in [ready, ready + 20, ready + 1000] {
+            let result =
+                step(state, tick, 1, runway, MovementModel::Scripted, Some(&taxi)).unwrap();
+            state = result.state;
+            let f = result.frame.unwrap();
+            assert_eq!(f.phase, "holding short");
+            assert_eq!(f.observation.latitude, hold.latitude_deg);
+            assert_eq!(f.observation.longitude, hold.longitude_deg);
+            assert_eq!(f.observation.velocity_ms, Some(0.0));
+            assert!(!f.runway_occupied);
+        }
+        let cleared_tick = ready + 1001;
+        state = state
+            .propose(cleared_tick, DepartureAction::GrantTakeoffClearance)
+            .unwrap()
+            .0;
+        let lineup = taxi.lineup.as_ref().unwrap();
+        let duration = lineup.duration_seconds().ceil() as u64;
+        let mut previous = hold;
+        for elapsed in 0..=duration {
+            let result = step(
+                state,
+                cleared_tick + elapsed,
+                1,
+                runway,
+                MovementModel::Scripted,
+                Some(&taxi),
+            )
+            .unwrap();
+            state = result.state;
+            let f = result.frame.unwrap();
+            let p = shadow_tower::ground::Position {
+                latitude_deg: f.observation.latitude,
+                longitude_deg: f.observation.longitude,
+            };
+            let north = (p.latitude_deg - previous.latitude_deg) * 111_200.0;
+            let east = (p.longitude_deg - previous.longitude_deg)
+                * 111_200.0
+                * p.latitude_deg.to_radians().cos();
+            assert!(north.hypot(east) < 4.1, "lineup must not teleport");
+            assert!(f.runway_occupied);
+            assert_eq!(
+                f.phase,
+                if elapsed < duration {
+                    "lining up"
+                } else {
+                    "on runway"
+                }
+            );
+            previous = p;
+        }
+        assert_eq!(
+            previous,
+            lineup.sample(lineup.duration_seconds()).unwrap().position
+        );
+        assert_eq!(taxi.source()["route_id"], "kpdx-k-k1-traced-v1");
+    }
     use super::*;
     #[test]
     fn headless_departure_repeats_from_schedule_and_actions() {
