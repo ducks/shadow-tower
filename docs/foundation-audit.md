@@ -32,3 +32,5 @@ Status: initial audit, with the first departure transition slice now extracted, 
 5. Add action recording and replay only after the transition contract is stable; current snapshot playback remains available.
 
 The first timing and clearance slice is now implemented in `kernel`; movement projection and orchestration remain in the server. The slice is an incremental extraction, not a second runtime or a promise of complete airport simulation. Preserve existing user-visible scenarios and radio while the new boundary is proven.
+
+Update (2026-11-26): the sibling-path build dependency noted above has been replaced by the published `openap-rs` 20261126.0.0 crate. OpenAP data remains a separately supplied runtime input for that optional departure mode.
