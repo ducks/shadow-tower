@@ -54,7 +54,7 @@ try:
     with tempfile.TemporaryDirectory() as tmp:
         port=free_port();base=f'http://127.0.0.1:{port}'
         env=os.environ.copy()
-        for k in ('SHADOW_OPENAP_DATA_DIR','SHADOW_LLM_KEY','SHADOW_GROUND_CONTROLLER','SHADOW_DEPARTURE_RELEASE_TICK'):env.pop(k,None)
+        for k in ('SHADOW_CIRCUIT','SHADOW_TOWER_CONTROLLER','SHADOW_OPENAP_DATA_DIR','SHADOW_LLM_KEY','SHADOW_GROUND_CONTROLLER','SHADOW_DEPARTURE_RELEASE_TICK'):env.pop(k,None)
         env.update(SHADOW_TELEMETRY='departure',SHADOW_TAXI_DEMO='c12',SHADOW_LISTEN=f'127.0.0.1:{port}',SHADOW_DATA_DIR=tmp,
                    SHADOW_DEPARTURE_RELEASE_TICK='5',SHADOW_DEPARTURE_STEP_SECONDS='15',SHADOW_ASSESS_SECONDS='1',SHADOW_RADIO_INTERVAL_SECONDS='0',SHADOW_TTS_PROVIDER='none',
                    SHADOW_LLM_MODEL='mock',SHADOW_LLM_ENDPOINT=f'http://127.0.0.1:{model.server_port}/chat')

@@ -30,6 +30,7 @@ pub struct FlightEvent {
 }
 #[derive(Clone)]
 pub struct DepartureTiming {
+    pub circuit_enabled: bool,
     pub seconds_per_tick: u64,
     pub release_tick: u64,
     pub ready_tick: u64,
@@ -112,6 +113,13 @@ impl Store {
             route.validate()?;
             plan.airborne_route = Some(route);
             plan.execution_scope = "Departure only. The fictional circuit is a route proposal; return movement, approach, landing and arrival taxi are not implemented.".into();
+        }
+        anyhow::ensure!(
+            !plan.circuit_enabled || plan.airborne_route.is_some(),
+            "circuit execution requires scripted C12 departure"
+        );
+        if plan.circuit_enabled {
+            plan.execution_scope = "Scripted departure and rounded fictional circuit to return entry. Simulation pauses before approach; no approach, landing or arrival taxi authorization.".into();
         }
         let id = id.to_owned();
         let obs = observation.clone();
@@ -315,6 +323,7 @@ mod tests {
                     resolved_aircraft: "a320".into(),
                 },
                 DepartureTiming {
+                    circuit_enabled: false,
                     seconds_per_tick: 15,
                     release_tick: 0,
                     ready_tick: 0,
@@ -330,6 +339,7 @@ mod tests {
                 "pilot-2",
                 TrajectorySource::Scripted,
                 DepartureTiming {
+                    circuit_enabled: false,
                     seconds_per_tick: 1,
                     release_tick: 0,
                     ready_tick: 0,

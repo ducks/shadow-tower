@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FlightPlan {
+    #[serde(default)]
+    pub circuit_enabled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub airborne_route: Option<shadow_tower::air_route::AirRouteSpec>,
     pub id: String,
@@ -36,6 +38,7 @@ impl FlightPlan {
             .map(str::to_owned);
         let c12 = ground_route_id.as_deref() == Some("kpdx-c12-k1-departure-v1");
         Self {
+            circuit_enabled: timing.circuit_enabled,
             airborne_route: None,
             id: uuid::Uuid::new_v4().to_string(),
             revision: 1,
@@ -64,6 +67,10 @@ pub struct Progress {
     pub takeoff_roll_started_tick: Option<u64>,
     pub initial_climb_tick: Option<u64>,
     pub completed_tick: Option<u64>,
+    #[serde(default)]
+    pub circuit_started_tick: Option<u64>,
+    #[serde(default)]
+    pub return_entry_tick: Option<u64>,
 }
 impl Progress {
     pub fn observe(&mut self, tick: u64, phase: &str) {
@@ -73,6 +80,8 @@ impl Progress {
             "takeoff roll" => &mut self.takeoff_roll_started_tick,
             "initial climb" => &mut self.initial_climb_tick,
             "departure complete" => &mut self.completed_tick,
+            "flying circuit" => &mut self.circuit_started_tick,
+            "return entry reached" => &mut self.return_entry_tick,
             _ => return,
         };
         target.get_or_insert(tick);

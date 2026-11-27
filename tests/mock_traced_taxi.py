@@ -24,7 +24,7 @@ try:
         port = free_port()
         base = f'http://127.0.0.1:{port}'
         env = os.environ.copy()
-        for key in ('SHADOW_OPENAP_DATA_DIR', 'SHADOW_LLM_KEY', 'SHADOW_DEPARTURE_RELEASE_TICK', 'SHADOW_GROUND_CONTROLLER'):
+        for key in ('SHADOW_CIRCUIT','SHADOW_TOWER_CONTROLLER','SHADOW_OPENAP_DATA_DIR', 'SHADOW_LLM_KEY', 'SHADOW_DEPARTURE_RELEASE_TICK', 'SHADOW_GROUND_CONTROLLER'):
             env.pop(key, None)
         env.update(SHADOW_TELEMETRY='departure', SHADOW_TAXI_DEMO=taxi_mode,
                    SHADOW_DATA_DIR=tmp, SHADOW_LISTEN=f'127.0.0.1:{port}',

@@ -59,6 +59,7 @@ struct Sim {
     world: crate::world::World,
     openap_departure: Option<crate::departure::OpenApDeparture>,
     departure_uses_openap: bool,
+    circuit_enabled: bool,
     original_mode: String,
     original_uses_openap: bool,
     departure_step_seconds: u64,
@@ -186,7 +187,19 @@ impl Sim {
             status: self.status.clone(),
             playing: self.playing,
             generation: self.generation,
-            schedule: self.world.schedule.clone(),
+            schedule: {
+                let mut board = self.world.schedule.clone();
+                if self.mode == "departure"
+                    && self
+                        .world
+                        .flight_plan
+                        .as_ref()
+                        .is_some_and(|p| p.circuit_enabled)
+                {
+                    board.status="Fictional local circuit · simulation pauses at return entry · approach and landing not yet simulated".into();
+                }
+                board
+            },
         }
     }
 }
@@ -228,6 +241,7 @@ impl App {
                 None => None,
             }
         };
+        let circuit_enabled = std::env::var("SHADOW_CIRCUIT").as_deref() == Ok("1");
         let departure_uses_openap = source_mode == "departure" && openap_departure.is_some();
         let departure_step_seconds = std::env::var("SHADOW_DEPARTURE_STEP_SECONDS")
             .ok()
@@ -301,6 +315,7 @@ impl App {
                             profile.source()
                         }),
                     crate::store::DepartureTiming {
+                        circuit_enabled,
                         seconds_per_tick: departure_step_seconds,
                         release_tick: departure_release_tick,
                         ready_tick: departure_ready_tick,
@@ -314,7 +329,13 @@ impl App {
         };
         let model = Model::from_env()?;
         let speech = Speech::from_env(&data.join("audio"))?;
-        let status = if std::env::var("SHADOW_GROUND_CONTROLLER").as_deref() == Ok("scripted") {
+        let status = if std::env::var("SHADOW_TOWER_CONTROLLER").as_deref() == Ok("scripted") {
+            if std::env::var("SHADOW_GROUND_CONTROLLER").as_deref() == Ok("scripted") {
+                "Scripted ground and tower controllers"
+            } else {
+                "Scripted tower controller"
+            }
+        } else if std::env::var("SHADOW_GROUND_CONTROLLER").as_deref() == Ok("scripted") {
             if model.is_some() {
                 "Scripted ground controller · AI tower ready"
             } else {
@@ -360,6 +381,7 @@ impl App {
             inner: Arc::new(Mutex::new(Sim {
                 openap_departure,
                 departure_uses_openap,
+                circuit_enabled,
                 taxi_plan,
                 departure_ready_tick,
                 original_uses_openap: departure_uses_openap,
@@ -523,9 +545,37 @@ async fn clock(app: App) {
             }
             let next_state = transition.state;
             let _event = transition.event;
-            let Some(frame) = transition.frame else {
+            let Some(mut frame) = transition.frame else {
                 continue;
             };
+            let mut circuit_started_tick = s.world.circuit_started_tick;
+            if let Some(route) = s
+                .world
+                .flight_plan
+                .as_ref()
+                .filter(|p| p.circuit_enabled)
+                .and_then(|p| p.airborne_route.as_ref())
+            {
+                match crate::circuit::extend(
+                    frame.clone(),
+                    circuit_started_tick,
+                    tick,
+                    s.departure_step_seconds,
+                    route,
+                ) {
+                    Ok((next_frame, started)) => {
+                        frame = next_frame;
+                        circuit_started_tick = started;
+                    }
+                    Err(error) => {
+                        tracing::error!(%error, "invalid circuit step");
+                        s.playing = false;
+                        s.status = "Circuit step unavailable · simulation paused".into();
+                        app.emit(&s.snapshot());
+                        continue;
+                    }
+                }
+            }
             let phase_changed = s
                 .world
                 .departure_frame
@@ -556,6 +606,7 @@ async fn clock(app: App) {
                     continue;
                 }
             }
+            s.world.circuit_started_tick = circuit_started_tick;
             s.world.departure_progress.observe(tick, frame.phase);
             s.world.departure_state = next_state;
             s.world
@@ -584,13 +635,19 @@ async fn clock(app: App) {
                     }
                 }
             }
-            if s.world
-                .departure_frame
+            let circuit_enabled = s
+                .world
+                .flight_plan
                 .as_ref()
-                .is_some_and(|frame| frame.phase == "departure complete")
-            {
+                .is_some_and(|p| p.circuit_enabled);
+            if s.world.departure_frame.as_ref().is_some_and(|frame| {
+                frame.phase == "return entry reached"
+                    || (frame.phase == "departure complete" && !circuit_enabled)
+            }) {
                 s.playing = false;
-                s.status = if s.departure_uses_openap {
+                s.status = if circuit_enabled {
+                    "Circuit return entry reached · simulation paused before approach"
+                } else if s.departure_uses_openap {
                     "OpenAP departure complete · return not yet simulated"
                 } else {
                     "Scripted departure complete · return not yet simulated"
@@ -1195,23 +1252,43 @@ async fn radio_loop(
             next_exchange = Instant::now() + spacing;
             continue;
         }
-        let Some(model) = &model else { continue };
-        let (callsign, controller, instruction) = match model
-            .speak(
-                &job.aircraft,
-                &job.traffic,
-                crate::agents::AgentContext {
-                    flight_plan: job.flight_plan.as_ref(),
-                    recent: &job.recent,
-                    pilot: None,
-                    runway_occupancy: job.runway_occupancy.as_deref(),
-                },
-                None,
-                false,
-                job.agent_mode,
-            )
-            .await
-        {
+        let scripted_tower = matches!(job.agent_mode, crate::agents::AgentMode::Departure)
+            && std::env::var("SHADOW_TOWER_CONTROLLER").as_deref() == Ok("scripted");
+        let controller_result = if scripted_tower {
+            if job.aircraft.takeoff_cleared {
+                continue;
+            }
+            let callsign = job.aircraft.observation.callsign.clone();
+            let route_instruction = if job.flight_plan.as_ref().is_some_and(|p| p.circuit_enabled) {
+                "Fly the planned simulated circuit after departure. "
+            } else {
+                ""
+            };
+            Ok(Some((
+                callsign.clone(),
+                format!("{callsign}, {route_instruction}runway 10L, cleared for takeoff."),
+                Some(crate::agents::Instruction::Takeoff),
+            )))
+        } else if let Some(model) = model.as_ref() {
+            model
+                .speak(
+                    &job.aircraft,
+                    &job.traffic,
+                    crate::agents::AgentContext {
+                        flight_plan: job.flight_plan.as_ref(),
+                        recent: &job.recent,
+                        pilot: None,
+                        runway_occupancy: job.runway_occupancy.as_deref(),
+                    },
+                    None,
+                    false,
+                    job.agent_mode,
+                )
+                .await
+        } else {
+            continue;
+        };
+        let (callsign, controller, instruction) = match controller_result {
             Ok(Some(t)) => t,
             Ok(None) => continue,
             Err(e) => {
@@ -1264,22 +1341,38 @@ async fn radio_loop(
                 )
             }
         };
-        match model
-            .speak(
-                &job.aircraft,
-                &job.traffic,
-                crate::agents::AgentContext {
-                    flight_plan: job.flight_plan.as_ref(),
-                    recent: &pilot_recent,
-                    pilot: pilot.as_ref(),
-                    runway_occupancy: job.runway_occupancy.as_deref(),
-                },
-                Some(&controller),
-                true,
-                job.agent_mode,
-            )
-            .await
-        {
+        let pilot_result = if scripted_tower {
+            let callsign = job.aircraft.observation.callsign.clone();
+            let route_readback = if job.flight_plan.as_ref().is_some_and(|p| p.circuit_enabled) {
+                "Planned simulated circuit, "
+            } else {
+                ""
+            };
+            Ok(Some((
+                callsign.clone(),
+                format!("{route_readback}runway 10L, cleared for takeoff, {callsign}."),
+                None,
+            )))
+        } else if let Some(model) = model.as_ref() {
+            model
+                .speak(
+                    &job.aircraft,
+                    &job.traffic,
+                    crate::agents::AgentContext {
+                        flight_plan: job.flight_plan.as_ref(),
+                        recent: &pilot_recent,
+                        pilot: pilot.as_ref(),
+                        runway_occupancy: job.runway_occupancy.as_deref(),
+                    },
+                    Some(&controller),
+                    true,
+                    job.agent_mode,
+                )
+                .await
+        } else {
+            continue;
+        };
+        match pilot_result {
             Ok(Some((_, t, _))) => {
                 if !publish(&app, &job, "pilot", &t, speech.as_ref()).await {
                     continue;
@@ -1306,7 +1399,7 @@ async fn radio_loop(
                                     id,
                                     s.tick,
                                     "takeoff_clearance_accepted",
-                                    serde_json::json!({"runway":"10L","source":"simulation", "action": crate::kernel::RecordedAction { version: 1, tick: s.tick, action: crate::kernel::DepartureAction::GrantTakeoffClearance }}),
+                                    serde_json::json!({"runway":"10L","source":"simulation", "controller":if scripted_tower {"scripted_baseline"} else {"model"},"airborne_route_id":job.flight_plan.as_ref().filter(|p|p.circuit_enabled).and_then(|p|p.airborne_route.as_ref()).map(|r|&r.id), "action": crate::kernel::RecordedAction { version: 1, tick: s.tick, action: crate::kernel::DepartureAction::GrantTakeoffClearance }}),
                                     None,
                                     None,
                                 )
@@ -1685,6 +1778,7 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
                                 profile.source()
                             }),
                         crate::store::DepartureTiming {
+                            circuit_enabled: s.circuit_enabled,
                             seconds_per_tick: s.departure_step_seconds,
                             release_tick: s.departure_release_tick,
                             ready_tick: s.departure_ready_tick,
@@ -1713,6 +1807,7 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
             s.world.departure_id = departure_id;
             s.world.departure_frame = None;
             s.world.departure_progress = Default::default();
+            s.world.circuit_started_tick = None;
             s.world.ground_control = crate::ground_control::State::default();
             s.world.departure_state = crate::kernel::DepartureState::with_ready_tick(
                 s.departure_release_tick,

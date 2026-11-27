@@ -26,10 +26,11 @@ def point(name, along, across, altitude):
             'longitude_deg': lon+e/(111_195*math.cos(math.radians(lat))),
             'altitude_m_msl': altitude, 'speed_mps': 80.0}
 
-route = {'version': 1, 'id': 'kpdx-fictional-c12-return-v1', 'airport_id': 'KPDX',
+route = {'version': 1, 'id': 'kpdx-fictional-c12-return-v2', 'airport_id': 'KPDX',
+         'turn_trim_m': 1500.0,
          'source': {'kind': 'fictional_simulation', 'generator': 'tools/airports/pdx/build_local_circuit.py',
                     'inputs': {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in (airport_path,ground_path)}},
-         'limitations': 'Route proposal only. SIM-prefixed points are invented, not published navigation fixes. Straight legs have instantaneous heading changes; no aircraft turn, terrain, airspace or procedure validation. Ends before runway 10L; no approach or landing clearance.',
+         'limitations': 'Illustrative circuit. SIM-prefixed points are invented, not published navigation fixes. Corners use quadratic rounding with a 1500 m maximum trim, capped at 45% of adjacent legs. No aircraft performance, terrain, airspace or procedure validation. Ends before runway 10L; no approach or landing clearance.',
          'waypoints': [point('SIM-CLIMB-END',3.7*length,0,560),
                        point('SIM-OUTBOUND',3.7*length+3000,0,700),
                        point('SIM-CROSSWIND',3.7*length+3000,4000,700),

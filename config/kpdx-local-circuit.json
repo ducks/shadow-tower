@@ -1,7 +1,8 @@
 {
   "version": 1,
-  "id": "kpdx-fictional-c12-return-v1",
+  "id": "kpdx-fictional-c12-return-v2",
   "airport_id": "KPDX",
+  "turn_trim_m": 1500.0,
   "source": {
     "kind": "fictional_simulation",
     "generator": "tools/airports/pdx/build_local_circuit.py",
@@ -10,7 +11,7 @@
       "config/kpdx-c12-departure.json": "4015e1e77eac20171c8e9419d4e19901e39764fe82bc311c65dc9851b40addcf"
     }
   },
-  "limitations": "Route proposal only. SIM-prefixed points are invented, not published navigation fixes. Straight legs have instantaneous heading changes; no aircraft turn, terrain, airspace or procedure validation. Ends before runway 10L; no approach or landing clearance.",
+  "limitations": "Illustrative circuit. SIM-prefixed points are invented, not published navigation fixes. Corners use quadratic rounding with a 1500 m maximum trim, capped at 45% of adjacent legs. No aircraft performance, terrain, airspace or procedure validation. Ends before runway 10L; no approach or landing clearance.",
   "waypoints": [
     {
       "id": "SIM-CLIMB-END",

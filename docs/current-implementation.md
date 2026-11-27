@@ -146,13 +146,12 @@ The active world and queued radio jobs retain the committed plan. Ground, tower
 and departure-pilot contexts carry it. Ground decisions record plan ID/revision,
 and acceptance checks their identity and assigned route against the active plan.
 Snapshots and recordings carry the optional plan; replay preserves recorded intent.
-The traffic detail panel displays its intent and explicit departure-only execution
-scope. `/flights` exposes persisted plans, including after a server restart.
+The traffic detail panel displays its intent and explicit execution scope. `/flights` exposes persisted plans, including after a server restart.
 
 The initial plan uses the configured departure timing and ground-route provenance.
 C12 is identified only for the C12 movement bundle; other scenarios do not invent
-a stand. KPDX-to-KPDX is a fictional local-circuit intention, not an implemented
-return flight or filed real-world flight plan. No published navigation fixes or
+a stand. KPDX-to-KPDX is a fictional local-circuit intention, not a filed real-world
+flight plan. Optional circuit execution reaches return entry; landing remains unimplemented. No published navigation fixes or
 procedures are assigned. Existing clearance and release gates remain authoritative.
 
 
@@ -182,14 +181,16 @@ SIM-prefixed waypoints with coordinates, MSL altitude targets and outgoing-leg
 horizontal speed, plus SHA-256 hashes of the runway config and C12 movement bundle.
 The first point matches the existing scripted C12 departure endpoint at 560 m MSL;
 the last is a fictional final-entry point west of runway 10L. There is no landing
-segment. This is proposed geometry, not an executed return or published procedure.
+segment. This is fictional geometry, not a published procedure. Movement is enabled only by the explicit circuit option described below.
 
 `shadow_tower::air_route::AirRouteSpec` is a provider-independent versioned route
 schema with validation and a deterministic, piecewise-linear sampler. It validates
 coordinates, IDs, speed, altitude, leg separation and elapsed time; interpolation
 preserves waypoint positions and altitude. Dateline-crossing legs are unsupported.
-Heading changes instantly at corners; turn dynamics, terrain, airspace and aircraft
-performance checks remain unimplemented. It is not yet connected to live motion.
+Optional quadratic corner rounding uses a maximum trim capped at 45% of each
+adjacent leg, resolved into 64 segments per corner. Terrain, airspace and aircraft
+performance checks remain unimplemented. Rounded geometry is illustrative, not
+a bank-angle or flight-dynamics model.
 
 Only scripted C12 plans attach this proposal. Other variants, including OpenAP,
 retain their own departure-only scope. The plan and its route persist together,
@@ -197,3 +198,34 @@ appear in controller context, and remain in saved recordings. Older plans defaul
 to no airborne route. A lower-panel button toggles the dashed map preview and fits
 its bounds; flight details list the waypoint names and target altitudes. The
 sidebar remains a basic traffic list.
+
+
+## Optional circuit execution and deterministic tower
+
+`SHADOW_CIRCUIT=1` enables circuit execution only for scripted C12 flights, and is
+persisted as `flight_plan.circuit_enabled`. Unsupported departure combinations are
+rejected during plan creation. The generated v2 route retains the original six
+intent waypoints, with `turn_trim_m=1500`; the headless sampler rounds fly-by corners.
+The map draws those same quadratic curves. Route endpoints remain unchanged.
+
+After a persisted departure-complete phase, `circuit::extend` samples the route
+from that tick, preserving the handoff position and altitude. The start tick is
+committed to live state only after the phase/observation transaction succeeds.
+Circuit frames remain airborne and do not occupy the runway. At the final waypoint,
+phase becomes `return entry reached` and the simulation pauses. Start cannot advance
+past that boundary; no approach, landing or arrival taxi is implemented. Reset
+clears the circuit clock and milestones. Recordings retain route intent, execution
+scope and phase history; automatic process-restart resumption remains unimplemented.
+
+`SHADOW_TOWER_CONTROLLER=scripted` provides a deterministic takeoff instruction and
+pilot readback through the existing publication, generation checks, kernel gate
+and acceptance transaction. It is explicitly labeled and records
+`controller=scripted_baseline` in the accepted event, alongside the authorized
+circuit route ID when applicable. Ground approval remains separately configured.
+Model tower/pilot exchanges must mention the circuit when it is enabled; neither
+controller can authorize approach or landing through this action.
+
+`tests/mock_circuit.py` exercises the model-free full sequence, pause/resume,
+return-entry stop, radio-before-acceptance ordering, persisted milestones,
+recordings, replay, reset and unsupported-scenario rejection. The departure-only
+fixture explicitly clears circuit/tower overrides to preserve its existing checks.
