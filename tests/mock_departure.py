@@ -20,7 +20,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pilot='fictional pilot' in req['messages'][0]['content'] and not cockpit
         ctx=json.loads(req['messages'][1]['content'])
         self.requests.append(('cockpit' if cockpit else 'pilot' if pilot else 'controller',ctx))
-        if cockpit:
+        if 'decision' in ctx:
+            d=ctx['decision'];pilot=ctx['role']=='pilot_readback'
+            answer={'decision_id':d['id'],'flight_id':d['flight_id'],'route_id':d['route_id'],'callsign':ctx['aircraft']['observation']['callsign'],'action':d['action'],'choice':'readback' if pilot else 'approve','reason':'mock ground clearance'}
+        elif cockpit:
             answer={'speak':True,'callsign':'CASCADE21','text':'Positive rate.'}
         elif pilot:
             answer={'speak':True,'callsign':'CASCADE21','text':'cleared for takeoff, CASCADE21','acknowledged':self.acknowledge}

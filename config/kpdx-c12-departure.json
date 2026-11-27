@@ -1,0 +1,3723 @@
+{
+  "version": 1,
+  "airport_id": "KPDX",
+  "route_id": "kpdx-c12-k1-departure-v1",
+  "name": "C12 pushback and taxi to K1",
+  "pushback": {
+    "version": 1,
+    "speed_mps": 1.5,
+    "waypoints": [
+      {
+        "longitude_deg": -122.5974617,
+        "latitude_deg": 45.5897565
+      },
+      {
+        "longitude_deg": -122.59707543636145,
+        "latitude_deg": 45.590303647753494
+      },
+      {
+        "longitude_deg": -122.59706077887957,
+        "latitude_deg": 45.59032282932339
+      },
+      {
+        "longitude_deg": -122.59704526178277,
+        "latitude_deg": 45.59034006664029
+      },
+      {
+        "longitude_deg": -122.59702888507107,
+        "latitude_deg": 45.590355359704176
+      },
+      {
+        "longitude_deg": -122.59701164874446,
+        "latitude_deg": 45.59036870851506
+      },
+      {
+        "longitude_deg": -122.59699355280293,
+        "latitude_deg": 45.59038011307294
+      },
+      {
+        "longitude_deg": -122.5969745972465,
+        "latitude_deg": 45.590389573377806
+      },
+      {
+        "longitude_deg": -122.59695478207516,
+        "latitude_deg": 45.59039708942968
+      },
+      {
+        "longitude_deg": -122.59693410728892,
+        "latitude_deg": 45.59040266122854
+      },
+      {
+        "longitude_deg": -122.59691257288775,
+        "latitude_deg": 45.590406288774396
+      },
+      {
+        "longitude_deg": -122.59689017887169,
+        "latitude_deg": 45.59040797206725
+      },
+      {
+        "longitude_deg": -122.5968669252407,
+        "latitude_deg": 45.5904077111071
+      },
+      {
+        "longitude_deg": -122.59684281199482,
+        "latitude_deg": 45.59040550589393
+      },
+      {
+        "longitude_deg": -122.59681783913402,
+        "latitude_deg": 45.59040135642777
+      },
+      {
+        "longitude_deg": -122.59679200665832,
+        "latitude_deg": 45.590395262708604
+      },
+      {
+        "longitude_deg": -122.5967653145677,
+        "latitude_deg": 45.59038722473643
+      },
+      {
+        "longitude_deg": -122.59673776286218,
+        "latitude_deg": 45.59037724251125
+      }
+    ]
+  },
+  "disconnect_seconds": 10,
+  "approach": {
+    "version": 1,
+    "speed_mps": 4.0,
+    "waypoints": [
+      {
+        "longitude_deg": -122.59673776286218,
+        "latitude_deg": 45.59037724251125
+      },
+      {
+        "longitude_deg": -122.596961614966,
+        "latitude_deg": 45.590464877324706
+      },
+      {
+        "longitude_deg": -122.59829130775097,
+        "latitude_deg": 45.59098543253582
+      },
+      {
+        "longitude_deg": -122.59829961526869,
+        "latitude_deg": 45.59098881716584
+      },
+      {
+        "longitude_deg": -122.598307722294,
+        "latitude_deg": 45.590992388023516
+      },
+      {
+        "longitude_deg": -122.59831562882687,
+        "latitude_deg": 45.59099614510885
+      },
+      {
+        "longitude_deg": -122.59832333486733,
+        "latitude_deg": 45.59100008842184
+      },
+      {
+        "longitude_deg": -122.59833084041539,
+        "latitude_deg": 45.5910042179625
+      },
+      {
+        "longitude_deg": -122.598338145471,
+        "latitude_deg": 45.591008533730815
+      },
+      {
+        "longitude_deg": -122.59834525003421,
+        "latitude_deg": 45.591013035726796
+      },
+      {
+        "longitude_deg": -122.59835215410502,
+        "latitude_deg": 45.59101772395043
+      },
+      {
+        "longitude_deg": -122.5984338,
+        "latitude_deg": 45.5910751
+      },
+      {
+        "longitude_deg": -122.59854103933121,
+        "latitude_deg": 45.59114923780371
+      },
+      {
+        "longitude_deg": -122.59854762230046,
+        "latitude_deg": 45.59115386409972
+      },
+      {
+        "longitude_deg": -122.5985540908738,
+        "latitude_deg": 45.591158561889586
+      },
+      {
+        "longitude_deg": -122.59856044505125,
+        "latitude_deg": 45.59116333117333
+      },
+      {
+        "longitude_deg": -122.5985666848328,
+        "latitude_deg": 45.591168171950926
+      },
+      {
+        "longitude_deg": -122.59857281021844,
+        "latitude_deg": 45.5911730842224
+      },
+      {
+        "longitude_deg": -122.59857882120819,
+        "latitude_deg": 45.591178067987734
+      },
+      {
+        "longitude_deg": -122.59858471780204,
+        "latitude_deg": 45.59118312324693
+      },
+      {
+        "longitude_deg": -122.5985905,
+        "latitude_deg": 45.59118825
+      },
+      {
+        "longitude_deg": -122.5986393830622,
+        "latitude_deg": 45.59123233014124
+      },
+      {
+        "longitude_deg": -122.598644268282,
+        "latitude_deg": 45.59123682932689
+      },
+      {
+        "longitude_deg": -122.59864901547249,
+        "latitude_deg": 45.59124139195445
+      },
+      {
+        "longitude_deg": -122.59865362463367,
+        "latitude_deg": 45.591246018023924
+      },
+      {
+        "longitude_deg": -122.59865809576554,
+        "latitude_deg": 45.59125070753531
+      },
+      {
+        "longitude_deg": -122.59866242886812,
+        "latitude_deg": 45.59125546048861
+      },
+      {
+        "longitude_deg": -122.59866662394138,
+        "latitude_deg": 45.59126027688382
+      },
+      {
+        "longitude_deg": -122.59867068098535,
+        "latitude_deg": 45.59126515672095
+      },
+      {
+        "longitude_deg": -122.5986746,
+        "latitude_deg": 45.591270099999996
+      },
+      {
+        "longitude_deg": -122.5987054,
+        "latitude_deg": 45.5913099
+      },
+      {
+        "longitude_deg": -122.59870918079349,
+        "latitude_deg": 45.5913148968372
+      },
+      {
+        "longitude_deg": -122.598712823174,
+        "latitude_deg": 45.5913199373488
+      },
+      {
+        "longitude_deg": -122.5987163271415,
+        "latitude_deg": 45.59132502153479
+      },
+      {
+        "longitude_deg": -122.59871969269601,
+        "latitude_deg": 45.5913301493952
+      },
+      {
+        "longitude_deg": -122.59872291983751,
+        "latitude_deg": 45.59133532092999
+      },
+      {
+        "longitude_deg": -122.59872600856603,
+        "latitude_deg": 45.59134053613919
+      },
+      {
+        "longitude_deg": -122.59872895888154,
+        "latitude_deg": 45.59134579502279
+      },
+      {
+        "longitude_deg": -122.59873177078406,
+        "latitude_deg": 45.59135109758079
+      },
+      {
+        "longitude_deg": -122.59875793529025,
+        "latitude_deg": 45.591401890731184
+      },
+      {
+        "longitude_deg": -122.59876048951911,
+        "latitude_deg": 45.59140703391919
+      },
+      {
+        "longitude_deg": -122.59876286985077,
+        "latitude_deg": 45.591412208848794
+      },
+      {
+        "longitude_deg": -122.59876507628526,
+        "latitude_deg": 45.59141741551999
+      },
+      {
+        "longitude_deg": -122.59876710882257,
+        "latitude_deg": 45.591422653932796
+      },
+      {
+        "longitude_deg": -122.5987689674627,
+        "latitude_deg": 45.5914279240872
+      },
+      {
+        "longitude_deg": -122.59877065220564,
+        "latitude_deg": 45.5914332259832
+      },
+      {
+        "longitude_deg": -122.59877216305141,
+        "latitude_deg": 45.5914385596208
+      },
+      {
+        "longitude_deg": -122.59877350000001,
+        "latitude_deg": 45.591443925
+      },
+      {
+        "longitude_deg": -122.5987835,
+        "latitude_deg": 45.591486975
+      },
+      {
+        "longitude_deg": -122.59878468266763,
+        "latitude_deg": 45.59149236060925
+      },
+      {
+        "longitude_deg": -122.59878573067053,
+        "latitude_deg": 45.59149775493701
+      },
+      {
+        "longitude_deg": -122.59878664400867,
+        "latitude_deg": 45.59150315798326
+      },
+      {
+        "longitude_deg": -122.5987874226821,
+        "latitude_deg": 45.59150856974802
+      },
+      {
+        "longitude_deg": -122.59878806669077,
+        "latitude_deg": 45.591513990231284
+      },
+      {
+        "longitude_deg": -122.5987885760347,
+        "latitude_deg": 45.59151941943305
+      },
+      {
+        "longitude_deg": -122.59878895071391,
+        "latitude_deg": 45.59152485735332
+      },
+      {
+        "longitude_deg": -122.59878919072837,
+        "latitude_deg": 45.59153030399209
+      },
+      {
+        "longitude_deg": -122.59879075,
+        "latitude_deg": 45.591579525
+      },
+      {
+        "longitude_deg": -122.59879082676895,
+        "latitude_deg": 45.591585437252576
+      },
+      {
+        "longitude_deg": -122.59879068207582,
+        "latitude_deg": 45.591591336510305
+      },
+      {
+        "longitude_deg": -122.59879031592057,
+        "latitude_deg": 45.59159722277319
+      },
+      {
+        "longitude_deg": -122.59878972830323,
+        "latitude_deg": 45.591603096041226
+      },
+      {
+        "longitude_deg": -122.5987889192238,
+        "latitude_deg": 45.59160895631441
+      },
+      {
+        "longitude_deg": -122.59878788868227,
+        "latitude_deg": 45.591614803592755
+      },
+      {
+        "longitude_deg": -122.59878663667864,
+        "latitude_deg": 45.59162063787625
+      },
+      {
+        "longitude_deg": -122.59878516321291,
+        "latitude_deg": 45.59162645916489
+      },
+      {
+        "longitude_deg": -122.59877176320785,
+        "latitude_deg": 45.591675643857776
+      },
+      {
+        "longitude_deg": -122.59877012339352,
+        "latitude_deg": 45.59168147459423
+      },
+      {
+        "longitude_deg": -122.59876838555442,
+        "latitude_deg": 45.591687288732494
+      },
+      {
+        "longitude_deg": -122.59876654969057,
+        "latitude_deg": 45.591693086272564
+      },
+      {
+        "longitude_deg": -122.59876461580197,
+        "latitude_deg": 45.59169886721444
+      },
+      {
+        "longitude_deg": -122.59876258388861,
+        "latitude_deg": 45.59170463155812
+      },
+      {
+        "longitude_deg": -122.59876045395049,
+        "latitude_deg": 45.591710379303606
+      },
+      {
+        "longitude_deg": -122.59875822598762,
+        "latitude_deg": 45.5917161104509
+      },
+      {
+        "longitude_deg": -122.5987559,
+        "latitude_deg": 45.591721825
+      },
+      {
+        "longitude_deg": -122.5987369,
+        "latitude_deg": 45.591767475
+      },
+      {
+        "longitude_deg": -122.59873441626199,
+        "latitude_deg": 45.591773149341435
+      },
+      {
+        "longitude_deg": -122.59873171504796,
+        "latitude_deg": 45.59177875986574
+      },
+      {
+        "longitude_deg": -122.59872879635792,
+        "latitude_deg": 45.59178430657292
+      },
+      {
+        "longitude_deg": -122.59872566019186,
+        "latitude_deg": 45.591789789462965
+      },
+      {
+        "longitude_deg": -122.59872230654979,
+        "latitude_deg": 45.59179520853588
+      },
+      {
+        "longitude_deg": -122.59871873543169,
+        "latitude_deg": 45.591800563791665
+      },
+      {
+        "longitude_deg": -122.59871494683757,
+        "latitude_deg": 45.59180585523032
+      },
+      {
+        "longitude_deg": -122.59871094076745,
+        "latitude_deg": 45.59181108285185
+      },
+      {
+        "longitude_deg": -122.5986604,
+        "latitude_deg": 45.5918749
+      },
+      {
+        "longitude_deg": -122.5986375,
+        "latitude_deg": 45.5919039
+      },
+      {
+        "longitude_deg": -122.5985894,
+        "latitude_deg": 45.591964
+      },
+      {
+        "longitude_deg": -122.59799085323212,
+        "latitude_deg": 45.59271993902011
+      },
+      {
+        "longitude_deg": -122.59797643841209,
+        "latitude_deg": 45.592738058390395
+      },
+      {
+        "longitude_deg": -122.59796192056807,
+        "latitude_deg": 45.59275613601131
+      },
+      {
+        "longitude_deg": -122.59794729970005,
+        "latitude_deg": 45.59277417188286
+      },
+      {
+        "longitude_deg": -122.59793257580803,
+        "latitude_deg": 45.592792166005026
+      },
+      {
+        "longitude_deg": -122.59791774889202,
+        "latitude_deg": 45.59281011837783
+      },
+      {
+        "longitude_deg": -122.59790281895201,
+        "latitude_deg": 45.59282802900126
+      },
+      {
+        "longitude_deg": -122.59788778598801,
+        "latitude_deg": 45.592845897875314
+      },
+      {
+        "longitude_deg": -122.59787265,
+        "latitude_deg": 45.592863725
+      },
+      {
+        "longitude_deg": -122.59771456875559,
+        "latitude_deg": 45.593049063874616
+      },
+      {
+        "longitude_deg": -122.59770873818788,
+        "latitude_deg": 45.593056207888374
+      },
+      {
+        "longitude_deg": -122.59770333086253,
+        "latitude_deg": 45.59306347186697
+      },
+      {
+        "longitude_deg": -122.59769834677954,
+        "latitude_deg": 45.593070855810396
+      },
+      {
+        "longitude_deg": -122.5976937859389,
+        "latitude_deg": 45.59307835971865
+      },
+      {
+        "longitude_deg": -122.59768964834063,
+        "latitude_deg": 45.59308598359174
+      },
+      {
+        "longitude_deg": -122.59768593398474,
+        "latitude_deg": 45.59309372742966
+      },
+      {
+        "longitude_deg": -122.59768264287119,
+        "latitude_deg": 45.59310159123242
+      },
+      {
+        "longitude_deg": -122.597679775,
+        "latitude_deg": 45.593109575
+      },
+      {
+        "longitude_deg": -122.59765627359991,
+        "latitude_deg": 45.59318074276923
+      },
+      {
+        "longitude_deg": -122.5976543387718,
+        "latitude_deg": 45.59318709212019
+      },
+      {
+        "longitude_deg": -122.59765272108744,
+        "latitude_deg": 45.59319346155769
+      },
+      {
+        "longitude_deg": -122.59765142054684,
+        "latitude_deg": 45.59319985108173
+      },
+      {
+        "longitude_deg": -122.59765043714998,
+        "latitude_deg": 45.593206260692305
+      },
+      {
+        "longitude_deg": -122.59764977089687,
+        "latitude_deg": 45.59321269038942
+      },
+      {
+        "longitude_deg": -122.5976494217875,
+        "latitude_deg": 45.593219140173076
+      },
+      {
+        "longitude_deg": -122.59764938982187,
+        "latitude_deg": 45.59322561004327
+      },
+      {
+        "longitude_deg": -122.597649675,
+        "latitude_deg": 45.5932321
+      },
+      {
+        "longitude_deg": -122.5976537283252,
+        "latitude_deg": 45.593291472650726
+      },
+      {
+        "longitude_deg": -122.59765413692085,
+        "latitude_deg": 45.59329611929508
+      },
+      {
+        "longitude_deg": -122.59765472687043,
+        "latitude_deg": 45.593300745553535
+      },
+      {
+        "longitude_deg": -122.5976554981739,
+        "latitude_deg": 45.59330535142606
+      },
+      {
+        "longitude_deg": -122.5976564508313,
+        "latitude_deg": 45.59330993691268
+      },
+      {
+        "longitude_deg": -122.59765758484261,
+        "latitude_deg": 45.59331450201338
+      },
+      {
+        "longitude_deg": -122.59765890020783,
+        "latitude_deg": 45.59331904672817
+      },
+      {
+        "longitude_deg": -122.59766039692695,
+        "latitude_deg": 45.59332357105704
+      },
+      {
+        "longitude_deg": -122.597662075,
+        "latitude_deg": 45.593328074999995
+      },
+      {
+        "longitude_deg": -122.59767631725937,
+        "latitude_deg": 45.59336425939747
+      },
+      {
+        "longitude_deg": -122.59767809212045,
+        "latitude_deg": 45.59336868805431
+      },
+      {
+        "longitude_deg": -122.5976799253334,
+        "latitude_deg": 45.59337310372358
+      },
+      {
+        "longitude_deg": -122.59768181689819,
+        "latitude_deg": 45.59337750640526
+      },
+      {
+        "longitude_deg": -122.59768376681484,
+        "latitude_deg": 45.593381896099366
+      },
+      {
+        "longitude_deg": -122.59768577508335,
+        "latitude_deg": 45.593386272805894
+      },
+      {
+        "longitude_deg": -122.59768784170372,
+        "latitude_deg": 45.59339063652484
+      },
+      {
+        "longitude_deg": -122.59768996667593,
+        "latitude_deg": 45.59339498725621
+      },
+      {
+        "longitude_deg": -122.59769215,
+        "latitude_deg": 45.593399325
+      },
+      {
+        "longitude_deg": -122.59770985,
+        "latitude_deg": 45.593433974999996
+      },
+      {
+        "longitude_deg": -122.59771218072419,
+        "latitude_deg": 45.5934382597628
+      },
+      {
+        "longitude_deg": -122.59771474789673,
+        "latitude_deg": 45.5934424515512
+      },
+      {
+        "longitude_deg": -122.59771755151765,
+        "latitude_deg": 45.5934465503652
+      },
+      {
+        "longitude_deg": -122.59772059158692,
+        "latitude_deg": 45.59345055620481
+      },
+      {
+        "longitude_deg": -122.59772386810457,
+        "latitude_deg": 45.593454469070004
+      },
+      {
+        "longitude_deg": -122.59772738107058,
+        "latitude_deg": 45.59345828896081
+      },
+      {
+        "longitude_deg": -122.59773113048496,
+        "latitude_deg": 45.593462015877215
+      },
+      {
+        "longitude_deg": -122.59773511634769,
+        "latitude_deg": 45.59346564981922
+      },
+      {
+        "longitude_deg": -122.59778274876179,
+        "latitude_deg": 45.59350728615295
+      },
+      {
+        "longitude_deg": -122.59778803616136,
+        "latitude_deg": 45.59351183275773
+      },
+      {
+        "longitude_deg": -122.597793422741,
+        "latitude_deg": 45.593516315648536
+      },
+      {
+        "longitude_deg": -122.59779890850069,
+        "latitude_deg": 45.59352073482537
+      },
+      {
+        "longitude_deg": -122.59780449344045,
+        "latitude_deg": 45.59352509028824
+      },
+      {
+        "longitude_deg": -122.59781017756025,
+        "latitude_deg": 45.59352938203713
+      },
+      {
+        "longitude_deg": -122.59781596086012,
+        "latitude_deg": 45.59353361007206
+      },
+      {
+        "longitude_deg": -122.59782184334003,
+        "latitude_deg": 45.59353777439301
+      },
+      {
+        "longitude_deg": -122.597827825,
+        "latitude_deg": 45.593541875
+      },
+      {
+        "longitude_deg": -122.597876075,
+        "latitude_deg": 45.593574425
+      },
+      {
+        "longitude_deg": -122.59788218710277,
+        "latitude_deg": 45.5935784166444
+      },
+      {
+        "longitude_deg": -122.59788846091111,
+        "latitude_deg": 45.59358225407759
+      },
+      {
+        "longitude_deg": -122.59789489642499,
+        "latitude_deg": 45.59358593729957
+      },
+      {
+        "longitude_deg": -122.59790149364443,
+        "latitude_deg": 45.593589466310355
+      },
+      {
+        "longitude_deg": -122.59790825256943,
+        "latitude_deg": 45.59359284110993
+      },
+      {
+        "longitude_deg": -122.59791517319998,
+        "latitude_deg": 45.5935960616983
+      },
+      {
+        "longitude_deg": -122.59792225553608,
+        "latitude_deg": 45.59359912807546
+      },
+      {
+        "longitude_deg": -122.59792949957773,
+        "latitude_deg": 45.59360204024142
+      },
+      {
+        "longitude_deg": -122.5981472,
+        "latitude_deg": 45.5936863
+      },
+      {
+        "longitude_deg": -122.5984217,
+        "latitude_deg": 45.5937937
+      },
+      {
+        "longitude_deg": -122.5987479,
+        "latitude_deg": 45.5939191
+      },
+      {
+        "longitude_deg": -122.5989518,
+        "latitude_deg": 45.5939974
+      },
+      {
+        "longitude_deg": -122.5993893,
+        "latitude_deg": 45.5941691
+      },
+      {
+        "longitude_deg": -122.600475,
+        "latitude_deg": 45.5945948
+      },
+      {
+        "longitude_deg": -122.60067719745265,
+        "latitude_deg": 45.594674234713544
+      },
+      {
+        "longitude_deg": -122.60068259726845,
+        "latitude_deg": 45.59467642579631
+      },
+      {
+        "longitude_deg": -122.60068789544212,
+        "latitude_deg": 45.59467871640137
+      },
+      {
+        "longitude_deg": -122.6006930919737,
+        "latitude_deg": 45.594681106528725
+      },
+      {
+        "longitude_deg": -122.60069818686317,
+        "latitude_deg": 45.594683596178385
+      },
+      {
+        "longitude_deg": -122.60070318011053,
+        "latitude_deg": 45.59468618535034
+      },
+      {
+        "longitude_deg": -122.6007080717158,
+        "latitude_deg": 45.5946888740446
+      },
+      {
+        "longitude_deg": -122.60071286167896,
+        "latitude_deg": 45.59469166226115
+      },
+      {
+        "longitude_deg": -122.60071755000001,
+        "latitude_deg": 45.59469455
+      },
+      {
+        "longitude_deg": -122.60075465,
+        "latitude_deg": 45.594718050000004
+      },
+      {
+        "longitude_deg": -122.60075923713703,
+        "latitude_deg": 45.59472102034973
+      },
+      {
+        "longitude_deg": -122.6007637235481,
+        "latitude_deg": 45.5947240563989
+      },
+      {
+        "longitude_deg": -122.60076810923323,
+        "latitude_deg": 45.59472715814752
+      },
+      {
+        "longitude_deg": -122.6007723941924,
+        "latitude_deg": 45.59473032559559
+      },
+      {
+        "longitude_deg": -122.60077657842562,
+        "latitude_deg": 45.594733558743116
+      },
+      {
+        "longitude_deg": -122.6007806619329,
+        "latitude_deg": 45.59473685759008
+      },
+      {
+        "longitude_deg": -122.60078464471422,
+        "latitude_deg": 45.5947402221365
+      },
+      {
+        "longitude_deg": -122.60078852676959,
+        "latitude_deg": 45.59474365238236
+      },
+      {
+        "longitude_deg": -122.60084982627392,
+        "latitude_deg": 45.59479905506635
+      },
+      {
+        "longitude_deg": -122.60085294628784,
+        "latitude_deg": 45.59480197145705
+      },
+      {
+        "longitude_deg": -122.60085591946658,
+        "latitude_deg": 45.59480494816233
+      },
+      {
+        "longitude_deg": -122.60085874581011,
+        "latitude_deg": 45.59480798518217
+      },
+      {
+        "longitude_deg": -122.60086142531848,
+        "latitude_deg": 45.59481108251659
+      },
+      {
+        "longitude_deg": -122.60086395799165,
+        "latitude_deg": 45.59481424016558
+      },
+      {
+        "longitude_deg": -122.60086634382962,
+        "latitude_deg": 45.59481745812915
+      },
+      {
+        "longitude_deg": -122.6008685828324,
+        "latitude_deg": 45.594820736407286
+      },
+      {
+        "longitude_deg": -122.600870675,
+        "latitude_deg": 45.594824075
+      },
+      {
+        "longitude_deg": -122.600886825,
+        "latitude_deg": 45.594851025
+      },
+      {
+        "longitude_deg": -122.60088879539046,
+        "latitude_deg": 45.59485440499737
+      },
+      {
+        "longitude_deg": -122.60089066906181,
+        "latitude_deg": 45.594857807489475
+      },
+      {
+        "longitude_deg": -122.60089244601409,
+        "latitude_deg": 45.594861232476326
+      },
+      {
+        "longitude_deg": -122.60089412624727,
+        "latitude_deg": 45.59486467995791
+      },
+      {
+        "longitude_deg": -122.60089570976135,
+        "latitude_deg": 45.59486814993423
+      },
+      {
+        "longitude_deg": -122.60089719655635,
+        "latitude_deg": 45.594871642405295
+      },
+      {
+        "longitude_deg": -122.60089858663224,
+        "latitude_deg": 45.59487515737109
+      },
+      {
+        "longitude_deg": -122.60089987998906,
+        "latitude_deg": 45.59487869483163
+      },
+      {
+        "longitude_deg": -122.6009145201064,
+        "latitude_deg": 45.594920424642424
+      },
+      {
+        "longitude_deg": -122.60091605006569,
+        "latitude_deg": 45.594925093728676
+      },
+      {
+        "longitude_deg": -122.60091736992581,
+        "latitude_deg": 45.59492978021372
+      },
+      {
+        "longitude_deg": -122.60091847968678,
+        "latitude_deg": 45.594934484097536
+      },
+      {
+        "longitude_deg": -122.60091937934858,
+        "latitude_deg": 45.59493920538014
+      },
+      {
+        "longitude_deg": -122.60092006891124,
+        "latitude_deg": 45.59494394406152
+      },
+      {
+        "longitude_deg": -122.60092054837472,
+        "latitude_deg": 45.594948700141686
+      },
+      {
+        "longitude_deg": -122.60092081773904,
+        "latitude_deg": 45.59495347362063
+      },
+      {
+        "longitude_deg": -122.6009208770042,
+        "latitude_deg": 45.59495826449835
+      },
+      {
+        "longitude_deg": -122.60092041094819,
+        "latitude_deg": 45.59500712111756
+      },
+      {
+        "longitude_deg": -122.60092039528091,
+        "latitude_deg": 45.59501234024699
+      },
+      {
+        "longitude_deg": -122.6009204478661,
+        "latitude_deg": 45.59501755793608
+      },
+      {
+        "longitude_deg": -122.60092056870376,
+        "latitude_deg": 45.595022774184834
+      },
+      {
+        "longitude_deg": -122.60092075779387,
+        "latitude_deg": 45.59502798899325
+      },
+      {
+        "longitude_deg": -122.60092101513646,
+        "latitude_deg": 45.59503320236132
+      },
+      {
+        "longitude_deg": -122.6009213407315,
+        "latitude_deg": 45.59503841428906
+      },
+      {
+        "longitude_deg": -122.60092173457902,
+        "latitude_deg": 45.59504362477646
+      },
+      {
+        "longitude_deg": -122.600922196679,
+        "latitude_deg": 45.59504883382351
+      },
+      {
+        "longitude_deg": -122.60092616648865,
+        "latitude_deg": 45.59509050043863
+      },
+      {
+        "longitude_deg": -122.60092654027305,
+        "latitude_deg": 45.59509570311563
+      },
+      {
+        "longitude_deg": -122.60092666917386,
+        "latitude_deg": 45.59510089449286
+      },
+      {
+        "longitude_deg": -122.60092655319107,
+        "latitude_deg": 45.59510607457032
+      },
+      {
+        "longitude_deg": -122.60092619232468,
+        "latitude_deg": 45.595111243348
+      },
+      {
+        "longitude_deg": -122.6009255865747,
+        "latitude_deg": 45.59511640082591
+      },
+      {
+        "longitude_deg": -122.6009247359411,
+        "latitude_deg": 45.59512154700405
+      },
+      {
+        "longitude_deg": -122.60092364042393,
+        "latitude_deg": 45.59512668188241
+      },
+      {
+        "longitude_deg": -122.60092230002314,
+        "latitude_deg": 45.595131805461
+      },
+      {
+        "longitude_deg": -122.60091028725002,
+        "latitude_deg": 45.59517383357603
+      },
+      {
+        "longitude_deg": -122.60090874161862,
+        "latitude_deg": 45.59517903124036
+      },
+      {
+        "longitude_deg": -122.60090708208168,
+        "latitude_deg": 45.595184207595075
+      },
+      {
+        "longitude_deg": -122.60090530863918,
+        "latitude_deg": 45.595189362640156
+      },
+      {
+        "longitude_deg": -122.60090342129115,
+        "latitude_deg": 45.59519449637561
+      },
+      {
+        "longitude_deg": -122.60090142003756,
+        "latitude_deg": 45.59519960880143
+      },
+      {
+        "longitude_deg": -122.60089930487841,
+        "latitude_deg": 45.59520469991762
+      },
+      {
+        "longitude_deg": -122.60089707581372,
+        "latitude_deg": 45.59520976972419
+      },
+      {
+        "longitude_deg": -122.60089473284349,
+        "latitude_deg": 45.59521481822113
+      },
+      {
+        "longitude_deg": -122.60087455896313,
+        "latitude_deg": 45.59525716658966
+      },
+      {
+        "longitude_deg": -122.60087203171608,
+        "latitude_deg": 45.59526236221422
+      },
+      {
+        "longitude_deg": -122.60086941223699,
+        "latitude_deg": 45.59526753246506
+      },
+      {
+        "longitude_deg": -122.60086670052586,
+        "latitude_deg": 45.59527267734217
+      },
+      {
+        "longitude_deg": -122.60086389658268,
+        "latitude_deg": 45.595277796845565
+      },
+      {
+        "longitude_deg": -122.60086100040748,
+        "latitude_deg": 45.59528289097524
+      },
+      {
+        "longitude_deg": -122.60085801200023,
+        "latitude_deg": 45.59528795973119
+      },
+      {
+        "longitude_deg": -122.60085493136096,
+        "latitude_deg": 45.59529300311342
+      },
+      {
+        "longitude_deg": -122.60085175848964,
+        "latitude_deg": 45.59529802112192
+      },
+      {
+        "longitude_deg": -122.60081104200867,
+        "latitude_deg": 45.59536133267369
+      },
+      {
+        "longitude_deg": -122.60080655094065,
+        "latitude_deg": 45.59536826870461
+      },
+      {
+        "longitude_deg": -122.60080200980829,
+        "latitude_deg": 45.59537518799099
+      },
+      {
+        "longitude_deg": -122.60079741861159,
+        "latitude_deg": 45.59538209053282
+      },
+      {
+        "longitude_deg": -122.60079277735058,
+        "latitude_deg": 45.59538897633011
+      },
+      {
+        "longitude_deg": -122.60078808602522,
+        "latitude_deg": 45.59539584538287
+      },
+      {
+        "longitude_deg": -122.60078334463553,
+        "latitude_deg": 45.59540269769107
+      },
+      {
+        "longitude_deg": -122.60077855318151,
+        "latitude_deg": 45.59540953325473
+      },
+      {
+        "longitude_deg": -122.60077371166317,
+        "latitude_deg": 45.59541635207384
+      },
+      {
+        "longitude_deg": -122.60073363072043,
+        "latitude_deg": 45.5954724429598
+      },
+      {
+        "longitude_deg": -122.60072860077604,
+        "latitude_deg": 45.59547936004849
+      },
+      {
+        "longitude_deg": -122.60072343546699,
+        "latitude_deg": 45.59548622253568
+      },
+      {
+        "longitude_deg": -122.6007181347933,
+        "latitude_deg": 45.59549303042137
+      },
+      {
+        "longitude_deg": -122.60071269875496,
+        "latitude_deg": 45.595499783705556
+      },
+      {
+        "longitude_deg": -122.60070712735197,
+        "latitude_deg": 45.59550648238824
+      },
+      {
+        "longitude_deg": -122.60070142058433,
+        "latitude_deg": 45.59551312646942
+      },
+      {
+        "longitude_deg": -122.60069557845203,
+        "latitude_deg": 45.595519715949095
+      },
+      {
+        "longitude_deg": -122.60068960095509,
+        "latitude_deg": 45.59552625082727
+      },
+      {
+        "longitude_deg": -122.60061056662116,
+        "latitude_deg": 45.595611330528726
+      },
+      {
+        "longitude_deg": -122.60053117042808,
+        "latitude_deg": 45.59569466289269
+      }
+    ]
+  },
+  "lineup": {
+    "version": 1,
+    "speed_mps": 4.0,
+    "waypoints": [
+      {
+        "latitude_deg": 45.59569466289269,
+        "longitude_deg": -122.60053117042808
+      },
+      {
+        "latitude_deg": 45.59581132799436,
+        "longitude_deg": -122.60040413651917
+      },
+      {
+        "latitude_deg": 45.59596688108595,
+        "longitude_deg": -122.60027710261025
+      },
+      {
+        "latitude_deg": 45.59609465651721,
+        "longitude_deg": -122.60013418946272
+      },
+      {
+        "latitude_deg": 45.596194654477856,
+        "longitude_deg": -122.59995951783796
+      },
+      {
+        "latitude_deg": 45.59625576425496,
+        "longitude_deg": -122.59977690659389
+      },
+      {
+        "latitude_deg": 45.596305763114,
+        "longitude_deg": -122.59960223496911
+      },
+      {
+        "latitude_deg": 45.59631687396554,
+        "longitude_deg": -122.59949901991813
+      },
+      {
+        "latitude_deg": 45.596253598214325,
+        "longitude_deg": -122.5993313171279
+      }
+    ]
+  },
+  "provenance": {
+    "context_sha256": "a4d77b37b7dff638fa09ddfe9083327249f6401a40dcc44116ad768a5c260d54",
+    "review": {
+      "version": 1,
+      "scope": "simulation_geometry_only",
+      "input_sha256": "a4d77b37b7dff638fa09ddfe9083327249f6401a40dcc44116ad768a5c260d54",
+      "reviewed_at": "2026-11-26",
+      "reviewer": "Codex visual geometry review",
+      "limitations": [
+        "Historical imagery; not operational clearance",
+        "C12 requires pushback and aircraft-envelope review",
+        "Runway crossings require separate review and clearance",
+        "Inferred connectors remain explicitly marked"
+      ],
+      "findings": {
+        "C12": "3.87 m source gap across visible continuous apron; accepted as inferred simulation connection",
+        "K1": "OSM direct branch agrees with pavement corridor; earlier target node lies beyond reviewed hold; use traced hold instead",
+        "k1_join_gap_m": 2.612335051200844
+      },
+      "splits": [
+        {
+          "feature": "osm-way-671176142",
+          "segment": [
+            "6285234615",
+            "9728631279"
+          ],
+          "fraction": 0.4820754243574135,
+          "node": "review:c12-taxilane",
+          "evidence": [
+            {
+              "source": "OSIP 2024 aerial",
+              "path": "data/airport-context/review/c12.jpg",
+              "sha256": "6eee01ad3dd02492aebc4593ec2290e742d1d456a10e97b49ddbaea1ac65ffeb",
+              "observation": "Continuous apron pavement at the proposed short connector; supports simulated topological continuity, not a pushback trajectory or exact painted centerline.",
+              "image_metadata": "data/airport-context/review/c12-image.json",
+              "image_metadata_sha256": "4fb37bdadb4624f485ae9c45a8651b15ffe614a45296831d34639678c8c8c45f",
+              "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.599%2C45.5885%2C-122.5955%2C45.592&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+            }
+          ]
+        },
+        {
+          "feature": "osm-way-262298694",
+          "segment": [
+            "2679614806",
+            "2679614808"
+          ],
+          "fraction": 0.6523726150010059,
+          "node": "review:k1-join",
+          "evidence": [
+            {
+              "source": "OSIP 2024 aerial and reviewed K1 trace",
+              "path": "config/kpdx-taxi-trace.json",
+              "sha256": "6a37c496fa1c3625aade1d4f0db7231fbe1579701248558b375e376d28ce7c70",
+              "observation": "Join the existing reviewed approach before its hold point; do not use OSM node 8074090807 as the hold destination.",
+              "image_path": "data/pavement/taxi/aerial.jpg",
+              "image_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+              "image_metadata": "data/pavement/taxi/image-input.json",
+              "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+            }
+          ]
+        }
+      ],
+      "connections": [
+        {
+          "id": "review:c12-connector",
+          "label": "C12 reviewed connector",
+          "node_ids": [
+            "12537602198",
+            "review:c12-taxilane"
+          ],
+          "coordinates": [
+            [
+              -122.5969859,
+              45.5904345
+            ],
+            [
+              -122.596961614966,
+              45.590464877324706
+            ]
+          ],
+          "evidence": [
+            {
+              "source": "OSIP 2024 aerial",
+              "path": "data/airport-context/review/c12.jpg",
+              "sha256": "6eee01ad3dd02492aebc4593ec2290e742d1d456a10e97b49ddbaea1ac65ffeb",
+              "observation": "Continuous apron pavement at the proposed short connector; supports simulated topological continuity, not a pushback trajectory or exact painted centerline.",
+              "image_metadata": "data/airport-context/review/c12-image.json",
+              "image_metadata_sha256": "4fb37bdadb4624f485ae9c45a8651b15ffe614a45296831d34639678c8c8c45f",
+              "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.599%2C45.5885%2C-122.5955%2C45.592&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+            }
+          ]
+        },
+        {
+          "id": "review:k1-traced-approach",
+          "label": "K1 reviewed approach to hold",
+          "node_ids": [
+            "review:k1-join",
+            "review:k1-trace-0",
+            "review:k1-trace-1",
+            "review:k1-trace-2",
+            "review:k1-trace-3",
+            "review:k1-trace-4",
+            "review:k1-trace-5",
+            "review:k1-trace-6",
+            "review:k1-trace-7",
+            "review:k1-hold"
+          ],
+          "coordinates": [
+            [
+              -122.60092106014187,
+              45.594939066189895
+            ],
+            [
+              -122.60088845329693,
+              45.594944667162025
+            ],
+            [
+              -122.60092021177417,
+              45.59502800051596
+            ],
+            [
+              -122.60092815139348,
+              45.59511133374618
+            ],
+            [
+              -122.60090433253553,
+              45.59519466685264
+            ],
+            [
+              -122.60086463443899,
+              45.59527799983534
+            ],
+            [
+              -122.60079317786523,
+              45.59538911028647
+            ],
+            [
+              -122.60071378167216,
+              45.59550022051758
+            ],
+            [
+              -122.60061056662116,
+              45.595611330528726
+            ],
+            [
+              -122.60053117042808,
+              45.59569466289269
+            ]
+          ],
+          "evidence": [
+            {
+              "source": "OSIP 2024 aerial and reviewed K1 trace",
+              "path": "config/kpdx-taxi-trace.json",
+              "sha256": "6a37c496fa1c3625aade1d4f0db7231fbe1579701248558b375e376d28ce7c70",
+              "observation": "Join the existing reviewed approach before its hold point; do not use OSM node 8074090807 as the hold destination.",
+              "image_path": "data/pavement/taxi/aerial.jpg",
+              "image_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+              "image_metadata": "data/pavement/taxi/image-input.json",
+              "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+            }
+          ]
+        }
+      ],
+      "route_query": {
+        "start": "12537602197",
+        "goal": "review:k1-hold"
+      }
+    },
+    "movement_review": {
+      "version": 1,
+      "scope": "simulation_geometry_only",
+      "input_sha256": "a4d77b37b7dff638fa09ddfe9083327249f6401a40dcc44116ad768a5c260d54",
+      "reviewed_at": "2026-11-26",
+      "reviewer": "Codex visual geometry review",
+      "finding": "Source way 1355192495 doubles back from node 6285234614 to 6285234615; connect 6285234614 directly to the overlapping apron lane for simulation to avoid the false hairpin. Continuous apron visible in OSIP 2024; this is inferred, not an upstream edit.",
+      "gap_m": 0.5480541041685268,
+      "splits": [
+        {
+          "feature": "osm-way-671176142",
+          "segment": [
+            "6285234615",
+            "review:c12-taxilane"
+          ],
+          "fraction": 0.13444429268557734,
+          "node": "review:c12-apron-exit",
+          "evidence": [
+            "data/airport-context/review/c12.jpg",
+            "2026-11-26 visual review of overlapping apron lines"
+          ]
+        }
+      ],
+      "connections": [
+        {
+          "id": "review:c12-apron-exit-link",
+          "label": "Reviewed apron exit",
+          "node_ids": [
+            "review:c12-apron-exit",
+            "6285234614"
+          ],
+          "coordinates": [
+            [
+              -122.59832493880668,
+              45.59099859860057
+            ],
+            [
+              -122.5983215,
+              45.5910029
+            ]
+          ],
+          "evidence": [
+            "OSIP 2024 continuous apron; removes source-node backtracking kink"
+          ]
+        }
+      ]
+    },
+    "source_route": {
+      "status": "structural_path_only",
+      "start": "12537602197",
+      "goal": "review:k1-hold",
+      "length_m": 916.2833340209853,
+      "legs": [
+        {
+          "from": "12537602197",
+          "to": "12537602198",
+          "feature": "osm-way-1354785970",
+          "ref": "C12",
+          "kind": "parking_position",
+          "length_m": 83.99048368223715,
+          "tags": {
+            "aeroway": "parking_position",
+            "ref": "C12"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "12537602198",
+          "to": "review:c12-taxilane",
+          "feature": "review:c12-connector",
+          "ref": "C12 reviewed connector",
+          "kind": "taxilane",
+          "length_m": 3.8704557286932757,
+          "tags": {},
+          "inferred": true,
+          "review_evidence": [
+            {
+              "source": "OSIP 2024 aerial",
+              "path": "data/airport-context/review/c12.jpg",
+              "sha256": "6eee01ad3dd02492aebc4593ec2290e742d1d456a10e97b49ddbaea1ac65ffeb",
+              "observation": "Continuous apron pavement at the proposed short connector; supports simulated topological continuity, not a pushback trajectory or exact painted centerline.",
+              "image_metadata": "data/airport-context/review/c12-image.json",
+              "image_metadata_sha256": "4fb37bdadb4624f485ae9c45a8651b15ffe614a45296831d34639678c8c8c45f",
+              "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.599%2C45.5885%2C-122.5955%2C45.592&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+            }
+          ],
+          "review_splits": []
+        },
+        {
+          "from": "review:c12-taxilane",
+          "to": "review:c12-apron-exit",
+          "feature": "osm-way-671176142",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 121.55505755124653,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": [
+            {
+              "feature": "osm-way-671176142",
+              "segment": [
+                "6285234615",
+                "9728631279"
+              ],
+              "fraction": 0.4820754243574135,
+              "node": "review:c12-taxilane",
+              "evidence": [
+                {
+                  "source": "OSIP 2024 aerial",
+                  "path": "data/airport-context/review/c12.jpg",
+                  "sha256": "6eee01ad3dd02492aebc4593ec2290e742d1d456a10e97b49ddbaea1ac65ffeb",
+                  "observation": "Continuous apron pavement at the proposed short connector; supports simulated topological continuity, not a pushback trajectory or exact painted centerline.",
+                  "image_metadata": "data/airport-context/review/c12-image.json",
+                  "image_metadata_sha256": "4fb37bdadb4624f485ae9c45a8651b15ffe614a45296831d34639678c8c8c45f",
+                  "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.599%2C45.5885%2C-122.5955%2C45.592&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+                }
+              ]
+            },
+            {
+              "feature": "osm-way-671176142",
+              "segment": [
+                "6285234615",
+                "review:c12-taxilane"
+              ],
+              "fraction": 0.13444429268557734,
+              "node": "review:c12-apron-exit",
+              "evidence": [
+                "data/airport-context/review/c12.jpg",
+                "2026-11-26 visual review of overlapping apron lines"
+              ]
+            }
+          ]
+        },
+        {
+          "from": "review:c12-apron-exit",
+          "to": "6285234614",
+          "feature": "review:c12-apron-exit-link",
+          "ref": "Reviewed apron exit",
+          "kind": "taxilane",
+          "length_m": 0.5480541041685268,
+          "tags": {},
+          "inferred": true,
+          "review_evidence": [
+            "OSIP 2024 continuous apron; removes source-node backtracking kink"
+          ],
+          "review_splits": []
+        },
+        {
+          "from": "6285234614",
+          "to": "6285234613",
+          "feature": "osm-way-1355192495",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 11.86632824652348,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234613",
+          "to": "6285234612",
+          "feature": "osm-way-1355192495",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 14.635036504055007,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234612",
+          "to": "6285234621",
+          "feature": "osm-way-671176144",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 11.625836544335701,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234621",
+          "to": "6285234622",
+          "feature": "osm-way-671176144",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 10.065618226811711,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234622",
+          "to": "6285234623",
+          "feature": "osm-way-671176144",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 10.945175015918917,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234623",
+          "to": "6285234624",
+          "feature": "osm-way-671176144",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 9.699538669073805,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234624",
+          "to": "6285234625",
+          "feature": "osm-way-671176144",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 10.53274659234174,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234625",
+          "to": "6285234626",
+          "feature": "osm-way-671176144",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 10.844333976825725,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234626",
+          "to": "6285234627",
+          "feature": "osm-way-671176144",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 10.573917002619151,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234627",
+          "to": "6285234628",
+          "feature": "osm-way-59547006",
+          "ref": "T",
+          "kind": "taxiway",
+          "length_m": 10.755081465619206,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "T",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234628",
+          "to": "738447948",
+          "feature": "osm-way-59547006",
+          "ref": "T",
+          "kind": "taxiway",
+          "length_m": 3.6842086200420563,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "T",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "738447948",
+          "to": "9728659657",
+          "feature": "osm-way-59547006",
+          "ref": "T",
+          "kind": "taxiway",
+          "length_m": 7.659477786544924,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "T",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "9728659657",
+          "to": "738447950",
+          "feature": "osm-way-59547006",
+          "ref": "T",
+          "kind": "taxiway",
+          "length_m": 105.32051835559534,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "T",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "738447950",
+          "to": "2886042333",
+          "feature": "osm-way-284904406",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 36.89284040009653,
+          "tags": {
+            "aeroway": "taxiway",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886042333",
+          "to": "2886042332",
+          "feature": "osm-way-284904406",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 14.687884940599288,
+          "tags": {
+            "aeroway": "taxiway",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886042332",
+          "to": "2886042331",
+          "feature": "osm-way-284904406",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 11.577460200916791,
+          "tags": {
+            "aeroway": "taxiway",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886042331",
+          "to": "2886042330",
+          "feature": "osm-way-284904406",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 8.292608477129328,
+          "tags": {
+            "aeroway": "taxiway",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886042330",
+          "to": "2886042329",
+          "feature": "osm-way-284904406",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 8.18329077975334,
+          "tags": {
+            "aeroway": "taxiway",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886042329",
+          "to": "2886042328",
+          "feature": "osm-way-284904406",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 10.582904597207953,
+          "tags": {
+            "aeroway": "taxiway",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886042328",
+          "to": "2886042327",
+          "feature": "osm-way-284904406",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 10.429628446056498,
+          "tags": {
+            "aeroway": "taxiway",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886042327",
+          "to": "1687766358",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 21.962558699741695,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "1687766358",
+          "to": "4770307823",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 24.4702386832637,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "4770307823",
+          "to": "2886038720",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 28.95887858532702,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886038720",
+          "to": "1473389011",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 18.096965031355765,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "1473389011",
+          "to": "2886093969",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 39.0291850746425,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886093969",
+          "to": "2886093963",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 96.83318804076819,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886093963",
+          "to": "2679614802",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 19.987667901298124,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2679614802",
+          "to": "2679614803",
+          "feature": "osm-way-262298694",
+          "ref": "K1",
+          "kind": "taxiway",
+          "length_m": 7.787359364336588,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K1",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": [
+            {
+              "feature": "osm-way-262298694",
+              "segment": [
+                "2679614806",
+                "2679614808"
+              ],
+              "fraction": 0.6523726150010059,
+              "node": "review:k1-join",
+              "evidence": [
+                {
+                  "source": "OSIP 2024 aerial and reviewed K1 trace",
+                  "path": "config/kpdx-taxi-trace.json",
+                  "sha256": "6a37c496fa1c3625aade1d4f0db7231fbe1579701248558b375e376d28ce7c70",
+                  "observation": "Join the existing reviewed approach before its hold point; do not use OSM node 8074090807 as the hold destination.",
+                  "image_path": "data/pavement/taxi/aerial.jpg",
+                  "image_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+                  "image_metadata": "data/pavement/taxi/image-input.json",
+                  "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "from": "2679614803",
+          "to": "2679614805",
+          "feature": "osm-way-262298694",
+          "ref": "K1",
+          "kind": "taxiway",
+          "length_m": 11.362500074398913,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K1",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": [
+            {
+              "feature": "osm-way-262298694",
+              "segment": [
+                "2679614806",
+                "2679614808"
+              ],
+              "fraction": 0.6523726150010059,
+              "node": "review:k1-join",
+              "evidence": [
+                {
+                  "source": "OSIP 2024 aerial and reviewed K1 trace",
+                  "path": "config/kpdx-taxi-trace.json",
+                  "sha256": "6a37c496fa1c3625aade1d4f0db7231fbe1579701248558b375e376d28ce7c70",
+                  "observation": "Join the existing reviewed approach before its hold point; do not use OSM node 8074090807 as the hold destination.",
+                  "image_path": "data/pavement/taxi/aerial.jpg",
+                  "image_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+                  "image_metadata": "data/pavement/taxi/image-input.json",
+                  "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "from": "2679614805",
+          "to": "2679614806",
+          "feature": "osm-way-262298694",
+          "ref": "K1",
+          "kind": "taxiway",
+          "length_m": 6.498983874436377,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K1",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": [
+            {
+              "feature": "osm-way-262298694",
+              "segment": [
+                "2679614806",
+                "2679614808"
+              ],
+              "fraction": 0.6523726150010059,
+              "node": "review:k1-join",
+              "evidence": [
+                {
+                  "source": "OSIP 2024 aerial and reviewed K1 trace",
+                  "path": "config/kpdx-taxi-trace.json",
+                  "sha256": "6a37c496fa1c3625aade1d4f0db7231fbe1579701248558b375e376d28ce7c70",
+                  "observation": "Join the existing reviewed approach before its hold point; do not use OSM node 8074090807 as the hold destination.",
+                  "image_path": "data/pavement/taxi/aerial.jpg",
+                  "image_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+                  "image_metadata": "data/pavement/taxi/image-input.json",
+                  "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "from": "2679614806",
+          "to": "review:k1-join",
+          "feature": "osm-way-262298694",
+          "ref": "K1",
+          "kind": "taxiway",
+          "length_m": 8.537560706514999,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K1",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": [
+            {
+              "feature": "osm-way-262298694",
+              "segment": [
+                "2679614806",
+                "2679614808"
+              ],
+              "fraction": 0.6523726150010059,
+              "node": "review:k1-join",
+              "evidence": [
+                {
+                  "source": "OSIP 2024 aerial and reviewed K1 trace",
+                  "path": "config/kpdx-taxi-trace.json",
+                  "sha256": "6a37c496fa1c3625aade1d4f0db7231fbe1579701248558b375e376d28ce7c70",
+                  "observation": "Join the existing reviewed approach before its hold point; do not use OSM node 8074090807 as the hold destination.",
+                  "image_path": "data/pavement/taxi/aerial.jpg",
+                  "image_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+                  "image_metadata": "data/pavement/taxi/image-input.json",
+                  "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "from": "review:k1-join",
+          "to": "review:k1-trace-0",
+          "feature": "review:k1-traced-approach",
+          "ref": "K1 reviewed approach to hold",
+          "kind": "taxilane",
+          "length_m": 2.612335051200844,
+          "tags": {},
+          "inferred": true,
+          "review_evidence": [
+            {
+              "source": "OSIP 2024 aerial and reviewed K1 trace",
+              "path": "config/kpdx-taxi-trace.json",
+              "sha256": "6a37c496fa1c3625aade1d4f0db7231fbe1579701248558b375e376d28ce7c70",
+              "observation": "Join the existing reviewed approach before its hold point; do not use OSM node 8074090807 as the hold destination.",
+              "image_path": "data/pavement/taxi/aerial.jpg",
+              "image_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+              "image_metadata": "data/pavement/taxi/image-input.json",
+              "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+            }
+          ],
+          "review_splits": []
+        },
+        {
+          "from": "review:k1-trace-0",
+          "to": "review:k1-trace-1",
+          "feature": "review:k1-traced-approach",
+          "ref": "K1 reviewed approach to hold",
+          "kind": "taxilane",
+          "length_m": 9.590054962971926,
+          "tags": {},
+          "inferred": true,
+          "review_evidence": [
+            {
+              "source": "OSIP 2024 aerial and reviewed K1 trace",
+              "path": "config/kpdx-taxi-trace.json",
+              "sha256": "6a37c496fa1c3625aade1d4f0db7231fbe1579701248558b375e376d28ce7c70",
+              "observation": "Join the existing reviewed approach before its hold point; do not use OSM node 8074090807 as the hold destination.",
+              "image_path": "data/pavement/taxi/aerial.jpg",
+              "image_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+              "image_metadata": "data/pavement/taxi/image-input.json",
+              "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+            }
+          ],
+          "review_splits": []
+        },
+        {
+          "from": "review:k1-trace-1",
+          "to": "review:k1-trace-2",
+          "feature": "review:k1-traced-approach",
+          "ref": "K1 reviewed approach to hold",
+          "kind": "taxilane",
+          "length_m": 9.286801220386529,
+          "tags": {},
+          "inferred": true,
+          "review_evidence": [
+            {
+              "source": "OSIP 2024 aerial and reviewed K1 trace",
+              "path": "config/kpdx-taxi-trace.json",
+              "sha256": "6a37c496fa1c3625aade1d4f0db7231fbe1579701248558b375e376d28ce7c70",
+              "observation": "Join the existing reviewed approach before its hold point; do not use OSM node 8074090807 as the hold destination.",
+              "image_path": "data/pavement/taxi/aerial.jpg",
+              "image_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+              "image_metadata": "data/pavement/taxi/image-input.json",
+              "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+            }
+          ],
+          "review_splits": []
+        },
+        {
+          "from": "review:k1-trace-2",
+          "to": "review:k1-trace-3",
+          "feature": "review:k1-traced-approach",
+          "ref": "K1 reviewed approach to hold",
+          "kind": "taxilane",
+          "length_m": 9.449725953160272,
+          "tags": {},
+          "inferred": true,
+          "review_evidence": [
+            {
+              "source": "OSIP 2024 aerial and reviewed K1 trace",
+              "path": "config/kpdx-taxi-trace.json",
+              "sha256": "6a37c496fa1c3625aade1d4f0db7231fbe1579701248558b375e376d28ce7c70",
+              "observation": "Join the existing reviewed approach before its hold point; do not use OSM node 8074090807 as the hold destination.",
+              "image_path": "data/pavement/taxi/aerial.jpg",
+              "image_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+              "image_metadata": "data/pavement/taxi/image-input.json",
+              "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+            }
+          ],
+          "review_splits": []
+        },
+        {
+          "from": "review:k1-trace-3",
+          "to": "review:k1-trace-4",
+          "feature": "review:k1-traced-approach",
+          "ref": "K1 reviewed approach to hold",
+          "kind": "taxilane",
+          "length_m": 9.767437581773477,
+          "tags": {},
+          "inferred": true,
+          "review_evidence": [
+            {
+              "source": "OSIP 2024 aerial and reviewed K1 trace",
+              "path": "config/kpdx-taxi-trace.json",
+              "sha256": "6a37c496fa1c3625aade1d4f0db7231fbe1579701248558b375e376d28ce7c70",
+              "observation": "Join the existing reviewed approach before its hold point; do not use OSM node 8074090807 as the hold destination.",
+              "image_path": "data/pavement/taxi/aerial.jpg",
+              "image_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+              "image_metadata": "data/pavement/taxi/image-input.json",
+              "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+            }
+          ],
+          "review_splits": []
+        },
+        {
+          "from": "review:k1-trace-4",
+          "to": "review:k1-trace-5",
+          "feature": "review:k1-traced-approach",
+          "ref": "K1 reviewed approach to hold",
+          "kind": "taxilane",
+          "length_m": 13.548225798273853,
+          "tags": {},
+          "inferred": true,
+          "review_evidence": [
+            {
+              "source": "OSIP 2024 aerial and reviewed K1 trace",
+              "path": "config/kpdx-taxi-trace.json",
+              "sha256": "6a37c496fa1c3625aade1d4f0db7231fbe1579701248558b375e376d28ce7c70",
+              "observation": "Join the existing reviewed approach before its hold point; do not use OSM node 8074090807 as the hold destination.",
+              "image_path": "data/pavement/taxi/aerial.jpg",
+              "image_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+              "image_metadata": "data/pavement/taxi/image-input.json",
+              "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+            }
+          ],
+          "review_splits": []
+        },
+        {
+          "from": "review:k1-trace-5",
+          "to": "review:k1-trace-6",
+          "feature": "review:k1-traced-approach",
+          "ref": "K1 reviewed approach to hold",
+          "kind": "taxilane",
+          "length_m": 13.813191417198176,
+          "tags": {},
+          "inferred": true,
+          "review_evidence": [
+            {
+              "source": "OSIP 2024 aerial and reviewed K1 trace",
+              "path": "config/kpdx-taxi-trace.json",
+              "sha256": "6a37c496fa1c3625aade1d4f0db7231fbe1579701248558b375e376d28ce7c70",
+              "observation": "Join the existing reviewed approach before its hold point; do not use OSM node 8074090807 as the hold destination.",
+              "image_path": "data/pavement/taxi/aerial.jpg",
+              "image_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+              "image_metadata": "data/pavement/taxi/image-input.json",
+              "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+            }
+          ],
+          "review_splits": []
+        },
+        {
+          "from": "review:k1-trace-6",
+          "to": "review:k1-trace-7",
+          "feature": "review:k1-traced-approach",
+          "ref": "K1 reviewed approach to hold",
+          "kind": "taxilane",
+          "length_m": 14.735480475887435,
+          "tags": {},
+          "inferred": true,
+          "review_evidence": [
+            {
+              "source": "OSIP 2024 aerial and reviewed K1 trace",
+              "path": "config/kpdx-taxi-trace.json",
+              "sha256": "6a37c496fa1c3625aade1d4f0db7231fbe1579701248558b375e376d28ce7c70",
+              "observation": "Join the existing reviewed approach before its hold point; do not use OSM node 8074090807 as the hold destination.",
+              "image_path": "data/pavement/taxi/aerial.jpg",
+              "image_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+              "image_metadata": "data/pavement/taxi/image-input.json",
+              "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+            }
+          ],
+          "review_splits": []
+        },
+        {
+          "from": "review:k1-trace-7",
+          "to": "review:k1-hold",
+          "feature": "review:k1-traced-approach",
+          "ref": "K1 reviewed approach to hold",
+          "kind": "taxilane",
+          "length_m": 11.13650960963672,
+          "tags": {},
+          "inferred": true,
+          "review_evidence": [
+            {
+              "source": "OSIP 2024 aerial and reviewed K1 trace",
+              "path": "config/kpdx-taxi-trace.json",
+              "sha256": "6a37c496fa1c3625aade1d4f0db7231fbe1579701248558b375e376d28ce7c70",
+              "observation": "Join the existing reviewed approach before its hold point; do not use OSM node 8074090807 as the hold destination.",
+              "image_path": "data/pavement/taxi/aerial.jpg",
+              "image_sha256": "a91d4b61865e977db7f331b578328f436dcd51c5f10bf5e293e078da3266d14a",
+              "image_metadata": "data/pavement/taxi/image-input.json",
+              "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.609%2C45.590%2C-122.595%2C45.600&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+            }
+          ],
+          "review_splits": []
+        }
+      ],
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -122.5974617,
+            45.5897565
+          ],
+          [
+            -122.5969859,
+            45.5904345
+          ],
+          [
+            -122.596961614966,
+            45.590464877324706
+          ],
+          [
+            -122.59832493880668,
+            45.59099859860057
+          ],
+          [
+            -122.5983215,
+            45.5910029
+          ],
+          [
+            -122.5984338,
+            45.5910751
+          ],
+          [
+            -122.5985676,
+            45.5911676
+          ],
+          [
+            -122.5986592,
+            45.5912502
+          ],
+          [
+            -122.5987208,
+            45.5913298
+          ],
+          [
+            -122.5987685,
+            45.5914224
+          ],
+          [
+            -122.5987885,
+            45.5915085
+          ],
+          [
+            -122.5987915,
+            45.5916032
+          ],
+          [
+            -122.5987654,
+            45.591699
+          ],
+          [
+            -122.5987274,
+            45.5917903
+          ],
+          [
+            -122.5986604,
+            45.5918749
+          ],
+          [
+            -122.5986375,
+            45.5919039
+          ],
+          [
+            -122.5985894,
+            45.591964
+          ],
+          [
+            -122.5979334,
+            45.5927925
+          ],
+          [
+            -122.5976904,
+            45.5930774
+          ],
+          [
+            -122.5976479,
+            45.5932061
+          ],
+          [
+            -122.597655,
+            45.5933101
+          ],
+          [
+            -122.5976833,
+            45.593382
+          ],
+          [
+            -122.5977187,
+            45.5934513
+          ],
+          [
+            -122.5978037,
+            45.5935256
+          ],
+          [
+            -122.5979002,
+            45.5935907
+          ],
+          [
+            -122.5981472,
+            45.5936863
+          ],
+          [
+            -122.5984217,
+            45.5937937
+          ],
+          [
+            -122.5987479,
+            45.5939191
+          ],
+          [
+            -122.5989518,
+            45.5939974
+          ],
+          [
+            -122.5993893,
+            45.5941691
+          ],
+          [
+            -122.600475,
+            45.5945948
+          ],
+          [
+            -122.600699,
+            45.5946828
+          ],
+          [
+            -122.6007732,
+            45.5947298
+          ],
+          [
+            -122.6008626,
+            45.5948106
+          ],
+          [
+            -122.6008949,
+            45.5948645
+          ],
+          [
+            -122.60092106014187,
+            45.594939066189895
+          ],
+          [
+            -122.60088845329693,
+            45.594944667162025
+          ],
+          [
+            -122.60092021177417,
+            45.59502800051596
+          ],
+          [
+            -122.60092815139348,
+            45.59511133374618
+          ],
+          [
+            -122.60090433253553,
+            45.59519466685264
+          ],
+          [
+            -122.60086463443899,
+            45.59527799983534
+          ],
+          [
+            -122.60079317786523,
+            45.59538911028647
+          ],
+          [
+            -122.60071378167216,
+            45.59550022051758
+          ],
+          [
+            -122.60061056662116,
+            45.595611330528726
+          ],
+          [
+            -122.60053117042808,
+            45.59569466289269
+          ]
+        ]
+      },
+      "unvalidated": [
+        "aircraft dimensions and turns",
+        "pushback and direction where untagged",
+        "runway crossings and hold permissions",
+        "current closures and occupancy"
+      ]
+    },
+    "method": "c12-geometric-pushback-and-rounded-taxi-v1",
+    "assumptions": {
+      "pushback_corner_trim_m": 20,
+      "taxi_corner_max_trim_m": 10,
+      "taxi_min_vertex_spacing_m": 3,
+      "initial_stand_wait_seconds": 5
+    },
+    "limitations": [
+      "Proposed geometric pushback, not a published procedure",
+      "No aircraft envelope, tug dynamics, acceleration, gate conflicts or taxi clearance",
+      "Taxi corner rounding departs from source centerlines",
+      "Historical imagery and partial map coverage"
+    ]
+  },
+  "runway_checks": {
+    "pushback": {
+      "status": "checked_approximate_polygons",
+      "intersections": [],
+      "scope": "centerline only; no aircraft footprint, protected-area buffer, or clearance inference"
+    },
+    "taxi": {
+      "status": "checked_approximate_polygons",
+      "intersections": [],
+      "scope": "centerline only; no aircraft footprint, protected-area buffer, or clearance inference"
+    }
+  },
+  "display": {
+    "type": "FeatureCollection",
+    "features": [
+      {
+        "type": "Feature",
+        "properties": {
+          "stage": "pushback"
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              -122.5974617,
+              45.5897565
+            ],
+            [
+              -122.59707543636145,
+              45.590303647753494
+            ],
+            [
+              -122.59706077887957,
+              45.59032282932339
+            ],
+            [
+              -122.59704526178277,
+              45.59034006664029
+            ],
+            [
+              -122.59702888507107,
+              45.590355359704176
+            ],
+            [
+              -122.59701164874446,
+              45.59036870851506
+            ],
+            [
+              -122.59699355280293,
+              45.59038011307294
+            ],
+            [
+              -122.5969745972465,
+              45.590389573377806
+            ],
+            [
+              -122.59695478207516,
+              45.59039708942968
+            ],
+            [
+              -122.59693410728892,
+              45.59040266122854
+            ],
+            [
+              -122.59691257288775,
+              45.590406288774396
+            ],
+            [
+              -122.59689017887169,
+              45.59040797206725
+            ],
+            [
+              -122.5968669252407,
+              45.5904077111071
+            ],
+            [
+              -122.59684281199482,
+              45.59040550589393
+            ],
+            [
+              -122.59681783913402,
+              45.59040135642777
+            ],
+            [
+              -122.59679200665832,
+              45.590395262708604
+            ],
+            [
+              -122.5967653145677,
+              45.59038722473643
+            ],
+            [
+              -122.59673776286218,
+              45.59037724251125
+            ]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "properties": {
+          "stage": "approach"
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              -122.59673776286218,
+              45.59037724251125
+            ],
+            [
+              -122.596961614966,
+              45.590464877324706
+            ],
+            [
+              -122.59829130775097,
+              45.59098543253582
+            ],
+            [
+              -122.59829961526869,
+              45.59098881716584
+            ],
+            [
+              -122.598307722294,
+              45.590992388023516
+            ],
+            [
+              -122.59831562882687,
+              45.59099614510885
+            ],
+            [
+              -122.59832333486733,
+              45.59100008842184
+            ],
+            [
+              -122.59833084041539,
+              45.5910042179625
+            ],
+            [
+              -122.598338145471,
+              45.591008533730815
+            ],
+            [
+              -122.59834525003421,
+              45.591013035726796
+            ],
+            [
+              -122.59835215410502,
+              45.59101772395043
+            ],
+            [
+              -122.5984338,
+              45.5910751
+            ],
+            [
+              -122.59854103933121,
+              45.59114923780371
+            ],
+            [
+              -122.59854762230046,
+              45.59115386409972
+            ],
+            [
+              -122.5985540908738,
+              45.591158561889586
+            ],
+            [
+              -122.59856044505125,
+              45.59116333117333
+            ],
+            [
+              -122.5985666848328,
+              45.591168171950926
+            ],
+            [
+              -122.59857281021844,
+              45.5911730842224
+            ],
+            [
+              -122.59857882120819,
+              45.591178067987734
+            ],
+            [
+              -122.59858471780204,
+              45.59118312324693
+            ],
+            [
+              -122.5985905,
+              45.59118825
+            ],
+            [
+              -122.5986393830622,
+              45.59123233014124
+            ],
+            [
+              -122.598644268282,
+              45.59123682932689
+            ],
+            [
+              -122.59864901547249,
+              45.59124139195445
+            ],
+            [
+              -122.59865362463367,
+              45.591246018023924
+            ],
+            [
+              -122.59865809576554,
+              45.59125070753531
+            ],
+            [
+              -122.59866242886812,
+              45.59125546048861
+            ],
+            [
+              -122.59866662394138,
+              45.59126027688382
+            ],
+            [
+              -122.59867068098535,
+              45.59126515672095
+            ],
+            [
+              -122.5986746,
+              45.591270099999996
+            ],
+            [
+              -122.5987054,
+              45.5913099
+            ],
+            [
+              -122.59870918079349,
+              45.5913148968372
+            ],
+            [
+              -122.598712823174,
+              45.5913199373488
+            ],
+            [
+              -122.5987163271415,
+              45.59132502153479
+            ],
+            [
+              -122.59871969269601,
+              45.5913301493952
+            ],
+            [
+              -122.59872291983751,
+              45.59133532092999
+            ],
+            [
+              -122.59872600856603,
+              45.59134053613919
+            ],
+            [
+              -122.59872895888154,
+              45.59134579502279
+            ],
+            [
+              -122.59873177078406,
+              45.59135109758079
+            ],
+            [
+              -122.59875793529025,
+              45.591401890731184
+            ],
+            [
+              -122.59876048951911,
+              45.59140703391919
+            ],
+            [
+              -122.59876286985077,
+              45.591412208848794
+            ],
+            [
+              -122.59876507628526,
+              45.59141741551999
+            ],
+            [
+              -122.59876710882257,
+              45.591422653932796
+            ],
+            [
+              -122.5987689674627,
+              45.5914279240872
+            ],
+            [
+              -122.59877065220564,
+              45.5914332259832
+            ],
+            [
+              -122.59877216305141,
+              45.5914385596208
+            ],
+            [
+              -122.59877350000001,
+              45.591443925
+            ],
+            [
+              -122.5987835,
+              45.591486975
+            ],
+            [
+              -122.59878468266763,
+              45.59149236060925
+            ],
+            [
+              -122.59878573067053,
+              45.59149775493701
+            ],
+            [
+              -122.59878664400867,
+              45.59150315798326
+            ],
+            [
+              -122.5987874226821,
+              45.59150856974802
+            ],
+            [
+              -122.59878806669077,
+              45.591513990231284
+            ],
+            [
+              -122.5987885760347,
+              45.59151941943305
+            ],
+            [
+              -122.59878895071391,
+              45.59152485735332
+            ],
+            [
+              -122.59878919072837,
+              45.59153030399209
+            ],
+            [
+              -122.59879075,
+              45.591579525
+            ],
+            [
+              -122.59879082676895,
+              45.591585437252576
+            ],
+            [
+              -122.59879068207582,
+              45.591591336510305
+            ],
+            [
+              -122.59879031592057,
+              45.59159722277319
+            ],
+            [
+              -122.59878972830323,
+              45.591603096041226
+            ],
+            [
+              -122.5987889192238,
+              45.59160895631441
+            ],
+            [
+              -122.59878788868227,
+              45.591614803592755
+            ],
+            [
+              -122.59878663667864,
+              45.59162063787625
+            ],
+            [
+              -122.59878516321291,
+              45.59162645916489
+            ],
+            [
+              -122.59877176320785,
+              45.591675643857776
+            ],
+            [
+              -122.59877012339352,
+              45.59168147459423
+            ],
+            [
+              -122.59876838555442,
+              45.591687288732494
+            ],
+            [
+              -122.59876654969057,
+              45.591693086272564
+            ],
+            [
+              -122.59876461580197,
+              45.59169886721444
+            ],
+            [
+              -122.59876258388861,
+              45.59170463155812
+            ],
+            [
+              -122.59876045395049,
+              45.591710379303606
+            ],
+            [
+              -122.59875822598762,
+              45.5917161104509
+            ],
+            [
+              -122.5987559,
+              45.591721825
+            ],
+            [
+              -122.5987369,
+              45.591767475
+            ],
+            [
+              -122.59873441626199,
+              45.591773149341435
+            ],
+            [
+              -122.59873171504796,
+              45.59177875986574
+            ],
+            [
+              -122.59872879635792,
+              45.59178430657292
+            ],
+            [
+              -122.59872566019186,
+              45.591789789462965
+            ],
+            [
+              -122.59872230654979,
+              45.59179520853588
+            ],
+            [
+              -122.59871873543169,
+              45.591800563791665
+            ],
+            [
+              -122.59871494683757,
+              45.59180585523032
+            ],
+            [
+              -122.59871094076745,
+              45.59181108285185
+            ],
+            [
+              -122.5986604,
+              45.5918749
+            ],
+            [
+              -122.5986375,
+              45.5919039
+            ],
+            [
+              -122.5985894,
+              45.591964
+            ],
+            [
+              -122.59799085323212,
+              45.59271993902011
+            ],
+            [
+              -122.59797643841209,
+              45.592738058390395
+            ],
+            [
+              -122.59796192056807,
+              45.59275613601131
+            ],
+            [
+              -122.59794729970005,
+              45.59277417188286
+            ],
+            [
+              -122.59793257580803,
+              45.592792166005026
+            ],
+            [
+              -122.59791774889202,
+              45.59281011837783
+            ],
+            [
+              -122.59790281895201,
+              45.59282802900126
+            ],
+            [
+              -122.59788778598801,
+              45.592845897875314
+            ],
+            [
+              -122.59787265,
+              45.592863725
+            ],
+            [
+              -122.59771456875559,
+              45.593049063874616
+            ],
+            [
+              -122.59770873818788,
+              45.593056207888374
+            ],
+            [
+              -122.59770333086253,
+              45.59306347186697
+            ],
+            [
+              -122.59769834677954,
+              45.593070855810396
+            ],
+            [
+              -122.5976937859389,
+              45.59307835971865
+            ],
+            [
+              -122.59768964834063,
+              45.59308598359174
+            ],
+            [
+              -122.59768593398474,
+              45.59309372742966
+            ],
+            [
+              -122.59768264287119,
+              45.59310159123242
+            ],
+            [
+              -122.597679775,
+              45.593109575
+            ],
+            [
+              -122.59765627359991,
+              45.59318074276923
+            ],
+            [
+              -122.5976543387718,
+              45.59318709212019
+            ],
+            [
+              -122.59765272108744,
+              45.59319346155769
+            ],
+            [
+              -122.59765142054684,
+              45.59319985108173
+            ],
+            [
+              -122.59765043714998,
+              45.593206260692305
+            ],
+            [
+              -122.59764977089687,
+              45.59321269038942
+            ],
+            [
+              -122.5976494217875,
+              45.593219140173076
+            ],
+            [
+              -122.59764938982187,
+              45.59322561004327
+            ],
+            [
+              -122.597649675,
+              45.5932321
+            ],
+            [
+              -122.5976537283252,
+              45.593291472650726
+            ],
+            [
+              -122.59765413692085,
+              45.59329611929508
+            ],
+            [
+              -122.59765472687043,
+              45.593300745553535
+            ],
+            [
+              -122.5976554981739,
+              45.59330535142606
+            ],
+            [
+              -122.5976564508313,
+              45.59330993691268
+            ],
+            [
+              -122.59765758484261,
+              45.59331450201338
+            ],
+            [
+              -122.59765890020783,
+              45.59331904672817
+            ],
+            [
+              -122.59766039692695,
+              45.59332357105704
+            ],
+            [
+              -122.597662075,
+              45.593328074999995
+            ],
+            [
+              -122.59767631725937,
+              45.59336425939747
+            ],
+            [
+              -122.59767809212045,
+              45.59336868805431
+            ],
+            [
+              -122.5976799253334,
+              45.59337310372358
+            ],
+            [
+              -122.59768181689819,
+              45.59337750640526
+            ],
+            [
+              -122.59768376681484,
+              45.593381896099366
+            ],
+            [
+              -122.59768577508335,
+              45.593386272805894
+            ],
+            [
+              -122.59768784170372,
+              45.59339063652484
+            ],
+            [
+              -122.59768996667593,
+              45.59339498725621
+            ],
+            [
+              -122.59769215,
+              45.593399325
+            ],
+            [
+              -122.59770985,
+              45.593433974999996
+            ],
+            [
+              -122.59771218072419,
+              45.5934382597628
+            ],
+            [
+              -122.59771474789673,
+              45.5934424515512
+            ],
+            [
+              -122.59771755151765,
+              45.5934465503652
+            ],
+            [
+              -122.59772059158692,
+              45.59345055620481
+            ],
+            [
+              -122.59772386810457,
+              45.593454469070004
+            ],
+            [
+              -122.59772738107058,
+              45.59345828896081
+            ],
+            [
+              -122.59773113048496,
+              45.593462015877215
+            ],
+            [
+              -122.59773511634769,
+              45.59346564981922
+            ],
+            [
+              -122.59778274876179,
+              45.59350728615295
+            ],
+            [
+              -122.59778803616136,
+              45.59351183275773
+            ],
+            [
+              -122.597793422741,
+              45.593516315648536
+            ],
+            [
+              -122.59779890850069,
+              45.59352073482537
+            ],
+            [
+              -122.59780449344045,
+              45.59352509028824
+            ],
+            [
+              -122.59781017756025,
+              45.59352938203713
+            ],
+            [
+              -122.59781596086012,
+              45.59353361007206
+            ],
+            [
+              -122.59782184334003,
+              45.59353777439301
+            ],
+            [
+              -122.597827825,
+              45.593541875
+            ],
+            [
+              -122.597876075,
+              45.593574425
+            ],
+            [
+              -122.59788218710277,
+              45.5935784166444
+            ],
+            [
+              -122.59788846091111,
+              45.59358225407759
+            ],
+            [
+              -122.59789489642499,
+              45.59358593729957
+            ],
+            [
+              -122.59790149364443,
+              45.593589466310355
+            ],
+            [
+              -122.59790825256943,
+              45.59359284110993
+            ],
+            [
+              -122.59791517319998,
+              45.5935960616983
+            ],
+            [
+              -122.59792225553608,
+              45.59359912807546
+            ],
+            [
+              -122.59792949957773,
+              45.59360204024142
+            ],
+            [
+              -122.5981472,
+              45.5936863
+            ],
+            [
+              -122.5984217,
+              45.5937937
+            ],
+            [
+              -122.5987479,
+              45.5939191
+            ],
+            [
+              -122.5989518,
+              45.5939974
+            ],
+            [
+              -122.5993893,
+              45.5941691
+            ],
+            [
+              -122.600475,
+              45.5945948
+            ],
+            [
+              -122.60067719745265,
+              45.594674234713544
+            ],
+            [
+              -122.60068259726845,
+              45.59467642579631
+            ],
+            [
+              -122.60068789544212,
+              45.59467871640137
+            ],
+            [
+              -122.6006930919737,
+              45.594681106528725
+            ],
+            [
+              -122.60069818686317,
+              45.594683596178385
+            ],
+            [
+              -122.60070318011053,
+              45.59468618535034
+            ],
+            [
+              -122.6007080717158,
+              45.5946888740446
+            ],
+            [
+              -122.60071286167896,
+              45.59469166226115
+            ],
+            [
+              -122.60071755000001,
+              45.59469455
+            ],
+            [
+              -122.60075465,
+              45.594718050000004
+            ],
+            [
+              -122.60075923713703,
+              45.59472102034973
+            ],
+            [
+              -122.6007637235481,
+              45.5947240563989
+            ],
+            [
+              -122.60076810923323,
+              45.59472715814752
+            ],
+            [
+              -122.6007723941924,
+              45.59473032559559
+            ],
+            [
+              -122.60077657842562,
+              45.594733558743116
+            ],
+            [
+              -122.6007806619329,
+              45.59473685759008
+            ],
+            [
+              -122.60078464471422,
+              45.5947402221365
+            ],
+            [
+              -122.60078852676959,
+              45.59474365238236
+            ],
+            [
+              -122.60084982627392,
+              45.59479905506635
+            ],
+            [
+              -122.60085294628784,
+              45.59480197145705
+            ],
+            [
+              -122.60085591946658,
+              45.59480494816233
+            ],
+            [
+              -122.60085874581011,
+              45.59480798518217
+            ],
+            [
+              -122.60086142531848,
+              45.59481108251659
+            ],
+            [
+              -122.60086395799165,
+              45.59481424016558
+            ],
+            [
+              -122.60086634382962,
+              45.59481745812915
+            ],
+            [
+              -122.6008685828324,
+              45.594820736407286
+            ],
+            [
+              -122.600870675,
+              45.594824075
+            ],
+            [
+              -122.600886825,
+              45.594851025
+            ],
+            [
+              -122.60088879539046,
+              45.59485440499737
+            ],
+            [
+              -122.60089066906181,
+              45.594857807489475
+            ],
+            [
+              -122.60089244601409,
+              45.594861232476326
+            ],
+            [
+              -122.60089412624727,
+              45.59486467995791
+            ],
+            [
+              -122.60089570976135,
+              45.59486814993423
+            ],
+            [
+              -122.60089719655635,
+              45.594871642405295
+            ],
+            [
+              -122.60089858663224,
+              45.59487515737109
+            ],
+            [
+              -122.60089987998906,
+              45.59487869483163
+            ],
+            [
+              -122.6009145201064,
+              45.594920424642424
+            ],
+            [
+              -122.60091605006569,
+              45.594925093728676
+            ],
+            [
+              -122.60091736992581,
+              45.59492978021372
+            ],
+            [
+              -122.60091847968678,
+              45.594934484097536
+            ],
+            [
+              -122.60091937934858,
+              45.59493920538014
+            ],
+            [
+              -122.60092006891124,
+              45.59494394406152
+            ],
+            [
+              -122.60092054837472,
+              45.594948700141686
+            ],
+            [
+              -122.60092081773904,
+              45.59495347362063
+            ],
+            [
+              -122.6009208770042,
+              45.59495826449835
+            ],
+            [
+              -122.60092041094819,
+              45.59500712111756
+            ],
+            [
+              -122.60092039528091,
+              45.59501234024699
+            ],
+            [
+              -122.6009204478661,
+              45.59501755793608
+            ],
+            [
+              -122.60092056870376,
+              45.595022774184834
+            ],
+            [
+              -122.60092075779387,
+              45.59502798899325
+            ],
+            [
+              -122.60092101513646,
+              45.59503320236132
+            ],
+            [
+              -122.6009213407315,
+              45.59503841428906
+            ],
+            [
+              -122.60092173457902,
+              45.59504362477646
+            ],
+            [
+              -122.600922196679,
+              45.59504883382351
+            ],
+            [
+              -122.60092616648865,
+              45.59509050043863
+            ],
+            [
+              -122.60092654027305,
+              45.59509570311563
+            ],
+            [
+              -122.60092666917386,
+              45.59510089449286
+            ],
+            [
+              -122.60092655319107,
+              45.59510607457032
+            ],
+            [
+              -122.60092619232468,
+              45.595111243348
+            ],
+            [
+              -122.6009255865747,
+              45.59511640082591
+            ],
+            [
+              -122.6009247359411,
+              45.59512154700405
+            ],
+            [
+              -122.60092364042393,
+              45.59512668188241
+            ],
+            [
+              -122.60092230002314,
+              45.595131805461
+            ],
+            [
+              -122.60091028725002,
+              45.59517383357603
+            ],
+            [
+              -122.60090874161862,
+              45.59517903124036
+            ],
+            [
+              -122.60090708208168,
+              45.595184207595075
+            ],
+            [
+              -122.60090530863918,
+              45.595189362640156
+            ],
+            [
+              -122.60090342129115,
+              45.59519449637561
+            ],
+            [
+              -122.60090142003756,
+              45.59519960880143
+            ],
+            [
+              -122.60089930487841,
+              45.59520469991762
+            ],
+            [
+              -122.60089707581372,
+              45.59520976972419
+            ],
+            [
+              -122.60089473284349,
+              45.59521481822113
+            ],
+            [
+              -122.60087455896313,
+              45.59525716658966
+            ],
+            [
+              -122.60087203171608,
+              45.59526236221422
+            ],
+            [
+              -122.60086941223699,
+              45.59526753246506
+            ],
+            [
+              -122.60086670052586,
+              45.59527267734217
+            ],
+            [
+              -122.60086389658268,
+              45.595277796845565
+            ],
+            [
+              -122.60086100040748,
+              45.59528289097524
+            ],
+            [
+              -122.60085801200023,
+              45.59528795973119
+            ],
+            [
+              -122.60085493136096,
+              45.59529300311342
+            ],
+            [
+              -122.60085175848964,
+              45.59529802112192
+            ],
+            [
+              -122.60081104200867,
+              45.59536133267369
+            ],
+            [
+              -122.60080655094065,
+              45.59536826870461
+            ],
+            [
+              -122.60080200980829,
+              45.59537518799099
+            ],
+            [
+              -122.60079741861159,
+              45.59538209053282
+            ],
+            [
+              -122.60079277735058,
+              45.59538897633011
+            ],
+            [
+              -122.60078808602522,
+              45.59539584538287
+            ],
+            [
+              -122.60078334463553,
+              45.59540269769107
+            ],
+            [
+              -122.60077855318151,
+              45.59540953325473
+            ],
+            [
+              -122.60077371166317,
+              45.59541635207384
+            ],
+            [
+              -122.60073363072043,
+              45.5954724429598
+            ],
+            [
+              -122.60072860077604,
+              45.59547936004849
+            ],
+            [
+              -122.60072343546699,
+              45.59548622253568
+            ],
+            [
+              -122.6007181347933,
+              45.59549303042137
+            ],
+            [
+              -122.60071269875496,
+              45.595499783705556
+            ],
+            [
+              -122.60070712735197,
+              45.59550648238824
+            ],
+            [
+              -122.60070142058433,
+              45.59551312646942
+            ],
+            [
+              -122.60069557845203,
+              45.595519715949095
+            ],
+            [
+              -122.60068960095509,
+              45.59552625082727
+            ],
+            [
+              -122.60061056662116,
+              45.595611330528726
+            ],
+            [
+              -122.60053117042808,
+              45.59569466289269
+            ]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "properties": {
+          "stage": "lineup"
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              -122.60053117042808,
+              45.59569466289269
+            ],
+            [
+              -122.60040413651917,
+              45.59581132799436
+            ],
+            [
+              -122.60027710261025,
+              45.59596688108595
+            ],
+            [
+              -122.60013418946272,
+              45.59609465651721
+            ],
+            [
+              -122.59995951783796,
+              45.596194654477856
+            ],
+            [
+              -122.59977690659389,
+              45.59625576425496
+            ],
+            [
+              -122.59960223496911,
+              45.596305763114
+            ],
+            [
+              -122.59949901991813,
+              45.59631687396554
+            ],
+            [
+              -122.5993313171279,
+              45.596253598214325
+            ]
+          ]
+        }
+      }
+    ]
+  }
+}

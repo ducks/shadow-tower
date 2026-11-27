@@ -34,6 +34,7 @@ pub struct App {
     data: PathBuf,
     store: crate::store::Store,
 }
+#[derive(Clone)]
 struct Job {
     created: Instant,
     generation: u64,
@@ -42,6 +43,9 @@ struct Job {
     traffic: Vec<Aircraft>,
     recent: Vec<Transmission>,
     runway_occupancy: Option<String>,
+    ground_action: Option<crate::ground_control::Action>,
+    decision_id: Option<String>,
+    flight_plan: Option<crate::flight_plan::FlightPlan>,
 }
 struct CockpitJob {
     generation: u64,
@@ -132,6 +136,13 @@ impl Sim {
             }
         }
         Snapshot {
+            departure_progress: (self.mode == "departure")
+                .then(|| self.world.departure_progress.clone()),
+            flight_plan: if self.mode == "departure" {
+                self.world.flight_plan.clone()
+            } else {
+                None
+            },
             openap_available: self.openap_departure.is_some(),
             trajectory: if self.mode == "departure" {
                 Some(
@@ -180,7 +191,7 @@ impl Sim {
     }
 }
 impl App {
-    pub async fn new(airport: Airport, data: PathBuf) -> anyhow::Result<Self> {
+    pub async fn new(mut airport: Airport, data: PathBuf) -> anyhow::Result<Self> {
         tokio::fs::create_dir_all(data.join("audio")).await?;
         let source_mode = std::env::var("SHADOW_TELEMETRY").unwrap_or_else(|_| "live".into());
         anyhow::ensure!(
@@ -227,19 +238,33 @@ impl App {
             .ok()
             .and_then(|v| v.parse::<u64>().ok())
             .unwrap_or(0);
-        let taxi_plan = if std::env::var("SHADOW_TAXI_DEMO").as_deref() == Ok("traced") {
+        let taxi_plan = if std::env::var("SHADOW_TAXI_DEMO").as_deref() == Ok("c12") {
+            Some(crate::departure::TaxiPlan::c12()?)
+        } else if std::env::var("SHADOW_TAXI_DEMO").as_deref() == Ok("traced") {
             Some(crate::departure::TaxiPlan::traced()?)
         } else if std::env::var("SHADOW_TAXI_DEMO").as_deref() == Ok("1") {
             Some(crate::departure::TaxiPlan::fictional(&airport.runways[0])?)
         } else {
             None
         };
+        if let Some(plan) = &taxi_plan {
+            if plan.source().is_object() {
+                airport.taxi_trace = Some(plan.source());
+            }
+        }
         let taxi_ticks = taxi_plan
             .as_ref()
             .map_or(0, |p| p.duration_ticks(departure_step_seconds));
-        let departure_ready_tick = departure_release_tick
-            .checked_add(taxi_ticks)
-            .ok_or_else(|| anyhow::anyhow!("departure release tick overflows taxi duration"))?;
+        let departure_ready_tick = if taxi_plan
+            .as_ref()
+            .is_some_and(|p| p.requires_ground_clearance())
+        {
+            u64::MAX
+        } else {
+            departure_release_tick
+                .checked_add(taxi_ticks)
+                .ok_or_else(|| anyhow::anyhow!("departure release tick overflows taxi duration"))?
+        };
         let store = crate::store::Store::open(&data.join("flights.sqlite3")).await?;
         let arrival = crate::simulation::Arrival::new();
         let flight_id = if source_mode == "simulation" {
@@ -255,7 +280,7 @@ impl App {
         } else {
             None
         };
-        let (departure_id, pilot) = if source_mode == "departure" {
+        let (departure_id, pilot, flight_plan) = if source_mode == "departure" {
             let id = uuid::Uuid::new_v4().to_string();
             let frame = taxi_plan.as_ref().map_or_else(
                 || crate::departure::frame(&airport.runways[0], 0),
@@ -265,7 +290,7 @@ impl App {
                 id: uuid::Uuid::new_v4().to_string(),
                 flight_id: id.clone(),
             };
-            store
+            let plan = store
                 .create_departure(
                     &id,
                     &frame.observation,
@@ -283,13 +308,19 @@ impl App {
                     },
                 )
                 .await?;
-            (Some(id), Some(pilot))
+            (Some(id), Some(pilot), Some(plan))
         } else {
-            (None, None)
+            (None, None, None)
         };
         let model = Model::from_env()?;
         let speech = Speech::from_env(&data.join("audio"))?;
-        let status = if model.is_some() {
+        let status = if std::env::var("SHADOW_GROUND_CONTROLLER").as_deref() == Ok("scripted") {
+            if model.is_some() {
+                "Scripted ground controller · AI tower ready"
+            } else {
+                "Scripted ground controller · AI tower not configured"
+            }
+        } else if model.is_some() {
             if speech.is_some() {
                 "AI radio ready"
             } else {
@@ -337,6 +368,7 @@ impl App {
                     airport,
                     departure_id,
                     pilot,
+                    flight_plan,
                     Tracker::with_max_age(max_age),
                     initial_schedule,
                     initial_flights,
@@ -459,7 +491,7 @@ async fn clock(app: App) {
                 Some(profile) => crate::departure::MovementModel::OpenAp(profile),
                 None => crate::departure::MovementModel::Scripted,
             };
-            let transition = match crate::departure::step(
+            let mut transition = match crate::departure::step(
                 s.world.departure_state,
                 tick,
                 s.departure_step_seconds,
@@ -476,6 +508,19 @@ async fn clock(app: App) {
                     continue;
                 }
             };
+            if let Some(plan) = s
+                .taxi_plan
+                .as_ref()
+                .filter(|p| p.requires_ground_clearance())
+            {
+                if !s.world.departure_state.is_ready(tick) {
+                    transition.frame = Some(plan.controlled_frame(
+                        s.world.ground_control,
+                        tick,
+                        s.departure_step_seconds,
+                    ));
+                }
+            }
             let next_state = transition.state;
             let _event = transition.event;
             let Some(frame) = transition.frame else {
@@ -511,6 +556,7 @@ async fn clock(app: App) {
                     continue;
                 }
             }
+            s.world.departure_progress.observe(tick, frame.phase);
             s.world.departure_state = next_state;
             s.world
                 .tracker
@@ -663,7 +709,20 @@ fn unix_now() -> u64 {
         .as_secs()
 }
 fn enqueue(app: &App, s: &Sim) {
-    if s.mode == "departure" && !s.world.departure_state.is_ready(s.tick) {
+    let ground_action = if s.mode == "departure" && s.world.departure_state.is_due(s.tick) {
+        s.taxi_plan
+            .as_ref()
+            .filter(|p| p.requires_ground_clearance())
+            .and_then(|p| {
+                s.world
+                    .ground_control
+                    .needed(s.tick, p.pushback_ticks(s.departure_step_seconds))
+            })
+    } else {
+        None
+    };
+    if s.mode == "departure" && !s.world.departure_state.is_ready(s.tick) && ground_action.is_none()
+    {
         return;
     }
     let mut aircraft = if s.mode == "replay_ai" {
@@ -704,6 +763,13 @@ fn enqueue(app: &App, s: &Sim) {
             traffic: aircraft.clone(),
             recent: s.transmissions.iter().rev().take(6).cloned().collect(),
             runway_occupancy: s.snapshot().runway_occupancy,
+            ground_action,
+            decision_id: None,
+            flight_plan: if s.mode == "departure" {
+                s.world.flight_plan.clone()
+            } else {
+                None
+            },
         });
     }
 }
@@ -771,6 +837,320 @@ async fn schedule_feed(app: App, provider: crate::schedule::Schedule) {
         tokio::time::sleep(Duration::from_secs(900)).await;
     }
 }
+fn ground_active(s: &Sim, job: &Job, decision: &crate::ground_control::Decision) -> bool {
+    s.mode == "departure"
+        && s.playing
+        && s.generation == job.generation
+        && s.world.flight_plan.as_ref().is_some_and(|p| {
+            p.id == decision.flight_plan_id
+                && p.revision == decision.flight_plan_revision
+                && p.flight_id == decision.flight_id
+                && p.callsign == job.aircraft.observation.callsign
+                && p.ground_route_id.as_deref() == Some(decision.route_id.as_str())
+        })
+        && s.world.departure_id.as_deref() == Some(decision.flight_id.as_str())
+        && s.world.departure_state.is_due(s.tick)
+        && s.taxi_plan.as_ref().is_some_and(|p| {
+            p.requires_ground_clearance()
+                && s.world
+                    .ground_control
+                    .needed(s.tick, p.pushback_ticks(s.departure_step_seconds))
+                    == Some(decision.action)
+        })
+}
+async fn ground_record(
+    app: &App,
+    job: &Job,
+    decision: &crate::ground_control::Decision,
+    status: &str,
+    result: serde_json::Value,
+) -> bool {
+    let mut s = app.inner.lock().await;
+    let valid = ground_active(&s, job, decision);
+    if !valid && status == "requested" {
+        return false;
+    }
+    let status = if valid { status } else { "cancelled" };
+    if let Err(error) = app
+        .store
+        .ground_decision(decision, s.tick, status, result)
+        .await
+    {
+        tracing::error!(%error,"ground decision storage failed");
+        if s.world.departure_id.as_deref() == Some(&decision.flight_id) {
+            s.playing = false;
+            s.status = "Ground decision storage unavailable · simulation paused".into();
+            app.emit(&s.snapshot());
+        }
+        return false;
+    }
+    valid
+}
+async fn ground_exchange(app: &App, job: &Job, model: Option<&Model>, speech: Option<&Speech>) {
+    use crate::ground_control::{Action, Choice, Decision};
+    let decision = {
+        let s = app.inner.lock().await;
+        let (Some(action), Some(flight_id), Some(pilot), Some(plan)) = (
+            job.ground_action,
+            s.world.departure_id.as_ref(),
+            s.world.pilot.as_ref(),
+            s.taxi_plan.as_ref(),
+        ) else {
+            return;
+        };
+        let Some(flight_plan) = job.flight_plan.as_ref() else {
+            return;
+        };
+        Decision {
+            version: 1,
+            flight_plan_id: flight_plan.id.clone(),
+            flight_plan_revision: flight_plan.revision,
+            id: uuid::Uuid::new_v4().to_string(),
+            flight_id: flight_id.clone(),
+            pilot_id: pilot.id.clone(),
+            route_id: plan.source()["route_id"].as_str().unwrap_or("").into(),
+            action,
+            requested_tick: s.tick,
+            controller: if model.is_some() {
+                "model"
+            } else {
+                "scripted_baseline"
+            }
+            .into(),
+        }
+    };
+    let scoped_job = Job {
+        decision_id: Some(decision.id.clone()),
+        ..job.clone()
+    };
+    let job = &scoped_job;
+    let callsign = &job.aircraft.observation.callsign;
+    if !ground_record(
+        app,
+        job,
+        &decision,
+        "requested",
+        serde_json::json!({"request":decision.request(callsign)}),
+    )
+    .await
+    {
+        return;
+    }
+    if !publish(app, job, "pilot", &decision.request(callsign), speech).await {
+        ground_record(
+            app,
+            job,
+            &decision,
+            "cancelled",
+            serde_json::json!({"reason":"request publication interrupted"}),
+        )
+        .await;
+        return;
+    }
+    let controller = if let Some(model) = model {
+        match model
+            .ground_reply(&decision, &job.aircraft, job.flight_plan.as_ref(), false)
+            .await
+            .and_then(|r| {
+                r.validate(&decision, callsign, false)?;
+                Ok(r)
+            }) {
+            Ok(r) => (r.choice, r.reason),
+            Err(error) => {
+                ground_record(
+                    app,
+                    job,
+                    &decision,
+                    "rejected",
+                    serde_json::json!({"stage":"controller","reason":error.to_string()}),
+                )
+                .await;
+                return;
+            }
+        }
+    } else {
+        (
+            Choice::Approve,
+            "Explicit single-aircraft scripted ground policy".into(),
+        )
+    };
+    if controller.0 == Choice::Hold {
+        if ground_record(
+            app,
+            job,
+            &decision,
+            "held",
+            serde_json::json!({"reason":controller.1}),
+        )
+        .await
+        {
+            publish(
+                app,
+                job,
+                "controller",
+                &format!("{callsign}, hold position, standby."),
+                speech,
+            )
+            .await;
+        }
+        return;
+    }
+    if !ground_record(
+        app,
+        job,
+        &decision,
+        "issued",
+        serde_json::json!({"reason":controller.1,"instruction":decision.instruction(callsign)}),
+    )
+    .await
+    {
+        return;
+    }
+    if !publish(
+        app,
+        job,
+        "controller",
+        &decision.instruction(callsign),
+        speech,
+    )
+    .await
+    {
+        ground_record(
+            app,
+            job,
+            &decision,
+            "cancelled",
+            serde_json::json!({"reason":"clearance publication interrupted"}),
+        )
+        .await;
+        return;
+    }
+    let readback = if let Some(model) = model {
+        match model
+            .ground_reply(&decision, &job.aircraft, job.flight_plan.as_ref(), true)
+            .await
+            .and_then(|r| {
+                r.validate(&decision, callsign, true)?;
+                Ok(r)
+            }) {
+            Ok(r) => (r.choice, r.reason),
+            Err(error) => {
+                ground_record(
+                    app,
+                    job,
+                    &decision,
+                    "rejected",
+                    serde_json::json!({"stage":"pilot_readback","reason":error.to_string()}),
+                )
+                .await;
+                return;
+            }
+        }
+    } else {
+        (
+            Choice::Readback,
+            "Scripted pilot accepts exact assigned action and route".into(),
+        )
+    };
+    if readback.0 == Choice::Unable {
+        if ground_record(
+            app,
+            job,
+            &decision,
+            "rejected",
+            serde_json::json!({"stage":"pilot_readback","reason":readback.1}),
+        )
+        .await
+        {
+            publish(
+                app,
+                job,
+                "pilot",
+                &format!("Unable, holding position, {callsign}."),
+                speech,
+            )
+            .await;
+        }
+        return;
+    }
+    if !ground_record(
+        app,
+        job,
+        &decision,
+        "read_back",
+        serde_json::json!({"reason":readback.1,"readback":decision.readback(callsign)}),
+    )
+    .await
+    {
+        return;
+    }
+    if !publish(app, job, "pilot", &decision.readback(callsign), speech).await {
+        ground_record(
+            app,
+            job,
+            &decision,
+            "cancelled",
+            serde_json::json!({"reason":"readback publication interrupted"}),
+        )
+        .await;
+        return;
+    }
+    let mut s = app.inner.lock().await;
+    if !ground_active(&s, job, &decision) {
+        drop(s);
+        ground_record(
+            app,
+            job,
+            &decision,
+            "cancelled",
+            serde_json::json!({"reason":"flight or phase changed before acceptance"}),
+        )
+        .await;
+        return;
+    }
+    let plan = s.taxi_plan.as_ref().expect("validated ground plan");
+    let next = s
+        .world
+        .ground_control
+        .accept(
+            decision.action,
+            s.tick,
+            plan.pushback_ticks(s.departure_step_seconds),
+        )
+        .expect("validated ground phase");
+    let ready = if decision.action == Action::Taxi {
+        let Some(ready) = s
+            .tick
+            .checked_add(plan.taxi_ticks(s.departure_step_seconds))
+        else {
+            return;
+        };
+        ready
+    } else {
+        u64::MAX
+    };
+    let result = serde_json::json!({"ground_state":next,"departure_ready_tick":if ready==u64::MAX {None} else {Some(ready)},"seconds_per_tick":s.departure_step_seconds,"scope":"simulation ground movement only; no runway-entry permission"});
+    if let Err(error) = app
+        .store
+        .ground_decision(&decision, s.tick, "accepted", result)
+        .await
+    {
+        tracing::error!(%error,"ground clearance commit failed");
+        s.playing = false;
+        s.status = "Ground decision storage unavailable · simulation paused".into();
+        app.emit(&s.snapshot());
+        return;
+    }
+    // The transaction above is the only boundary that releases ground motion.
+    s.world.ground_control = next;
+    if decision.action == Action::Taxi {
+        s.world.departure_state =
+            crate::kernel::DepartureState::with_ready_tick(s.departure_release_tick, ready)
+                .expect("validated timing");
+    }
+    app.emit(&s.snapshot());
+}
+
 async fn radio_loop(
     app: App,
     mut jobs: mpsc::Receiver<Job>,
@@ -787,7 +1167,6 @@ async fn radio_loop(
     let mut next_exchange = Instant::now();
     let mut generation = None;
     while let Some(job) = jobs.recv().await {
-        let Some(model) = &model else { continue };
         if generation != Some(job.generation) {
             generation = Some(job.generation);
             next_exchange = Instant::now();
@@ -802,11 +1181,27 @@ async fn radio_loop(
         if !active(&app, &job).await {
             continue;
         }
+        if job.ground_action.is_some() {
+            let scripted = std::env::var("SHADOW_GROUND_CONTROLLER").as_deref() == Ok("scripted");
+            if scripted || model.is_some() {
+                ground_exchange(
+                    &app,
+                    &job,
+                    if scripted { None } else { model.as_ref() },
+                    speech.as_ref(),
+                )
+                .await;
+            }
+            next_exchange = Instant::now() + spacing;
+            continue;
+        }
+        let Some(model) = &model else { continue };
         let (callsign, controller, instruction) = match model
             .speak(
                 &job.aircraft,
                 &job.traffic,
                 crate::agents::AgentContext {
+                    flight_plan: job.flight_plan.as_ref(),
                     recent: &job.recent,
                     pilot: None,
                     runway_occupancy: job.runway_occupancy.as_deref(),
@@ -874,6 +1269,7 @@ async fn radio_loop(
                 &job.aircraft,
                 &job.traffic,
                 crate::agents::AgentContext {
+                    flight_plan: job.flight_plan.as_ref(),
                     recent: &pilot_recent,
                     pilot: pilot.as_ref(),
                     runway_occupancy: job.runway_occupancy.as_deref(),
@@ -1127,7 +1523,7 @@ async fn publish(app: &App, job: &Job, speaker: &str, text: &str, speech: Option
     }
     if s.mode == "departure" {
         if let Some(flight_id) = &s.world.departure_id {
-            if let Err(error) = app.store.event(flight_id, s.tick, "radio_transmission", serde_json::json!({"id":id,"speaker":speaker,"callsign":job.aircraft.observation.callsign,"text":text,"audio_url":audio_url,"audio_status":audio_status}), None, None).await {
+            if let Err(error) = app.store.event(flight_id, s.tick, "radio_transmission", serde_json::json!({"id":id,"speaker":speaker,"callsign":job.aircraft.observation.callsign,"text":text,"audio_url":audio_url,"audio_status":audio_status,"ground_decision_id":job.decision_id}), None, None).await {
                 tracing::error!(%error, "departure radio event failed"); s.playing=false; s.status="Flight storage unavailable · simulation paused".into(); app.emit(&s.snapshot()); return false;
             }
         }
@@ -1140,7 +1536,7 @@ async fn publish(app: &App, job: &Job, speaker: &str, text: &str, speech: Option
             .find(|f| f.arrival.observation().icao24 == job.aircraft.observation.icao24)
             .map(|f| f.id.clone())
         {
-            if let Err(error) = app.store.event(&flight_id, s.tick, "radio_transmission", serde_json::json!({"id":id,"speaker":speaker,"callsign":job.aircraft.observation.callsign,"text":text,"audio_url":audio_url,"audio_status":audio_status}), None, None).await {
+            if let Err(error) = app.store.event(&flight_id, s.tick, "radio_transmission", serde_json::json!({"id":id,"speaker":speaker,"callsign":job.aircraft.observation.callsign,"text":text,"audio_url":audio_url,"audio_status":audio_status,"ground_decision_id":job.decision_id}), None, None).await {
                 tracing::error!(%error, "flight event failed");
                 s.playing = false;
                 s.status = "Flight storage unavailable · simulation paused".into();
@@ -1176,6 +1572,17 @@ async fn flights(State(app): State<App>) -> impl IntoResponse {
     match app.store.list().await {
         Ok(flights) => axum::Json(flights).into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+async fn flight_progress(State(app): State<App>, Path(id): Path<String>) -> impl IntoResponse {
+    match app.store.departure_progress(&id).await {
+        Ok(Some(progress)) => axum::Json(progress).into_response(),
+        Ok(None) => (StatusCode::NOT_FOUND, "Flight not found").into_response(),
+        Err(_) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Could not read flight progress",
+        )
+            .into_response(),
     }
 }
 async fn flight_events(State(app): State<App>, Path(id): Path<String>) -> impl IntoResponse {
@@ -1255,7 +1662,7 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
             } else {
                 None
             };
-            let (departure_id, pilot) = if target_mode == "departure" {
+            let (departure_id, pilot, flight_plan) = if target_mode == "departure" {
                 let id = uuid::Uuid::new_v4().to_string();
                 let frame = s.taxi_plan.as_ref().map_or_else(
                     || crate::departure::frame(&s.world.airport.runways[0], 0),
@@ -1265,7 +1672,7 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
                     id: uuid::Uuid::new_v4().to_string(),
                     flight_id: id.clone(),
                 };
-                if app
+                let plan = match app
                     .store
                     .create_departure(
                         &id,
@@ -1285,23 +1692,28 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
                         },
                     )
                     .await
-                    .is_err()
                 {
-                    return (
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        "Could not create departure",
-                    )
-                        .into_response();
-                }
-                (Some(id), Some(pilot))
+                    Ok(plan) => plan,
+                    Err(_) => {
+                        return (
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            "Could not create departure",
+                        )
+                            .into_response()
+                    }
+                };
+                (Some(id), Some(pilot), Some(plan))
             } else {
-                (None, None)
+                (None, None, None)
             };
+            s.world.flight_plan = flight_plan;
             s.world.pilot = pilot;
             s.world.pilot_conversation.clear();
             s.world.cockpit_conversation.clear();
             s.world.departure_id = departure_id;
             s.world.departure_frame = None;
+            s.world.departure_progress = Default::default();
+            s.world.ground_control = crate::ground_control::State::default();
             s.world.departure_state = crate::kernel::DepartureState::with_ready_tick(
                 s.departure_release_tick,
                 s.departure_ready_tick,
@@ -1419,6 +1831,7 @@ pub fn router(app: App) -> Router {
         .route("/state", get(state))
         .route("/flights", get(flights))
         .route("/flights/{id}/events", get(flight_events))
+        .route("/flights/{id}/progress", get(flight_progress))
         .route("/events", get(stream))
         .route("/control/{command}", post(control))
         .nest_service("/static", ServeDir::new("web"))

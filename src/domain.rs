@@ -78,6 +78,10 @@ pub struct CockpitTransmission {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Snapshot {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub departure_progress: Option<crate::flight_plan::Progress>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flight_plan: Option<crate::flight_plan::FlightPlan>,
     #[serde(default)]
     pub openap_available: bool,
     /// Simulated departure trajectory provenance, absent in older recordings.

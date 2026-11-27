@@ -19,6 +19,7 @@ pub struct Flight {
     pub observation: Observation,
     pub assigned_heading_deg: Option<u16>,
     pub assigned_altitude_ft: Option<u16>,
+    pub flight_plan: Option<crate::flight_plan::FlightPlan>,
 }
 #[derive(Serialize)]
 pub struct FlightEvent {
@@ -42,7 +43,7 @@ impl Store {
             conn.busy_timeout(Duration::from_secs(5))?;
             conn.pragma_update(None, "foreign_keys", "ON")?;
             let version: u32 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-            anyhow::ensure!(version <= 2, "unsupported flight database version {version}");
+            anyhow::ensure!(version <= 4, "unsupported flight database version {version}");
             if version == 0 {
                 conn.execute_batch("BEGIN IMMEDIATE;
                     CREATE TABLE flights (id TEXT PRIMARY KEY, callsign TEXT NOT NULL, source TEXT NOT NULL CHECK(source = 'simulation'), tick INTEGER NOT NULL, observation TEXT NOT NULL, assigned_heading INTEGER);
@@ -52,6 +53,15 @@ impl Store {
             }
             if version <= 1 {
                 conn.execute_batch("BEGIN IMMEDIATE; ALTER TABLE flights ADD COLUMN assigned_altitude_ft INTEGER; PRAGMA user_version = 2; COMMIT;")?;
+            }
+            if version <= 2 {
+                conn.execute_batch("BEGIN IMMEDIATE;
+                    CREATE TABLE ground_decisions (id TEXT PRIMARY KEY, flight_id TEXT NOT NULL REFERENCES flights(id), route_id TEXT NOT NULL, action TEXT NOT NULL, status TEXT NOT NULL, tick INTEGER NOT NULL, details TEXT NOT NULL);
+                    CREATE INDEX ground_decisions_by_flight ON ground_decisions(flight_id);
+                    PRAGMA user_version = 3; COMMIT;")?;
+            }
+            if version <= 3 {
+                conn.execute_batch("BEGIN IMMEDIATE; ALTER TABLE flights ADD COLUMN flight_plan TEXT; PRAGMA user_version = 4; COMMIT;")?;
             }
             Ok(Self(Arc::new(Mutex::new(conn))))
         }).await?
@@ -91,15 +101,18 @@ impl Store {
         pilot_id: &str,
         trajectory: crate::departure::TrajectorySource,
         timing: DepartureTiming,
-    ) -> anyhow::Result<()> {
+    ) -> anyhow::Result<crate::flight_plan::FlightPlan> {
+        let plan = crate::flight_plan::FlightPlan::departure(id, &observation.callsign, &timing);
         let id = id.to_owned();
         let obs = observation.clone();
         let pilot_id = pilot_id.to_owned();
         self.run(move |conn| {
             let tx=conn.transaction()?;
             tx.execute("INSERT INTO flights(id,callsign,source,tick,observation,assigned_heading) VALUES (?1,?2,'simulation',0,?3,NULL)",params![id,obs.callsign,serde_json::to_string(&obs)?])?;
-            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,0,'flight_created',?2)",params![id,serde_json::json!({"source":"simulation","basis":"simulated runway departure","pilot_id":pilot_id,"trajectory":trajectory,"seconds_per_tick":timing.seconds_per_tick,"release_tick":timing.release_tick,"ready_tick":timing.ready_tick,"ground_route":timing.ground_route}).to_string()])?;
-            tx.commit()?; Ok(())
+            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,0,'flight_created',?2)",params![id,serde_json::json!({"source":"simulation","basis":"simulated runway departure","pilot_id":pilot_id,"trajectory":trajectory,"seconds_per_tick":timing.seconds_per_tick,"release_tick":timing.release_tick,"ready_tick":if timing.ready_tick==u64::MAX {None} else {Some(timing.ready_tick)},"ground_clearance_required":timing.ready_tick==u64::MAX,"ground_route":timing.ground_route}).to_string()])?;
+            tx.execute("UPDATE flights SET flight_plan=?1 WHERE id=?2",params![serde_json::to_string(&plan)?,id])?;
+            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,0,'flight_plan_created',?2)",params![id,serde_json::to_string(&plan)?])?;
+            tx.commit()?; Ok(plan)
         }).await
     }
     pub async fn departure_tick(
@@ -204,13 +217,59 @@ impl Store {
         })
         .await
     }
+    /// Update a decision and append its audit event atomically. Movement is
+    /// committed by the caller only after this transaction succeeds.
+    pub async fn ground_decision(
+        &self,
+        decision: &crate::ground_control::Decision,
+        tick: u64,
+        status: &str,
+        result: serde_json::Value,
+    ) -> anyhow::Result<()> {
+        let decision = decision.clone();
+        let status = status.to_owned();
+        self.run(move |conn| {
+            let tx=conn.transaction()?;
+            let previous:Option<(String,String)>=tx.query_row("SELECT status,details FROM ground_decisions WHERE id=?1",[&decision.id],|r|Ok((r.get(0)?,r.get(1)?))).optional()?;
+            let allowed=match (previous.as_ref().map(|p|p.0.as_str()),status.as_str()) {
+                (None,"requested") => true,
+                (Some("requested"),"issued"|"held"|"rejected"|"cancelled") => true,
+                (Some("issued"),"read_back"|"rejected"|"cancelled") => true,
+                (Some("read_back"),"accepted"|"rejected"|"cancelled") => true,
+                _ => false,
+            };
+            anyhow::ensure!(allowed && previous.as_ref().is_none_or(|p|serde_json::from_str::<serde_json::Value>(&p.1).is_ok_and(|v|v["decision"]==serde_json::to_value(&decision).expect("serializable decision"))),"invalid or duplicate ground decision transition");
+            let details=serde_json::json!({"decision":decision,"status":status,"result":result});
+            tx.execute("INSERT INTO ground_decisions(id,flight_id,route_id,action,status,tick,details) VALUES (?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(id) DO UPDATE SET status=excluded.status,tick=excluded.tick,details=excluded.details",params![decision.id,decision.flight_id,decision.route_id,serde_json::to_string(&decision.action)?,status,tick,details.to_string()])?;
+            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,?2,?3,?4)",params![decision.flight_id,tick,format!("ground_decision_{status}"),details.to_string()])?;
+            tx.commit()?;Ok(())
+        }).await
+    }
     pub async fn list(&self) -> anyhow::Result<Vec<Flight>> {
         self.run(|conn| {
-            let mut stmt=conn.prepare("SELECT id,callsign,source,tick,observation,assigned_heading,assigned_altitude_ft FROM flights ORDER BY rowid DESC LIMIT 200")?;
-            let rows=stmt.query_map([],|r| Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?,r.get::<_,u64>(3)?,r.get::<_,String>(4)?,r.get::<_,Option<u16>>(5)?,r.get::<_,Option<u16>>(6)?)))?;
+            let mut stmt=conn.prepare("SELECT id,callsign,source,tick,observation,assigned_heading,assigned_altitude_ft,flight_plan FROM flights ORDER BY rowid DESC LIMIT 200")?;
+            let rows=stmt.query_map([],|r| Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?,r.get::<_,u64>(3)?,r.get::<_,String>(4)?,r.get::<_,Option<u16>>(5)?,r.get::<_,Option<u16>>(6)?,r.get::<_,Option<String>>(7)?)))?;
             let mut flights=Vec::new();
-            for row in rows { let (id,callsign,source,tick,obs,heading,altitude)=row?; flights.push(Flight{id,callsign,source,tick,observation:serde_json::from_str(&obs)?,assigned_heading_deg:heading,assigned_altitude_ft:altitude}); }
+            for row in rows { let (id,callsign,source,tick,obs,heading,altitude,plan)=row?; flights.push(Flight{id,callsign,source,tick,observation:serde_json::from_str(&obs)?,assigned_heading_deg:heading,assigned_altitude_ft:altitude,flight_plan:plan.map(|p|serde_json::from_str(&p)).transpose()?}); }
             Ok(flights)
+        }).await
+    }
+    pub async fn departure_progress(
+        &self,
+        id: &str,
+    ) -> anyhow::Result<Option<crate::flight_plan::Progress>> {
+        let id = id.to_owned();
+        self.run(move |conn| {
+            if conn.query_row("SELECT 1 FROM flights WHERE id=?1", [&id], |_| Ok(())).optional()?.is_none() { return Ok(None); }
+            let mut stmt = conn.prepare("SELECT tick,details FROM flight_events WHERE flight_id=?1 AND kind='departure_phase' ORDER BY sequence")?;
+            let rows = stmt.query_map([id], |r| Ok((r.get::<_,u64>(0)?, r.get::<_,String>(1)?)))?;
+            let mut progress = crate::flight_plan::Progress::default();
+            for row in rows {
+                let (tick, details) = row?;
+                let details: serde_json::Value = serde_json::from_str(&details)?;
+                if let Some(phase) = details["phase"].as_str() { progress.observe(tick, phase); }
+            }
+            Ok(Some(progress))
         }).await
     }
     pub async fn events(&self, id: &str) -> anyhow::Result<Option<Vec<FlightEvent>>> {
@@ -269,9 +328,57 @@ mod tests {
             )
             .await
             .unwrap();
+        store
+            .departure_tick("scripted", 5, &obs, Some("taxiing"), false, false)
+            .await
+            .unwrap();
+        store
+            .departure_tick("scripted", 20, &obs, Some("takeoff roll"), true, true)
+            .await
+            .unwrap();
         drop(store);
         let reopened = Store::open(&path).await.unwrap();
+        let progress = reopened
+            .departure_progress("scripted")
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(progress.taxi_started_tick, Some(5));
+        assert_eq!(progress.takeoff_roll_started_tick, Some(20));
+        assert_eq!(progress.pushback_started_tick, None);
+        assert!(reopened
+            .departure_progress("missing")
+            .await
+            .unwrap()
+            .is_none());
+        let plans = reopened.list().await.unwrap();
+        let plan = plans
+            .iter()
+            .find(|f| f.id == "openap")
+            .unwrap()
+            .flight_plan
+            .as_ref()
+            .unwrap();
+        assert_eq!(plan.flight_id, "openap");
+        assert_eq!(plan.callsign, obs.callsign);
+        assert_eq!(plan.departure_airport, "KPDX");
+        assert_eq!(plan.destination_airport, "KPDX");
+        assert_eq!(plan.seconds_per_tick, 15);
+        assert_eq!(plan.departure_stand, None);
+        assert_ne!(
+            plan.id,
+            plans
+                .iter()
+                .find(|f| f.id == "scripted")
+                .unwrap()
+                .flight_plan
+                .as_ref()
+                .unwrap()
+                .id
+        );
         let openap = reopened.events("openap").await.unwrap().unwrap();
+        assert_eq!(openap[1].kind, "flight_plan_created");
+        assert_eq!(openap[1].details, serde_json::to_value(plan).unwrap());
         assert_eq!(
             openap[0].details["trajectory"],
             serde_json::json!({"kind":"openap", "requested_aircraft":"a320", "resolved_aircraft":"a320"})
@@ -368,6 +475,7 @@ mod migration_tests {
         assert_eq!(flights[0].id, "old");
         assert_eq!(flights[0].assigned_heading_deg, Some(270));
         assert_eq!(flights[0].assigned_altitude_ft, None);
+        assert!(flights[0].flight_plan.is_none());
         assert_eq!(store.events("old").await.unwrap().unwrap().len(), 1);
         drop(store);
         std::fs::remove_file(path).unwrap();

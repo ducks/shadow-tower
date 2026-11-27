@@ -5,20 +5,31 @@ use crate::domain::{Observation, Runway};
 pub struct TaxiPlan {
     route: shadow_tower::ground::GroundRoute,
     hold_seconds: u64,
+    pushback: Option<shadow_tower::ground::GroundRoute>,
+    disconnect_seconds: u64,
     lineup: Option<shadow_tower::ground::GroundRoute>,
     provenance: Option<serde_json::Value>,
 }
 impl TaxiPlan {
     pub fn traced() -> anyhow::Result<Self> {
+        Self::from_bundle(include_str!("../config/kpdx-taxi-trace.json"))
+    }
+    pub fn c12() -> anyhow::Result<Self> {
+        Self::from_bundle(include_str!("../config/kpdx-c12-departure.json"))
+    }
+    fn from_bundle(input: &str) -> anyhow::Result<Self> {
         #[derive(serde::Deserialize)]
         struct Trace {
             version: u32,
             airport_id: String,
             approach: shadow_tower::ground::GroundRouteSpec,
+            #[serde(default)]
+            pushback: Option<shadow_tower::ground::GroundRouteSpec>,
+            #[serde(default)]
+            disconnect_seconds: u64,
             lineup: shadow_tower::ground::GroundRouteSpec,
         }
-        let json: serde_json::Value =
-            serde_json::from_str(include_str!("../config/kpdx-taxi-trace.json"))?;
+        let json: serde_json::Value = serde_json::from_str(input)?;
         let trace: Trace = serde_json::from_value(json.clone())?;
         anyhow::ensure!(
             trace.version == 1 && trace.airport_id == "KPDX",
@@ -28,6 +39,17 @@ impl TaxiPlan {
             trace.approach.waypoints.last() == trace.lineup.waypoints.first(),
             "disconnected lineup"
         );
+        if let Some(ref pushback) = trace.pushback {
+            anyhow::ensure!(
+                pushback.waypoints.last() == trace.approach.waypoints.first(),
+                "disconnected pushback"
+            );
+        }
+        let pushback = trace
+            .pushback
+            .map(shadow_tower::ground::GroundRoute::from_spec)
+            .transpose()
+            .map_err(|e| anyhow::anyhow!("invalid pushback: {e:?}"))?;
         let route = shadow_tower::ground::GroundRoute::from_spec(trace.approach)
             .map_err(|e| anyhow::anyhow!("invalid traced approach: {e:?}"))?;
         let lineup = shadow_tower::ground::GroundRoute::from_spec(trace.lineup)
@@ -35,6 +57,8 @@ impl TaxiPlan {
         Ok(Self {
             route,
             hold_seconds: 5,
+            pushback,
+            disconnect_seconds: trace.disconnect_seconds,
             lineup: Some(lineup),
             provenance: Some(json),
         })
@@ -65,19 +89,120 @@ impl TaxiPlan {
         Ok(Self {
             route,
             hold_seconds: 5,
+            pushback: None,
+            disconnect_seconds: 0,
             lineup: None,
             provenance: None,
         })
     }
+    fn duration_seconds(&self) -> f64 {
+        self.hold_seconds as f64
+            + self.pushback.as_ref().map_or(0.0, |p| {
+                p.duration_seconds() + self.disconnect_seconds as f64
+            })
+            + self.route.duration_seconds()
+    }
     pub fn duration_ticks(&self, seconds_per_tick: u64) -> u64 {
-        ((self.hold_seconds as f64 + self.route.duration_seconds()) / seconds_per_tick as f64)
+        (self.duration_seconds() / seconds_per_tick as f64).ceil() as u64
+    }
+    pub fn requires_ground_clearance(&self) -> bool {
+        self.pushback.is_some()
+    }
+    pub fn pushback_ticks(&self, step: u64) -> u64 {
+        ((self.hold_seconds as f64
+            + self.pushback.as_ref().map_or(0.0, |p| p.duration_seconds())
+            + self.disconnect_seconds as f64)
+            / step as f64)
             .ceil() as u64
     }
+    pub fn taxi_ticks(&self, step: u64) -> u64 {
+        (self.route.duration_seconds() / step as f64).ceil() as u64
+    }
+    pub fn controlled_frame(
+        &self,
+        control: crate::ground_control::State,
+        tick: u64,
+        step: u64,
+    ) -> Frame {
+        let Some(pushback_at) = control.pushback_at else {
+            let mut frame = self.frame(0, tick);
+            frame.phase = "awaiting pushback";
+            return frame;
+        };
+        let pushback_end = self.hold_seconds as f64
+            + self
+                .pushback
+                .as_ref()
+                .expect("controlled C12 plan")
+                .duration_seconds();
+        if let Some(taxi_at) = control.taxi_at {
+            return self.frame_at(
+                pushback_end
+                    + self.disconnect_seconds as f64
+                    + tick.saturating_sub(taxi_at) as f64 * step as f64,
+                tick,
+            );
+        }
+        let elapsed = tick.saturating_sub(pushback_at) as f64 * step as f64;
+        if elapsed < pushback_end + self.disconnect_seconds as f64 {
+            return self.frame_at(elapsed, tick);
+        }
+        let mut frame = self.frame_at(pushback_end, tick);
+        frame.phase = "awaiting taxi";
+        frame.observation.velocity_ms = Some(0.0);
+        frame
+    }
     pub fn frame(&self, elapsed: u64, tick: u64) -> Frame {
-        let ground = self
-            .route
-            .sample(elapsed.saturating_sub(self.hold_seconds) as f64)
-            .expect("valid taxi elapsed time");
+        self.frame_at(elapsed as f64, tick)
+    }
+    fn frame_at(&self, elapsed: f64, tick: u64) -> Frame {
+        let parked = elapsed < self.hold_seconds as f64;
+        let motion = (elapsed - self.hold_seconds as f64).max(0.0);
+        let (ground, reverse, phase, stopped) = if let Some(pushback) = &self.pushback {
+            let duration = pushback.duration_seconds();
+            if parked || motion < duration {
+                (
+                    pushback.sample(motion).expect("valid time"),
+                    true,
+                    if parked { "at gate" } else { "pushing back" },
+                    parked,
+                )
+            } else if motion < duration + self.disconnect_seconds as f64 {
+                (
+                    pushback.sample(duration).expect("valid time"),
+                    true,
+                    "disconnecting tug",
+                    true,
+                )
+            } else {
+                let sample = self
+                    .route
+                    .sample(motion - duration - self.disconnect_seconds as f64)
+                    .expect("valid time");
+                (
+                    sample,
+                    false,
+                    if sample.complete {
+                        "holding short"
+                    } else {
+                        "taxiing"
+                    },
+                    false,
+                )
+            }
+        } else {
+            let sample = self.route.sample(motion).expect("valid taxi elapsed time");
+            let phase = if self.lineup.is_some() && sample.complete {
+                "holding short"
+            } else if parked && self.lineup.is_some() {
+                "on taxiway"
+            } else if parked {
+                "at gate"
+            } else {
+                "taxiing"
+            };
+            (sample, false, phase, parked)
+        };
         Frame {
             observation: Observation {
                 icao24: "sim-departure-0".into(),
@@ -85,27 +210,17 @@ impl TaxiPlan {
                 latitude: ground.position.latitude_deg,
                 longitude: ground.position.longitude_deg,
                 altitude_m: Some(10.0),
-                velocity_ms: Some(if elapsed < self.hold_seconds {
-                    0.0
-                } else {
-                    ground.speed_mps
-                }),
-                heading_deg: Some(ground.heading_true_deg),
+                velocity_ms: Some(if stopped { 0.0 } else { ground.speed_mps }),
+                heading_deg: Some(
+                    (ground.heading_true_deg + if reverse { 180.0 } else { 0.0 }).rem_euclid(360.0),
+                ),
                 vertical_rate_ms: Some(0.0),
                 on_ground: Some(true),
                 callsign_reported: true,
                 observed_at: tick,
                 source: "simulation".into(),
             },
-            phase: if self.lineup.is_some() && ground.complete {
-                "holding short"
-            } else if elapsed < self.hold_seconds && self.lineup.is_some() {
-                "on taxiway"
-            } else if elapsed < self.hold_seconds {
-                "at gate"
-            } else {
-                "taxiing"
-            },
+            phase,
             runway_occupied: false,
         }
     }
@@ -120,10 +235,7 @@ impl TaxiPlan {
     ) -> Frame {
         let lineup = self.lineup.as_ref().expect("traced route has lineup");
         if !cleared {
-            let mut held = self.frame(
-                self.hold_seconds + self.route.duration_seconds().ceil() as u64,
-                tick,
-            );
+            let mut held = self.frame(self.duration_seconds().ceil() as u64, tick);
             held.phase = "holding short";
             return held;
         }
@@ -387,6 +499,129 @@ pub fn frame(runway: &Runway, seconds: u64) -> Frame {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn c12_waits_indefinitely_for_each_ground_permission() {
+        let p = TaxiPlan::c12().unwrap();
+        let state = crate::ground_control::State::default();
+        let a = p.controlled_frame(state, 1, 1);
+        let b = p.controlled_frame(state, 10000, 1);
+        assert_eq!(a.phase, "awaiting pushback");
+        assert_eq!(a.observation.latitude, b.observation.latitude);
+        assert_eq!(b.observation.velocity_ms, Some(0.0));
+        let state = state
+            .accept(
+                crate::ground_control::Action::Pushback,
+                10001,
+                p.pushback_ticks(1),
+            )
+            .unwrap();
+        let a = p.controlled_frame(state, 20000, 1);
+        let b = p.controlled_frame(state, 30000, 1);
+        assert_eq!(a.phase, "awaiting taxi");
+        assert_eq!(a.observation.latitude, b.observation.latitude);
+        assert_eq!(b.observation.velocity_ms, Some(0.0));
+        assert!(!b.runway_occupied);
+        let state = state
+            .accept(
+                crate::ground_control::Action::Taxi,
+                30001,
+                p.pushback_ticks(1),
+            )
+            .unwrap();
+        let start = p.controlled_frame(state, 30001, 1);
+        assert_eq!(start.phase, "taxiing");
+        assert_eq!(start.observation.latitude, b.observation.latitude);
+        let end = p.controlled_frame(state, 40000, 1);
+        assert_eq!(end.phase, "holding short");
+    }
+
+    #[test]
+    fn c12_pushback_faces_backward_then_taxis_and_holds_without_jumps() {
+        use crate::kernel::{DepartureAction, DepartureState, Rejection};
+        let airport = crate::domain::kpdx().unwrap();
+        let plan = TaxiPlan::c12().unwrap();
+        let ready = plan.duration_ticks(1);
+        let mut state = DepartureState::with_ready_tick(0, ready).unwrap();
+        let initial = plan.frame(0, 0);
+        assert_eq!(initial.phase, "at gate");
+        assert_eq!(initial.observation.velocity_ms, Some(0.0));
+        let mut previous = initial.observation.clone();
+        let mut phases = std::collections::BTreeSet::new();
+        for tick in 1..=ready + 20 {
+            let result = step(
+                state,
+                tick,
+                1,
+                &airport.runways[0],
+                MovementModel::Scripted,
+                Some(&plan),
+            )
+            .unwrap();
+            state = result.state;
+            let f = result.frame.unwrap();
+            phases.insert(f.phase);
+            assert!(!f.runway_occupied);
+            let p = &f.observation;
+            let north = (p.latitude - previous.latitude) * 111_200.0;
+            let east =
+                (p.longitude - previous.longitude) * 111_200.0 * p.latitude.to_radians().cos();
+            assert!(north.hypot(east) < 4.1, "position discontinuity at {tick}");
+            let heading_change = ((p.heading_deg.unwrap() - previous.heading_deg.unwrap() + 180.0)
+                .rem_euclid(360.0)
+                - 180.0)
+                .abs();
+            assert!(
+                heading_change < 45.0,
+                "heading discontinuity {heading_change} at {tick}"
+            );
+            if f.phase == "pushing back" && north.hypot(east) > 0.1 {
+                let h = p.heading_deg.unwrap().to_radians();
+                assert!(
+                    east * h.sin() + north * h.cos() < 0.0,
+                    "pushback must move tail first"
+                );
+            }
+            if f.phase == "disconnecting tug" || f.phase == "holding short" {
+                assert_eq!(p.velocity_ms, Some(0.0));
+            }
+            previous = p.clone();
+        }
+        for phase in [
+            "pushing back",
+            "disconnecting tug",
+            "taxiing",
+            "holding short",
+        ] {
+            assert!(phases.contains(phase));
+        }
+        assert_eq!(
+            DepartureState::with_ready_tick(0, ready)
+                .unwrap()
+                .propose(ready - 1, DepartureAction::GrantTakeoffClearance),
+            Err(Rejection::TaxiInProgress)
+        );
+        let held = plan.frame(ready, ready);
+        assert_eq!(held.observation.latitude, previous.latitude);
+        let cleared = state
+            .propose(ready + 21, DepartureAction::GrantTakeoffClearance)
+            .unwrap()
+            .0;
+        let f = step(
+            cleared,
+            ready + 21,
+            1,
+            &airport.runways[0],
+            MovementModel::Scripted,
+            Some(&plan),
+        )
+        .unwrap()
+        .frame
+        .unwrap();
+        assert_eq!(f.phase, "lining up");
+        assert!(f.runway_occupied);
+        assert_eq!(f.observation.latitude, held.observation.latitude);
+    }
+
     #[test]
     fn traced_taxi_waits_for_clearance_and_joins_takeoff_continuously() {
         use crate::kernel::{DepartureAction, DepartureState, Rejection};

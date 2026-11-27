@@ -79,6 +79,96 @@ that stop point and is not used as the hold destination.
 
 The route has no centerline intersections with the supplied approximate runway
 polygons. Aircraft envelopes, pushback, turn constraints and operating permissions
-remain unvalidated. This route is a review artifact, not the live aircraft's path.
-The current demo still starts on the short K1 trace when `SHADOW_TAXI_DEMO=traced`.
+remain unvalidated. The original review route remains a source artifact. `SHADOW_TAXI_DEMO=c12` now uses a derived movement proposal, described below.
+`SHADOW_TAXI_DEMO=traced` retains the short K1 scenario.
 See `airport-data.md` for evidence and commands.
+
+
+## C12 departure movement
+
+`SHADOW_TAXI_DEMO=c12` loads `config/kpdx-c12-departure.json`: a proposed curved
+pushback, ten-second tug-disconnect pause, rounded forward taxi path and existing
+K1 lineup. Initial stand wait is five seconds. Pushback moves at 1.5 m/s with
+heading opposite travel; taxi and lineup move at 4 m/s. Clearance readiness includes
+all preceding stages. Runway occupancy remains clear until accepted clearance
+starts lineup. The route still ends in the original takeoff/climb sequence.
+
+The generated proposal preserves the structural source path and reviews, but
+introduces geometric maneuver assumptions. It removes a false source hairpin via
+a separately reviewed 0.55 m apron connection, suppresses movement vertices less
+than 3 m apart, and rounds taxi corners. It does not validate aircraft envelopes,
+actual steering limits, acceleration, pushback procedures, or ground conflicts.
+
+The active bundle appears in the airport display and is saved with recordings and
+flight creation provenance. Existing fictional and short K1 options are unchanged.
+
+
+## Persisted C12 ground permissions
+
+The C12 movement clock now waits for separate pushback and taxi permissions.
+`ground_control::State` holds the accepted ticks; the departure kernel's takeoff
+readiness is set only after taxi is accepted. The aircraft can wait indefinitely
+at the stand or after tug disconnect. Taxi permission stops at K1 and does not
+authorize runway entry.
+
+Ground radio is a typed exchange: simulator-generated pilot request, model
+approve/hold, and model readback/unable. IDs, callsign, action, route and role must
+match. Canonical radio wording comes from the assigned route. The optional
+`SHADOW_GROUND_CONTROLLER=scripted` baseline makes the same decisions without a
+model and is labeled in the UI and persisted decision source.
+
+Schema version 3 adds `ground_decisions`. Each transition updates its latest state
+and appends a `ground_decision_*` flight event in one transaction. Accepted results
+include ground-state ticks and departure readiness; related radio events carry
+`ground_decision_id`. The simulator applies permission only after the transaction
+commits. Invalid transitions are rejected; storage failures pause movement.
+Generation/flight checks discard model responses from reset flights.
+
+History survives restart, but automatic state restoration is not implemented.
+Restart creates a new flight; unfinished decisions from a crash remain historical
+records. Recordings retain radio and route provenance; SQLite retains decision
+history. This does not yet implement traffic conflict resolution or an MCP interface.
+
+`python3 tests/mock_ground_control.py` exercises held requests, invalid readbacks,
+transaction failure, correlated event ordering, reset during a model request and
+a complete departure using a local mock model.
+
+
+## Shared departure flight plan
+
+`flight_plan::FlightPlan` captures scenario intent independently of permissions.
+Schema version 4 adds nullable JSON `flights.flight_plan`. Departure creation saves
+the plan and appends `flight_plan_created` in the same transaction as the flight.
+Historical rows remain null, without inferred retroactive plans. Each new flight,
+including reset, gets a unique plan ID with revision 1; plan editing is not implemented.
+
+The active world and queued radio jobs retain the committed plan. Ground, tower
+and departure-pilot contexts carry it. Ground decisions record plan ID/revision,
+and acceptance checks their identity and assigned route against the active plan.
+Snapshots and recordings carry the optional plan; replay preserves recorded intent.
+The traffic detail panel displays its intent and explicit departure-only execution
+scope. `/flights` exposes persisted plans, including after a server restart.
+
+The initial plan uses the configured departure timing and ground-route provenance.
+C12 is identified only for the C12 movement bundle; other scenarios do not invent
+a stand. KPDX-to-KPDX is a fictional local-circuit intention, not an implemented
+return flight or filed real-world flight plan. No published navigation fixes or
+procedures are assigned. Existing clearance and release gates remain authoritative.
+
+
+## Scheduled release and actual movement
+
+`flight_plan::Progress` projects the first observed pushing-back, taxiing,
+takeoff-roll, initial-climb and completion phase ticks. Live progress advances only
+after `departure_tick` commits, uses the same projection as persisted phase-event
+history, and clears on flight reset. No schema migration is needed. The endpoint
+`/flights/{id}/progress` reconstructs progress from all departure-phase events;
+it does not inherit the general history endpoint's 1,000-event limit. Existing
+flights without these events return empty milestones; unknown flight IDs return 404.
+
+Snapshots and recordings include optional progress. Old recordings omit it and
+remain readable; replay uses recorded milestones, never current flight progress.
+The lower schedule panel displays planned release and observed actuals in simulated
+HH:MM:SS using the plan's seconds-per-tick scale. The compact sidebar is unchanged.
+Clearance acceptance, takeoff-roll start and initial climb remain distinct concepts.
+Times have simulation-step precision; no guessed timestamps fill unobserved phases.
