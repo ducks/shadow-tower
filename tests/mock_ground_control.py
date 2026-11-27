@@ -73,6 +73,9 @@ try:
         try:
             initial=wait_for(lambda:phase('awaiting pushback'));fid=initial['flight_id']
             plan=initial['flight_plan']
+            assert plan['airborne_route']['source']['kind']=='fictional_simulation'
+            assert len(plan['airborne_route']['waypoints'])==6
+            assert all(p['id'].startswith('SIM-') for p in plan['airborne_route']['waypoints'])
             assert plan==next(f for f in get('/flights') if f['id']==fid)['flight_plan']
             assert plan==next(e for e in events(fid) if e['kind']=='flight_plan_created')['details']
             wait_for(lambda:decisions(fid,'held','pushback'));assert position(get()['snapshot'])==position(initial)

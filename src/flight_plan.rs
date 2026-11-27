@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FlightPlan {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub airborne_route: Option<shadow_tower::air_route::AirRouteSpec>,
     pub id: String,
     pub revision: u32,
     pub flight_id: String,
@@ -34,6 +36,7 @@ impl FlightPlan {
             .map(str::to_owned);
         let c12 = ground_route_id.as_deref() == Some("kpdx-c12-k1-departure-v1");
         Self {
+            airborne_route: None,
             id: uuid::Uuid::new_v4().to_string(),
             revision: 1,
             flight_id: flight_id.into(),

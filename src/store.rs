@@ -102,7 +102,17 @@ impl Store {
         trajectory: crate::departure::TrajectorySource,
         timing: DepartureTiming,
     ) -> anyhow::Result<crate::flight_plan::FlightPlan> {
-        let plan = crate::flight_plan::FlightPlan::departure(id, &observation.callsign, &timing);
+        let mut plan =
+            crate::flight_plan::FlightPlan::departure(id, &observation.callsign, &timing);
+        if plan.departure_stand.as_deref() == Some("C12")
+            && matches!(trajectory, crate::departure::TrajectorySource::Scripted)
+        {
+            let route: shadow_tower::air_route::AirRouteSpec =
+                serde_json::from_str(include_str!("../config/kpdx-local-circuit.json"))?;
+            route.validate()?;
+            plan.airborne_route = Some(route);
+            plan.execution_scope = "Departure only. The fictional circuit is a route proposal; return movement, approach, landing and arrival taxi are not implemented.".into();
+        }
         let id = id.to_owned();
         let obs = observation.clone();
         let pilot_id = pilot_id.to_owned();

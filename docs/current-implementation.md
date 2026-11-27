@@ -172,3 +172,28 @@ The lower schedule panel displays planned release and observed actuals in simula
 HH:MM:SS using the plan's seconds-per-tick scale. The compact sidebar is unchanged.
 Clearance acceptance, takeoff-roll start and initial climb remain distinct concepts.
 Times have simulation-step precision; no guessed timestamps fill unobserved phases.
+
+
+## Fictional local circuit route proposal
+
+The scripted C12 flight plan includes `config/kpdx-local-circuit.json`, generated
+reproducibly by `python3 tools/airports/pdx/build_local_circuit.py`. It records six
+SIM-prefixed waypoints with coordinates, MSL altitude targets and outgoing-leg
+horizontal speed, plus SHA-256 hashes of the runway config and C12 movement bundle.
+The first point matches the existing scripted C12 departure endpoint at 560 m MSL;
+the last is a fictional final-entry point west of runway 10L. There is no landing
+segment. This is proposed geometry, not an executed return or published procedure.
+
+`shadow_tower::air_route::AirRouteSpec` is a provider-independent versioned route
+schema with validation and a deterministic, piecewise-linear sampler. It validates
+coordinates, IDs, speed, altitude, leg separation and elapsed time; interpolation
+preserves waypoint positions and altitude. Dateline-crossing legs are unsupported.
+Heading changes instantly at corners; turn dynamics, terrain, airspace and aircraft
+performance checks remain unimplemented. It is not yet connected to live motion.
+
+Only scripted C12 plans attach this proposal. Other variants, including OpenAP,
+retain their own departure-only scope. The plan and its route persist together,
+appear in controller context, and remain in saved recordings. Older plans default
+to no airborne route. A lower-panel button toggles the dashed map preview and fits
+its bounds; flight details list the waypoint names and target altitudes. The
+sidebar remains a basic traffic list.

@@ -117,6 +117,14 @@ known, planned runway, ground-route ID, and scheduled release tick. The current
 scenario expresses a fictional PDX local circuit and return; only departure is
 implemented. It does not assign published airborne waypoints or procedures.
 
+For the scripted C12 scenario, the plan now includes a six-waypoint fictional
+return-route proposal from the departure endpoint toward 10L. Select **View planned
+circuit** below the map to inspect it, and **Fit airport** to return to the ground
+view. SIM-prefixed names are invented; the route is not flown yet and does not
+represent published fixes, a validated procedure, or an approach clearance.
+The OpenAP and other departure variants do not attach this route because their
+handoff geometry differs.
+
 Ground, tower and pilot model exchanges receive that shared plan alongside the
 current aircraft state. Ground decisions reference its exact ID and revision.
 A plan records intent, not permission: pushback, taxi and takeoff still need their
