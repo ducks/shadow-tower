@@ -43,7 +43,7 @@ def run_case(mode):
     with tempfile.TemporaryDirectory() as tmp:
         port=free_port();base=f'http://127.0.0.1:{port}'
         env=os.environ.copy()
-        for key in ('SHADOW_CIRCUIT','SHADOW_TOWER_CONTROLLER','SHADOW_LLM_ENDPOINT','SHADOW_LLM_MODEL','SHADOW_LLM_KEY'): env.pop(key,None)
+        for key in ('SHADOW_LANDING','SHADOW_CIRCUIT','SHADOW_TOWER_CONTROLLER','SHADOW_LLM_ENDPOINT','SHADOW_LLM_MODEL','SHADOW_LLM_KEY'): env.pop(key,None)
         env.update({'SHADOW_TELEMETRY':'departure','SHADOW_LISTEN':f'127.0.0.1:{port}',
                     'SHADOW_DATA_DIR':tmp,'SHADOW_DEPARTURE_STEP_SECONDS':'15','SHADOW_ASSESS_SECONDS':'1',
                     'SHADOW_RADIO_INTERVAL_SECONDS':'0','SHADOW_TTS_PROVIDER':'none'})

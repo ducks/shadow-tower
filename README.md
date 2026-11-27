@@ -137,13 +137,25 @@ SHADOW_GROUND_CONTROLLER=scripted SHADOW_TOWER_CONTROLLER=scripted cargo run
 The baseline uses the existing persisted clearance/readback gates and labels its
 controller source. Takeoff clearance includes the configured circuit. After departure,
 the aircraft follows rounded turns and altitude targets, then the simulation pauses
-at return entry. It does not land. Set `SHADOW_DEPARTURE_STEP_SECONDS=5` to advance
+at return entry. Without the landing option it does not land. Set `SHADOW_DEPARTURE_STEP_SECONDS=5` to advance
 five simulated seconds per tick. The map clock and milestones use simulation time.
 Without `SHADOW_CIRCUIT=1`, departure still ends at the original completion point.
 Without a tower model or the explicit scripted tower, it still holds at K1.
 
+Add `SHADOW_LANDING=1` to that circuit command to enable a separately cleared
+approach, touchdown and rollout on runway 10L. At return entry the simulation holds
+its clock while the pilot requests landing. A matched tower approval and pilot
+readback must commit before descent begins. The scripted tower can provide that
+exchange; a configured model can approve or withhold it through the same checks.
+
+Landing reserves 10L during approach. After touchdown the runway remains occupied.
+The simulation finishes stopped on the runway after rollout—runway exit and taxi
+back to a stand are not implemented. Descent and braking are illustrative profiles,
+not validated aircraft performance. Landing geometry, decisions, radio and actual
+milestones remain in the flight history and recording.
+
 Ground, tower and pilot model exchanges receive that shared plan alongside the
-current aircraft state. Ground decisions reference its exact ID and revision.
+current aircraft state. Movement decisions reference its exact ID and revision.
 A plan records intent, not permission: pushback, taxi and takeoff still need their
 own accepted clearances. The existing release tick controls when a flight becomes
 eligible; a multi-flight scheduler and plan editing are not implemented.
@@ -168,7 +180,7 @@ In controllable-arrival mode, each new flight has a unique ID and is stored in `
 
 Each scripted departure gets a new pilot identity tied to its flight. Its radio history is recorded, and the pilot receives its own aircraft and flight-scoped context rather than the full traffic list. In departure mode, a separate cockpit channel can play one AI-generated pilot remark when the aircraft enters initial climb. Use the Tower/Cockpit buttons to switch channels and the Play control to hear saved lines. Cockpit lines are recorded in the flight history and included in saved session replay. Persistent identities for arrival-mode pilots and multi-person cockpit conversations are not implemented yet.
 
-C12 ground decisions are stored in SQLite alongside flight events. Each decision
+C12 movement decisions (pushback, taxi and optional landing) are stored in SQLite alongside flight events. Each decision
 has its own ID, flight and pilot identity, assigned route, action, controller source,
 and simulation tick. Its lifecycle is `requested → issued → read_back → accepted`,
 with held, rejected and cancelled outcomes also recorded. Radio events link to the

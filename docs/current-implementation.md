@@ -106,7 +106,7 @@ flight creation provenance. Existing fictional and short K1 options are unchange
 ## Persisted C12 ground permissions
 
 The C12 movement clock now waits for separate pushback and taxi permissions.
-`ground_control::State` holds the accepted ticks; the departure kernel's takeoff
+`clearance::State` holds the accepted ticks; the departure kernel's takeoff
 readiness is set only after taxi is accepted. The aircraft can wait indefinitely
 at the stand or after tug disconnect. Taxi permission stops at K1 and does not
 authorize runway entry.
@@ -229,3 +229,48 @@ controller can authorize approach or landing through this action.
 return-entry stop, radio-before-acceptance ordering, persisted milestones,
 recordings, replay, reset and unsupported-scenario rejection. The departure-only
 fixture explicitly clears circuit/tower overrides to preserve its existing checks.
+
+
+## Optional clearance-gated landing
+
+`SHADOW_LANDING=1` requires `SHADOW_CIRCUIT=1` and the scripted C12 scenario. A
+versioned `landing::Plan` is embedded in the flight plan: circuit endpoint, runway
+10L touchdown at 15% of configured length, rollout stop at 70%, entry and touchdown
+speeds, and explicit geometric assumptions. Cubic profiles connect position,
+altitude and speed; durations round up to the configured simulation step so
+`touchdown` is observed even at a 15-second step. Touchdown speed is 60 m/s; final
+speed is zero at 10 m MSL. These are illustrative profiles, not performance data.
+
+At return entry the phase becomes `awaiting landing clearance`. The simulation
+clock holds there while radio requests can run; this does not model an airborne
+holding pattern. A validated request/approval/readback acceptance commits before
+`landing_cleared_at` is applied. The runway is reserved at acceptance and remains
+occupied after touchdown and at the final stop. `final approach`, `touchdown`,
+`landing roll` and `landing complete` are persisted phases. Simulation pauses at
+landing completion; Start cannot taxi the aircraft off the runway.
+
+The typed decision module is now `clearance`, with pushback, taxi and land actions.
+Schema v5 renames `ground_decisions` to `movement_decisions`, preserving existing
+rows and immutable ground events. Landing uses `landing_decision_*` lifecycle
+events, and radio events link via `landing_decision_id`; existing ground event and
+radio keys remain compatible. Both controller implementations use the same
+flight/plan/route/role checks and acceptance transaction. Landing uses the tower
+policy, not the ground policy. Reset, stale response and storage-failure rules
+apply equally. Landing's canonical radio cannot invent another runway or route.
+
+Approach/touchdown/rollout timestamps appear in the lower schedule panel and saved
+recordings, and reconstruct from phase events through the progress endpoint. The
+map preview adds approach and rollout geometry. Arrival filtering includes landing
+phases while the sidebar remains a compact list. Circuit-only runs retain their
+pre-approach stopping boundary. Runway exit, stand return, go-arounds, multi-aircraft
+conflict handling and restart resumption remain unimplemented.
+
+
+Landing replay exposed a float parsing round-trip discrepancy in a touchdown
+coordinate. `serde_json` now enables `float_roundtrip`, and a landing-plan unit
+assertion requires exact serialize/deserialize equality. This preserves the saved
+plan rather than accepting approximate equality in the replay test.
+
+Circuit fly-by markers are displayed at the quadratic curve midpoint rather than
+at the original sharp-corner control point. Plan source coordinates remain intact;
+only the marker/label placement follows the rounded path.
