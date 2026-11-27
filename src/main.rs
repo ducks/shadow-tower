@@ -1,6 +1,7 @@
 mod agents;
 mod departure;
 mod domain;
+mod flight_plan;
 mod ground_control;
 mod kernel;
 mod opensky;

@@ -45,6 +45,7 @@ struct Job {
     runway_occupancy: Option<String>,
     ground_action: Option<crate::ground_control::Action>,
     decision_id: Option<String>,
+    flight_plan: Option<crate::flight_plan::FlightPlan>,
 }
 struct CockpitJob {
     generation: u64,
@@ -135,6 +136,11 @@ impl Sim {
             }
         }
         Snapshot {
+            flight_plan: if self.mode == "departure" {
+                self.world.flight_plan.clone()
+            } else {
+                None
+            },
             openap_available: self.openap_departure.is_some(),
             trajectory: if self.mode == "departure" {
                 Some(
@@ -272,7 +278,7 @@ impl App {
         } else {
             None
         };
-        let (departure_id, pilot) = if source_mode == "departure" {
+        let (departure_id, pilot, flight_plan) = if source_mode == "departure" {
             let id = uuid::Uuid::new_v4().to_string();
             let frame = taxi_plan.as_ref().map_or_else(
                 || crate::departure::frame(&airport.runways[0], 0),
@@ -282,7 +288,7 @@ impl App {
                 id: uuid::Uuid::new_v4().to_string(),
                 flight_id: id.clone(),
             };
-            store
+            let plan = store
                 .create_departure(
                     &id,
                     &frame.observation,
@@ -300,9 +306,9 @@ impl App {
                     },
                 )
                 .await?;
-            (Some(id), Some(pilot))
+            (Some(id), Some(pilot), Some(plan))
         } else {
-            (None, None)
+            (None, None, None)
         };
         let model = Model::from_env()?;
         let speech = Speech::from_env(&data.join("audio"))?;
@@ -360,6 +366,7 @@ impl App {
                     airport,
                     departure_id,
                     pilot,
+                    flight_plan,
                     Tracker::with_max_age(max_age),
                     initial_schedule,
                     initial_flights,
@@ -755,6 +762,11 @@ fn enqueue(app: &App, s: &Sim) {
             runway_occupancy: s.snapshot().runway_occupancy,
             ground_action,
             decision_id: None,
+            flight_plan: if s.mode == "departure" {
+                s.world.flight_plan.clone()
+            } else {
+                None
+            },
         });
     }
 }
@@ -826,6 +838,13 @@ fn ground_active(s: &Sim, job: &Job, decision: &crate::ground_control::Decision)
     s.mode == "departure"
         && s.playing
         && s.generation == job.generation
+        && s.world.flight_plan.as_ref().is_some_and(|p| {
+            p.id == decision.flight_plan_id
+                && p.revision == decision.flight_plan_revision
+                && p.flight_id == decision.flight_id
+                && p.callsign == job.aircraft.observation.callsign
+                && p.ground_route_id.as_deref() == Some(decision.route_id.as_str())
+        })
         && s.world.departure_id.as_deref() == Some(decision.flight_id.as_str())
         && s.world.departure_state.is_due(s.tick)
         && s.taxi_plan.as_ref().is_some_and(|p| {
@@ -876,8 +895,13 @@ async fn ground_exchange(app: &App, job: &Job, model: Option<&Model>, speech: Op
         ) else {
             return;
         };
+        let Some(flight_plan) = job.flight_plan.as_ref() else {
+            return;
+        };
         Decision {
             version: 1,
+            flight_plan_id: flight_plan.id.clone(),
+            flight_plan_revision: flight_plan.revision,
             id: uuid::Uuid::new_v4().to_string(),
             flight_id: flight_id.clone(),
             pilot_id: pilot.id.clone(),
@@ -922,7 +946,7 @@ async fn ground_exchange(app: &App, job: &Job, model: Option<&Model>, speech: Op
     }
     let controller = if let Some(model) = model {
         match model
-            .ground_reply(&decision, &job.aircraft, false)
+            .ground_reply(&decision, &job.aircraft, job.flight_plan.as_ref(), false)
             .await
             .and_then(|r| {
                 r.validate(&decision, callsign, false)?;
@@ -1000,7 +1024,7 @@ async fn ground_exchange(app: &App, job: &Job, model: Option<&Model>, speech: Op
     }
     let readback = if let Some(model) = model {
         match model
-            .ground_reply(&decision, &job.aircraft, true)
+            .ground_reply(&decision, &job.aircraft, job.flight_plan.as_ref(), true)
             .await
             .and_then(|r| {
                 r.validate(&decision, callsign, true)?;
@@ -1174,6 +1198,7 @@ async fn radio_loop(
                 &job.aircraft,
                 &job.traffic,
                 crate::agents::AgentContext {
+                    flight_plan: job.flight_plan.as_ref(),
                     recent: &job.recent,
                     pilot: None,
                     runway_occupancy: job.runway_occupancy.as_deref(),
@@ -1241,6 +1266,7 @@ async fn radio_loop(
                 &job.aircraft,
                 &job.traffic,
                 crate::agents::AgentContext {
+                    flight_plan: job.flight_plan.as_ref(),
                     recent: &pilot_recent,
                     pilot: pilot.as_ref(),
                     runway_occupancy: job.runway_occupancy.as_deref(),
@@ -1622,7 +1648,7 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
             } else {
                 None
             };
-            let (departure_id, pilot) = if target_mode == "departure" {
+            let (departure_id, pilot, flight_plan) = if target_mode == "departure" {
                 let id = uuid::Uuid::new_v4().to_string();
                 let frame = s.taxi_plan.as_ref().map_or_else(
                     || crate::departure::frame(&s.world.airport.runways[0], 0),
@@ -1632,7 +1658,7 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
                     id: uuid::Uuid::new_v4().to_string(),
                     flight_id: id.clone(),
                 };
-                if app
+                let plan = match app
                     .store
                     .create_departure(
                         &id,
@@ -1652,18 +1678,21 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
                         },
                     )
                     .await
-                    .is_err()
                 {
-                    return (
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        "Could not create departure",
-                    )
-                        .into_response();
-                }
-                (Some(id), Some(pilot))
+                    Ok(plan) => plan,
+                    Err(_) => {
+                        return (
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            "Could not create departure",
+                        )
+                            .into_response()
+                    }
+                };
+                (Some(id), Some(pilot), Some(plan))
             } else {
-                (None, None)
+                (None, None, None)
             };
+            s.world.flight_plan = flight_plan;
             s.world.pilot = pilot;
             s.world.pilot_conversation.clear();
             s.world.cockpit_conversation.clear();

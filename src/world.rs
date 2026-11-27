@@ -26,6 +26,7 @@ pub struct World {
     pub ground_control: crate::ground_control::State,
     pub departure_state: crate::kernel::DepartureState,
     pub pilot: Option<PilotIdentity>,
+    pub flight_plan: Option<crate::flight_plan::FlightPlan>,
     // Per-flight radio history. Cockpit conversations will use a separate channel.
     pub pilot_conversation: Vec<Transmission>,
     pub cockpit_conversation: Vec<CockpitTransmission>,
@@ -35,6 +36,7 @@ impl World {
         airport: Airport,
         departure_id: Option<String>,
         pilot: Option<PilotIdentity>,
+        flight_plan: Option<crate::flight_plan::FlightPlan>,
         tracker: crate::traffic::Tracker,
         schedule: crate::schedule::Board,
         active_flights: Vec<ActiveFlight>,
@@ -50,6 +52,7 @@ impl World {
             departure_state,
             ground_control: crate::ground_control::State::default(),
             pilot,
+            flight_plan,
             pilot_conversation: vec![],
             cockpit_conversation: vec![],
         }

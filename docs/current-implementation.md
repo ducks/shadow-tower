@@ -132,3 +132,25 @@ history. This does not yet implement traffic conflict resolution or an MCP inter
 `python3 tests/mock_ground_control.py` exercises held requests, invalid readbacks,
 transaction failure, correlated event ordering, reset during a model request and
 a complete departure using a local mock model.
+
+
+## Shared departure flight plan
+
+`flight_plan::FlightPlan` captures scenario intent independently of permissions.
+Schema version 4 adds nullable JSON `flights.flight_plan`. Departure creation saves
+the plan and appends `flight_plan_created` in the same transaction as the flight.
+Historical rows remain null, without inferred retroactive plans. Each new flight,
+including reset, gets a unique plan ID with revision 1; plan editing is not implemented.
+
+The active world and queued radio jobs retain the committed plan. Ground, tower
+and departure-pilot contexts carry it. Ground decisions record plan ID/revision,
+and acceptance checks their identity and assigned route against the active plan.
+Snapshots and recordings carry the optional plan; replay preserves recorded intent.
+The traffic detail panel displays its intent and explicit departure-only execution
+scope. `/flights` exposes persisted plans, including after a server restart.
+
+The initial plan uses the configured departure timing and ground-route provenance.
+C12 is identified only for the C12 movement bundle; other scenarios do not invent
+a stand. KPDX-to-KPDX is a fictional local-circuit intention, not an implemented
+return flight or filed real-world flight plan. No published navigation fixes or
+procedures are assigned. Existing clearance and release gates remain authoritative.

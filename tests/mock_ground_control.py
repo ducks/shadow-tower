@@ -25,6 +25,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         ctx=json.loads(req['messages'][1]['content']);prompt=req['messages'][0]['content']
         if 'decision' in ctx:
             d=ctx['decision'];pilot=ctx['role']=='pilot_readback'
+            plan=ctx['flight_plan']
+            assert plan['id']==d['flight_plan_id'] and plan['revision']==d['flight_plan_revision']
+            assert plan['flight_id']==d['flight_id'] and plan['callsign']=='CASCADE21'
+            assert plan['departure_stand']=='C12' and plan['ground_route_id']==d['route_id']
+            assert plan['departure_airport']==plan['destination_airport']=='KPDX'
             if not pilot and type(self).block_next:
                 type(self).block_next=False;self.entered.set();self.release.wait(15)
             approve=self.approve_pushback if d['action']=='pushback' else self.approve_taxi
@@ -66,6 +71,9 @@ try:
             o=s['aircraft'][0]['observation'];return o['latitude'],o['longitude']
         try:
             initial=wait_for(lambda:phase('awaiting pushback'));fid=initial['flight_id']
+            plan=initial['flight_plan']
+            assert plan==next(f for f in get('/flights') if f['id']==fid)['flight_plan']
+            assert plan==next(e for e in events(fid) if e['kind']=='flight_plan_created')['details']
             wait_for(lambda:decisions(fid,'held','pushback'));assert position(get()['snapshot'])==position(initial)
             Handler.approve_pushback=True
             wait_for(lambda:decisions(fid,'rejected','pushback'));assert phase('awaiting pushback')
@@ -100,10 +108,13 @@ try:
                 assert [e['details']['speaker'] for e in radio]==['pilot','controller','pilot']
                 assert max(e['sequence'] for e in radio)<accepted[0]['sequence']
             post('save');saved=json.loads((Path(tmp)/'session.json').read_text());assert saved['airport']['taxi_trace']['pushback']
+            assert any(f.get('flight_plan')==plan for f in saved['frames'])
             # An in-flight model response from a reset flight must not grant motion.
             Handler.block_next=True;Handler.approve_pushback=True;post('reset')
             old=get()['snapshot']['flight_id'];assert Handler.entered.wait(10)
             post('reset');new=get()['snapshot']['flight_id'];assert old!=new
+            assert get()['snapshot']['flight_plan']['id']!=plan['id']
+            assert get()['snapshot']['flight_plan']['flight_id']==new
             Handler.approve_pushback=False;Handler.release.set()
             wait_for(lambda:decisions(old,'cancelled','pushback'))
             wait_for(lambda:decisions(new,'held','pushback'))

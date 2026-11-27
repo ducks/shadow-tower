@@ -109,6 +109,25 @@ reviewed apron connection removes a source-data backtracking kink. Source paths,
 review decisions and movement assumptions are retained in recordings. See
 [C12 movement generation](docs/airport-data.md#c12-movement-generation).
 
+## Flight plans
+
+Each new simulated departure has a stored flight plan with a unique ID and revision,
+flight identity and callsign, departure and destination airports, starting stand when
+known, planned runway, ground-route ID, and scheduled release tick. The current
+scenario expresses a fictional PDX local circuit and return; only departure is
+implemented. It does not assign published airborne waypoints or procedures.
+
+Ground, tower and pilot model exchanges receive that shared plan alongside the
+current aircraft state. Ground decisions reference its exact ID and revision.
+A plan records intent, not permission: pushback, taxi and takeoff still need their
+own accepted clearances. The existing release tick controls when a flight becomes
+eligible; a multi-flight scheduler and plan editing are not implemented.
+
+Select CASCADE21 in the traffic board to read its plan summary. The full plan is
+available in `/state`, `/flights`, the `flight_plan_created` history event, and saved
+recordings. Plan creation and flight creation commit together. Reset creates a new
+flight and plan; older stored flights and recordings without plans remain readable.
+
 ## Flight history
 
 In controllable-arrival mode, each new flight has a unique ID and is stored in `data/flights.sqlite3` (or the configured `SHADOW_DATA_DIR`). Its latest simulated observation and assigned heading are checkpointed, while flight creation, radio transmissions, and accepted heading assignments are recorded as ordered events. Select **View flight event history** to inspect the current flight, or query `/flights` and `/flights/{id}/events` for JSON. These endpoints expose local session data; the server has no authentication.

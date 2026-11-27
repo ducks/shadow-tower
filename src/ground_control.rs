@@ -11,6 +11,8 @@ pub enum Action {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Decision {
     pub version: u8,
+    pub flight_plan_id: String,
+    pub flight_plan_revision: u32,
     pub id: String,
     pub flight_id: String,
     pub pilot_id: String,
@@ -134,6 +136,8 @@ mod tests {
     fn readback_must_match_flight_route_and_decision() {
         let d = Decision {
             version: 1,
+            flight_plan_id: "plan".into(),
+            flight_plan_revision: 1,
             id: "d".into(),
             flight_id: "f".into(),
             pilot_id: "p".into(),
