@@ -254,6 +254,24 @@ impl Store {
             Ok(flights)
         }).await
     }
+    pub async fn departure_progress(
+        &self,
+        id: &str,
+    ) -> anyhow::Result<Option<crate::flight_plan::Progress>> {
+        let id = id.to_owned();
+        self.run(move |conn| {
+            if conn.query_row("SELECT 1 FROM flights WHERE id=?1", [&id], |_| Ok(())).optional()?.is_none() { return Ok(None); }
+            let mut stmt = conn.prepare("SELECT tick,details FROM flight_events WHERE flight_id=?1 AND kind='departure_phase' ORDER BY sequence")?;
+            let rows = stmt.query_map([id], |r| Ok((r.get::<_,u64>(0)?, r.get::<_,String>(1)?)))?;
+            let mut progress = crate::flight_plan::Progress::default();
+            for row in rows {
+                let (tick, details) = row?;
+                let details: serde_json::Value = serde_json::from_str(&details)?;
+                if let Some(phase) = details["phase"].as_str() { progress.observe(tick, phase); }
+            }
+            Ok(Some(progress))
+        }).await
+    }
     pub async fn events(&self, id: &str) -> anyhow::Result<Option<Vec<FlightEvent>>> {
         let id = id.to_owned();
         self.run(move |conn| {
@@ -310,8 +328,29 @@ mod tests {
             )
             .await
             .unwrap();
+        store
+            .departure_tick("scripted", 5, &obs, Some("taxiing"), false, false)
+            .await
+            .unwrap();
+        store
+            .departure_tick("scripted", 20, &obs, Some("takeoff roll"), true, true)
+            .await
+            .unwrap();
         drop(store);
         let reopened = Store::open(&path).await.unwrap();
+        let progress = reopened
+            .departure_progress("scripted")
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(progress.taxi_started_tick, Some(5));
+        assert_eq!(progress.takeoff_roll_started_tick, Some(20));
+        assert_eq!(progress.pushback_started_tick, None);
+        assert!(reopened
+            .departure_progress("missing")
+            .await
+            .unwrap()
+            .is_none());
         let plans = reopened.list().await.unwrap();
         let plan = plans
             .iter()

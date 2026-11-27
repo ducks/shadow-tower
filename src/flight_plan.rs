@@ -51,3 +51,58 @@ impl FlightPlan {
         }
     }
 }
+
+/// First observed phase ticks, projected from committed departure_phase events.
+/// These measure simulation progress, not clearance issuance or wall-clock time.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Progress {
+    pub pushback_started_tick: Option<u64>,
+    pub taxi_started_tick: Option<u64>,
+    pub takeoff_roll_started_tick: Option<u64>,
+    pub initial_climb_tick: Option<u64>,
+    pub completed_tick: Option<u64>,
+}
+impl Progress {
+    pub fn observe(&mut self, tick: u64, phase: &str) {
+        let target = match phase {
+            "pushing back" => &mut self.pushback_started_tick,
+            "taxiing" => &mut self.taxi_started_tick,
+            "takeoff roll" => &mut self.takeoff_roll_started_tick,
+            "initial climb" => &mut self.initial_climb_tick,
+            "departure complete" => &mut self.completed_tick,
+            _ => return,
+        };
+        target.get_or_insert(tick);
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn progress_records_first_observation_not_permission_or_waiting() {
+        let mut progress = Progress::default();
+        for phase in [
+            "scheduled",
+            "awaiting pushback",
+            "at gate",
+            "awaiting taxi",
+            "holding short",
+            "lining up",
+        ] {
+            progress.observe(10, phase);
+        }
+        assert_eq!(progress, Progress::default());
+        progress.observe(12, "pushing back");
+        progress.observe(13, "pushing back");
+        assert_eq!(progress.pushback_started_tick, Some(12));
+        assert_eq!(progress.taxi_started_tick, None);
+        progress.observe(30, "taxiing");
+        progress.observe(90, "takeoff roll");
+        progress.observe(110, "initial climb");
+        progress.observe(200, "departure complete");
+        assert_eq!(progress.taxi_started_tick, Some(30));
+        assert_eq!(progress.takeoff_roll_started_tick, Some(90));
+        assert_eq!(progress.initial_climb_tick, Some(110));
+        assert_eq!(progress.completed_tick, Some(200));
+    }
+}

@@ -15,3 +15,5 @@
 #radar{touch-action:none;cursor:grab}#radar.dragging{cursor:grabbing}#radar:focus-visible{outline:2px solid var(--green);outline-offset:-3px}.scope-actions{flex-wrap:wrap}#map-help,#surface-note{margin:10px 20px}
 
 .flight-details{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}.flight-details .selected-aircraft{border-top:0;margin-top:12px;padding-top:0}.flight-details .selected-aircraft p{max-width:90ch}
+
+.departure-progress{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}.milestone-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin:16px 0}.milestone-grid dt{color:var(--muted);font-size:10px}.milestone-grid dd{margin:5px 0 0;color:var(--green);font-size:12px}

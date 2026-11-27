@@ -30,6 +30,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             assert plan['flight_id']==d['flight_id'] and plan['callsign']=='CASCADE21'
             assert plan['departure_stand']=='C12' and plan['ground_route_id']==d['route_id']
             assert plan['departure_airport']==plan['destination_airport']=='KPDX'
+            assert d['requested_tick']>=plan['scheduled_release_tick']==5
             if not pilot and type(self).block_next:
                 type(self).block_next=False;self.entered.set();self.release.wait(15)
             approve=self.approve_pushback if d['action']=='pushback' else self.approve_taxi
@@ -55,7 +56,7 @@ try:
         env=os.environ.copy()
         for k in ('SHADOW_OPENAP_DATA_DIR','SHADOW_LLM_KEY','SHADOW_GROUND_CONTROLLER','SHADOW_DEPARTURE_RELEASE_TICK'):env.pop(k,None)
         env.update(SHADOW_TELEMETRY='departure',SHADOW_TAXI_DEMO='c12',SHADOW_LISTEN=f'127.0.0.1:{port}',SHADOW_DATA_DIR=tmp,
-                   SHADOW_DEPARTURE_STEP_SECONDS='15',SHADOW_ASSESS_SECONDS='1',SHADOW_RADIO_INTERVAL_SECONDS='0',SHADOW_TTS_PROVIDER='none',
+                   SHADOW_DEPARTURE_RELEASE_TICK='5',SHADOW_DEPARTURE_STEP_SECONDS='15',SHADOW_ASSESS_SECONDS='1',SHADOW_RADIO_INTERVAL_SECONDS='0',SHADOW_TTS_PROVIDER='none',
                    SHADOW_LLM_MODEL='mock',SHADOW_LLM_ENDPOINT=f'http://127.0.0.1:{model.server_port}/chat')
         child=subprocess.Popen([str(root/'target/debug/shadow-tower')],cwd=root,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         def get(path='/state'):
@@ -99,6 +100,12 @@ try:
             Handler.takeoff=True
             wait_for(lambda:phase('departure complete'),seconds=35)
             history=events(fid)
+            progress=get()['snapshot']['departure_progress']
+            assert progress==get(f'/flights/{fid}/progress')
+            fields={'pushback_started_tick':'pushing back','taxi_started_tick':'taxiing','takeoff_roll_started_tick':'takeoff roll','initial_climb_tick':'initial climb','completed_tick':'departure complete'}
+            for key,phase_name in fields.items():
+                assert progress[key]==next(e['tick'] for e in history if e['kind']=='departure_phase' and e['details']['phase']==phase_name)
+            assert progress['pushback_started_tick']>decisions(fid,'accepted','pushback')[0]['tick']
             for action in ('pushback','taxi'):
                 accepted=decisions(fid,'accepted',action);assert len(accepted)==1
                 did=accepted[0]['details']['decision']['id']
@@ -115,6 +122,8 @@ try:
             post('reset');new=get()['snapshot']['flight_id'];assert old!=new
             assert get()['snapshot']['flight_plan']['id']!=plan['id']
             assert get()['snapshot']['flight_plan']['flight_id']==new
+            assert all(tick is None for tick in get()['snapshot']['departure_progress'].values())
+            assert get(f'/flights/{fid}/progress')==progress
             Handler.approve_pushback=False;Handler.release.set()
             wait_for(lambda:decisions(old,'cancelled','pushback'))
             wait_for(lambda:decisions(new,'held','pushback'))

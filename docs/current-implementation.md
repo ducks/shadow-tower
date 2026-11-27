@@ -154,3 +154,21 @@ C12 is identified only for the C12 movement bundle; other scenarios do not inven
 a stand. KPDX-to-KPDX is a fictional local-circuit intention, not an implemented
 return flight or filed real-world flight plan. No published navigation fixes or
 procedures are assigned. Existing clearance and release gates remain authoritative.
+
+
+## Scheduled release and actual movement
+
+`flight_plan::Progress` projects the first observed pushing-back, taxiing,
+takeoff-roll, initial-climb and completion phase ticks. Live progress advances only
+after `departure_tick` commits, uses the same projection as persisted phase-event
+history, and clears on flight reset. No schema migration is needed. The endpoint
+`/flights/{id}/progress` reconstructs progress from all departure-phase events;
+it does not inherit the general history endpoint's 1,000-event limit. Existing
+flights without these events return empty milestones; unknown flight IDs return 404.
+
+Snapshots and recordings include optional progress. Old recordings omit it and
+remain readable; replay uses recorded milestones, never current flight progress.
+The lower schedule panel displays planned release and observed actuals in simulated
+HH:MM:SS using the plan's seconds-per-tick scale. The compact sidebar is unchanged.
+Clearance acceptance, takeoff-roll start and initial climb remain distinct concepts.
+Times have simulation-step precision; no guessed timestamps fill unobserved phases.

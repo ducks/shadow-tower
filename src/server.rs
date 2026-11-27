@@ -136,6 +136,8 @@ impl Sim {
             }
         }
         Snapshot {
+            departure_progress: (self.mode == "departure")
+                .then(|| self.world.departure_progress.clone()),
             flight_plan: if self.mode == "departure" {
                 self.world.flight_plan.clone()
             } else {
@@ -554,6 +556,7 @@ async fn clock(app: App) {
                     continue;
                 }
             }
+            s.world.departure_progress.observe(tick, frame.phase);
             s.world.departure_state = next_state;
             s.world
                 .tracker
@@ -1571,6 +1574,17 @@ async fn flights(State(app): State<App>) -> impl IntoResponse {
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
+async fn flight_progress(State(app): State<App>, Path(id): Path<String>) -> impl IntoResponse {
+    match app.store.departure_progress(&id).await {
+        Ok(Some(progress)) => axum::Json(progress).into_response(),
+        Ok(None) => (StatusCode::NOT_FOUND, "Flight not found").into_response(),
+        Err(_) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Could not read flight progress",
+        )
+            .into_response(),
+    }
+}
 async fn flight_events(State(app): State<App>, Path(id): Path<String>) -> impl IntoResponse {
     match app.store.events(&id).await {
         Ok(Some(events)) => axum::Json(events).into_response(),
@@ -1698,6 +1712,7 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
             s.world.cockpit_conversation.clear();
             s.world.departure_id = departure_id;
             s.world.departure_frame = None;
+            s.world.departure_progress = Default::default();
             s.world.ground_control = crate::ground_control::State::default();
             s.world.departure_state = crate::kernel::DepartureState::with_ready_tick(
                 s.departure_release_tick,
@@ -1816,6 +1831,7 @@ pub fn router(app: App) -> Router {
         .route("/state", get(state))
         .route("/flights", get(flights))
         .route("/flights/{id}/events", get(flight_events))
+        .route("/flights/{id}/progress", get(flight_progress))
         .route("/events", get(stream))
         .route("/control/{command}", post(control))
         .nest_service("/static", ServeDir::new("web"))

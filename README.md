@@ -128,6 +128,14 @@ available in `/state`, `/flights`, the `flight_plan_created` history event, and 
 recordings. Plan creation and flight creation commit together. Reset creates a new
 flight and plan; older stored flights and recordings without plans remain readable.
 
+The flight board below the map shows scheduled release and the first observed
+pushback, taxi, takeoff roll, initial climb, and completion times. Times use the
+plan's simulation seconds per tick, not wall-clock time. Unobserved phases remain
+blank of timestamps; a clearance alone does not count as movement. Saved recordings
+retain these milestones. `/flights/{id}/progress` reconstructs them from persisted
+phase events, including after restart. A release is eligibility, not a promised
+takeoff time; separate target times for later milestones are not assigned yet.
+
 ## Flight history
 
 In controllable-arrival mode, each new flight has a unique ID and is stored in `data/flights.sqlite3` (or the configured `SHADOW_DATA_DIR`). Its latest simulated observation and assigned heading are checkpointed, while flight creation, radio transmissions, and accepted heading assignments are recorded as ordered events. Select **View flight event history** to inspect the current flight, or query `/flights` and `/flights/{id}/events` for JSON. These endpoints expose local session data; the server has no authentication.
