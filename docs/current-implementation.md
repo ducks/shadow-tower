@@ -101,3 +101,34 @@ actual steering limits, acceleration, pushback procedures, or ground conflicts.
 
 The active bundle appears in the airport display and is saved with recordings and
 flight creation provenance. Existing fictional and short K1 options are unchanged.
+
+
+## Persisted C12 ground permissions
+
+The C12 movement clock now waits for separate pushback and taxi permissions.
+`ground_control::State` holds the accepted ticks; the departure kernel's takeoff
+readiness is set only after taxi is accepted. The aircraft can wait indefinitely
+at the stand or after tug disconnect. Taxi permission stops at K1 and does not
+authorize runway entry.
+
+Ground radio is a typed exchange: simulator-generated pilot request, model
+approve/hold, and model readback/unable. IDs, callsign, action, route and role must
+match. Canonical radio wording comes from the assigned route. The optional
+`SHADOW_GROUND_CONTROLLER=scripted` baseline makes the same decisions without a
+model and is labeled in the UI and persisted decision source.
+
+Schema version 3 adds `ground_decisions`. Each transition updates its latest state
+and appends a `ground_decision_*` flight event in one transaction. Accepted results
+include ground-state ticks and departure readiness; related radio events carry
+`ground_decision_id`. The simulator applies permission only after the transaction
+commits. Invalid transitions are rejected; storage failures pause movement.
+Generation/flight checks discard model responses from reset flights.
+
+History survives restart, but automatic state restoration is not implemented.
+Restart creates a new flight; unfinished decisions from a crash remain historical
+records. Recordings retain radio and route provenance; SQLite retains decision
+history. This does not yet implement traffic conflict resolution or an MCP interface.
+
+`python3 tests/mock_ground_control.py` exercises held requests, invalid readbacks,
+transaction failure, correlated event ordering, reset during a model request and
+a complete departure using a local mock model.

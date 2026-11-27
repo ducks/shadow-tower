@@ -89,11 +89,19 @@ For the C12 stand departure, use `SHADOW_TAXI_DEMO=c12`:
 SHADOW_TELEMETRY=departure SHADOW_TAXI_DEMO=c12 cargo run
 ```
 
-The aircraft waits at the mapped C12 parking-line position, pushes back tail-first
-at 1.5 m/s, pauses 10 seconds for simulated tug disconnect, then taxis at 4 m/s to
-the reviewed K1 hold point. A valid clearance and pilot readback release the existing
-lineup and takeoff. Without a model it stays holding short. Purple shows the proposed
-pushback, cyan the forward taxi route, and orange the clearance-dependent lineup.
+The pilot requests pushback at the mapped C12 stand. A matched controller approval
+and pilot readback must be saved before the aircraft pushes back tail-first at
+1.5 m/s. After ten seconds for simulated tug disconnect, it requests taxi. A second
+accepted decision releases the 4 m/s taxi to the reviewed K1 hold point. The existing
+separate takeoff clearance and readback release lineup and takeoff. Purple shows
+pushback, cyan forward taxi, and orange lineup.
+
+Without a configured model, it stays at the stand. For a deterministic ground-radio
+demo, set `SHADOW_GROUND_CONTROLLER=scripted`; this explicitly labeled baseline
+approves pushback and taxi through the same validation and storage path. It does
+not grant takeoff permission. With a model, controller approval/hold and pilot
+readback/unable are structured responses; the simulator renders their radio wording
+from the assigned route. This is not unrestricted route planning.
 
 The pushback curve and rounded taxi corners are generated simulation geometry,
 not a published pushback procedure or aircraft-envelope validation. A separately
@@ -106,6 +114,14 @@ review decisions and movement assumptions are retained in recordings. See
 In controllable-arrival mode, each new flight has a unique ID and is stored in `data/flights.sqlite3` (or the configured `SHADOW_DATA_DIR`). Its latest simulated observation and assigned heading are checkpointed, while flight creation, radio transmissions, and accepted heading assignments are recorded as ordered events. Select **View flight event history** to inspect the current flight, or query `/flights` and `/flights/{id}/events` for JSON. These endpoints expose local session data; the server has no authentication.
 
 Each scripted departure gets a new pilot identity tied to its flight. Its radio history is recorded, and the pilot receives its own aircraft and flight-scoped context rather than the full traffic list. In departure mode, a separate cockpit channel can play one AI-generated pilot remark when the aircraft enters initial climb. Use the Tower/Cockpit buttons to switch channels and the Play control to hear saved lines. Cockpit lines are recorded in the flight history and included in saved session replay. Persistent identities for arrival-mode pilots and multi-person cockpit conversations are not implemented yet.
+
+C12 ground decisions are stored in SQLite alongside flight events. Each decision
+has its own ID, flight and pilot identity, assigned route, action, controller source,
+and simulation tick. Its lifecycle is `requested → issued → read_back → accepted`,
+with held, rejected and cancelled outcomes also recorded. Radio events link to the
+decision ID. The latest decision state and each history event are committed together;
+movement changes only after acceptance is committed. Wrong-route readbacks,
+duplicate acceptance and responses arriving after a reset cannot authorize movement.
 
 A database write failure pauses the simulation. Stored history survives process restarts, but a restart or reset creates a new flight rather than automatically resuming the old one. Position history is not stored in SQLite; use a saved recording for replay. Live observations and scripted shadow traffic are not stored as simulated flights. This is an experimental record of the simulation, not an operational ATC log.
 

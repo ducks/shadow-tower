@@ -24,7 +24,7 @@ try:
         port = free_port()
         base = f'http://127.0.0.1:{port}'
         env = os.environ.copy()
-        for key in ('SHADOW_OPENAP_DATA_DIR', 'SHADOW_LLM_KEY', 'SHADOW_DEPARTURE_RELEASE_TICK'):
+        for key in ('SHADOW_OPENAP_DATA_DIR', 'SHADOW_LLM_KEY', 'SHADOW_DEPARTURE_RELEASE_TICK', 'SHADOW_GROUND_CONTROLLER'):
             env.pop(key, None)
         env.update(SHADOW_TELEMETRY='departure', SHADOW_TAXI_DEMO=taxi_mode,
                    SHADOW_DATA_DIR=tmp, SHADOW_LISTEN=f'127.0.0.1:{port}',
@@ -40,7 +40,7 @@ try:
             def held():
                 s = get('/state')['snapshot']
                 return s if s['aircraft'] and s['aircraft'][0]['inferred_phase'] == 'holding short' else None
-            state = wait_for(held, seconds=40 if taxi_mode == "c12" else 15)
+            state = wait_for(held, seconds=55 if taxi_mode == "c12" else 15)
             fid = state['flight_id']
             time.sleep(3)
             again = held()

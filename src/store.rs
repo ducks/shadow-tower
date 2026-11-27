@@ -42,7 +42,7 @@ impl Store {
             conn.busy_timeout(Duration::from_secs(5))?;
             conn.pragma_update(None, "foreign_keys", "ON")?;
             let version: u32 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-            anyhow::ensure!(version <= 2, "unsupported flight database version {version}");
+            anyhow::ensure!(version <= 3, "unsupported flight database version {version}");
             if version == 0 {
                 conn.execute_batch("BEGIN IMMEDIATE;
                     CREATE TABLE flights (id TEXT PRIMARY KEY, callsign TEXT NOT NULL, source TEXT NOT NULL CHECK(source = 'simulation'), tick INTEGER NOT NULL, observation TEXT NOT NULL, assigned_heading INTEGER);
@@ -52,6 +52,12 @@ impl Store {
             }
             if version <= 1 {
                 conn.execute_batch("BEGIN IMMEDIATE; ALTER TABLE flights ADD COLUMN assigned_altitude_ft INTEGER; PRAGMA user_version = 2; COMMIT;")?;
+            }
+            if version <= 2 {
+                conn.execute_batch("BEGIN IMMEDIATE;
+                    CREATE TABLE ground_decisions (id TEXT PRIMARY KEY, flight_id TEXT NOT NULL REFERENCES flights(id), route_id TEXT NOT NULL, action TEXT NOT NULL, status TEXT NOT NULL, tick INTEGER NOT NULL, details TEXT NOT NULL);
+                    CREATE INDEX ground_decisions_by_flight ON ground_decisions(flight_id);
+                    PRAGMA user_version = 3; COMMIT;")?;
             }
             Ok(Self(Arc::new(Mutex::new(conn))))
         }).await?
@@ -98,7 +104,7 @@ impl Store {
         self.run(move |conn| {
             let tx=conn.transaction()?;
             tx.execute("INSERT INTO flights(id,callsign,source,tick,observation,assigned_heading) VALUES (?1,?2,'simulation',0,?3,NULL)",params![id,obs.callsign,serde_json::to_string(&obs)?])?;
-            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,0,'flight_created',?2)",params![id,serde_json::json!({"source":"simulation","basis":"simulated runway departure","pilot_id":pilot_id,"trajectory":trajectory,"seconds_per_tick":timing.seconds_per_tick,"release_tick":timing.release_tick,"ready_tick":timing.ready_tick,"ground_route":timing.ground_route}).to_string()])?;
+            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,0,'flight_created',?2)",params![id,serde_json::json!({"source":"simulation","basis":"simulated runway departure","pilot_id":pilot_id,"trajectory":trajectory,"seconds_per_tick":timing.seconds_per_tick,"release_tick":timing.release_tick,"ready_tick":if timing.ready_tick==u64::MAX {None} else {Some(timing.ready_tick)},"ground_clearance_required":timing.ready_tick==u64::MAX,"ground_route":timing.ground_route}).to_string()])?;
             tx.commit()?; Ok(())
         }).await
     }
@@ -203,6 +209,34 @@ impl Store {
             Ok(())
         })
         .await
+    }
+    /// Update a decision and append its audit event atomically. Movement is
+    /// committed by the caller only after this transaction succeeds.
+    pub async fn ground_decision(
+        &self,
+        decision: &crate::ground_control::Decision,
+        tick: u64,
+        status: &str,
+        result: serde_json::Value,
+    ) -> anyhow::Result<()> {
+        let decision = decision.clone();
+        let status = status.to_owned();
+        self.run(move |conn| {
+            let tx=conn.transaction()?;
+            let previous:Option<(String,String)>=tx.query_row("SELECT status,details FROM ground_decisions WHERE id=?1",[&decision.id],|r|Ok((r.get(0)?,r.get(1)?))).optional()?;
+            let allowed=match (previous.as_ref().map(|p|p.0.as_str()),status.as_str()) {
+                (None,"requested") => true,
+                (Some("requested"),"issued"|"held"|"rejected"|"cancelled") => true,
+                (Some("issued"),"read_back"|"rejected"|"cancelled") => true,
+                (Some("read_back"),"accepted"|"rejected"|"cancelled") => true,
+                _ => false,
+            };
+            anyhow::ensure!(allowed && previous.as_ref().is_none_or(|p|serde_json::from_str::<serde_json::Value>(&p.1).is_ok_and(|v|v["decision"]==serde_json::to_value(&decision).expect("serializable decision"))),"invalid or duplicate ground decision transition");
+            let details=serde_json::json!({"decision":decision,"status":status,"result":result});
+            tx.execute("INSERT INTO ground_decisions(id,flight_id,route_id,action,status,tick,details) VALUES (?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(id) DO UPDATE SET status=excluded.status,tick=excluded.tick,details=excluded.details",params![decision.id,decision.flight_id,decision.route_id,serde_json::to_string(&decision.action)?,status,tick,details.to_string()])?;
+            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,?2,?3,?4)",params![decision.flight_id,tick,format!("ground_decision_{status}"),details.to_string()])?;
+            tx.commit()?;Ok(())
+        }).await
     }
     pub async fn list(&self) -> anyhow::Result<Vec<Flight>> {
         self.run(|conn| {

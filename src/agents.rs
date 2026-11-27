@@ -202,8 +202,26 @@ impl Model {
         );
         validate_cockpit(&reply, &aircraft.observation.callsign)
     }
+    pub async fn ground_reply(
+        &self,
+        decision: &crate::ground_control::Decision,
+        aircraft: &Aircraft,
+        pilot: bool,
+    ) -> anyhow::Result<crate::ground_control::Reply> {
+        let input = json!({"decision":decision,"aircraft":aircraft,"role":if pilot {"pilot_readback"} else {"ground_controller"},"assigned_instruction":decision.instruction(&aircraft.observation.callsign),"scope":"Only the pinned simulated route is available. Taxi must stop at K1 short of 10L. No runway-entry permission.","response_fields":{"decision_id":decision.id,"flight_id":decision.flight_id,"route_id":decision.route_id,"callsign":aircraft.observation.callsign,"action":decision.action,"choice":if pilot {"readback or unable"} else {"approve or hold"},"reason":"brief reason"}});
+        let reply = serde_json::from_value(
+            self.complete_json(include_str!("../prompts/ground-controller.txt"), input)
+                .await?,
+        )?;
+        Ok(reply)
+    }
     async fn complete(&self, instruction: &str, input: Value) -> anyhow::Result<Reply> {
-        let mut request=self.client.post(&self.endpoint).json(&json!({"model":self.model,"temperature":0.7,"max_tokens":180,"messages":[{"role":"system","content":instruction},{"role":"user","content":input.to_string()}]}));
+        Ok(serde_json::from_value(
+            self.complete_json(instruction, input).await?,
+        )?)
+    }
+    async fn complete_json(&self, instruction: &str, input: Value) -> anyhow::Result<Value> {
+        let mut request=self.client.post(&self.endpoint).json(&json!({"model":self.model,"temperature":0.7,"max_tokens":if input.get("decision").is_some() {384} else {180},"messages":[{"role":"system","content":instruction},{"role":"user","content":input.to_string()}]}));
         if let Some(key) = &self.key {
             request = request.bearer_auth(key);
         }

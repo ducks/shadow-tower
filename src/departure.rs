@@ -105,9 +105,59 @@ impl TaxiPlan {
     pub fn duration_ticks(&self, seconds_per_tick: u64) -> u64 {
         (self.duration_seconds() / seconds_per_tick as f64).ceil() as u64
     }
+    pub fn requires_ground_clearance(&self) -> bool {
+        self.pushback.is_some()
+    }
+    pub fn pushback_ticks(&self, step: u64) -> u64 {
+        ((self.hold_seconds as f64
+            + self.pushback.as_ref().map_or(0.0, |p| p.duration_seconds())
+            + self.disconnect_seconds as f64)
+            / step as f64)
+            .ceil() as u64
+    }
+    pub fn taxi_ticks(&self, step: u64) -> u64 {
+        (self.route.duration_seconds() / step as f64).ceil() as u64
+    }
+    pub fn controlled_frame(
+        &self,
+        control: crate::ground_control::State,
+        tick: u64,
+        step: u64,
+    ) -> Frame {
+        let Some(pushback_at) = control.pushback_at else {
+            let mut frame = self.frame(0, tick);
+            frame.phase = "awaiting pushback";
+            return frame;
+        };
+        let pushback_end = self.hold_seconds as f64
+            + self
+                .pushback
+                .as_ref()
+                .expect("controlled C12 plan")
+                .duration_seconds();
+        if let Some(taxi_at) = control.taxi_at {
+            return self.frame_at(
+                pushback_end
+                    + self.disconnect_seconds as f64
+                    + tick.saturating_sub(taxi_at) as f64 * step as f64,
+                tick,
+            );
+        }
+        let elapsed = tick.saturating_sub(pushback_at) as f64 * step as f64;
+        if elapsed < pushback_end + self.disconnect_seconds as f64 {
+            return self.frame_at(elapsed, tick);
+        }
+        let mut frame = self.frame_at(pushback_end, tick);
+        frame.phase = "awaiting taxi";
+        frame.observation.velocity_ms = Some(0.0);
+        frame
+    }
     pub fn frame(&self, elapsed: u64, tick: u64) -> Frame {
-        let parked = elapsed < self.hold_seconds;
-        let motion = elapsed.saturating_sub(self.hold_seconds) as f64;
+        self.frame_at(elapsed as f64, tick)
+    }
+    fn frame_at(&self, elapsed: f64, tick: u64) -> Frame {
+        let parked = elapsed < self.hold_seconds as f64;
+        let motion = (elapsed - self.hold_seconds as f64).max(0.0);
         let (ground, reverse, phase, stopped) = if let Some(pushback) = &self.pushback {
             let duration = pushback.duration_seconds();
             if parked || motion < duration {
@@ -449,6 +499,42 @@ pub fn frame(runway: &Runway, seconds: u64) -> Frame {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn c12_waits_indefinitely_for_each_ground_permission() {
+        let p = TaxiPlan::c12().unwrap();
+        let state = crate::ground_control::State::default();
+        let a = p.controlled_frame(state, 1, 1);
+        let b = p.controlled_frame(state, 10000, 1);
+        assert_eq!(a.phase, "awaiting pushback");
+        assert_eq!(a.observation.latitude, b.observation.latitude);
+        assert_eq!(b.observation.velocity_ms, Some(0.0));
+        let state = state
+            .accept(
+                crate::ground_control::Action::Pushback,
+                10001,
+                p.pushback_ticks(1),
+            )
+            .unwrap();
+        let a = p.controlled_frame(state, 20000, 1);
+        let b = p.controlled_frame(state, 30000, 1);
+        assert_eq!(a.phase, "awaiting taxi");
+        assert_eq!(a.observation.latitude, b.observation.latitude);
+        assert_eq!(b.observation.velocity_ms, Some(0.0));
+        assert!(!b.runway_occupied);
+        let state = state
+            .accept(
+                crate::ground_control::Action::Taxi,
+                30001,
+                p.pushback_ticks(1),
+            )
+            .unwrap();
+        let start = p.controlled_frame(state, 30001, 1);
+        assert_eq!(start.phase, "taxiing");
+        assert_eq!(start.observation.latitude, b.observation.latitude);
+        let end = p.controlled_frame(state, 40000, 1);
+        assert_eq!(end.phase, "holding short");
+    }
+
     #[test]
     fn c12_pushback_faces_backward_then_taxis_and_holds_without_jumps() {
         use crate::kernel::{DepartureAction, DepartureState, Rejection};
