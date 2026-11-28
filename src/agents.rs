@@ -38,6 +38,7 @@ pub enum Instruction {
     Takeoff,
 }
 pub struct AgentContext<'a> {
+    pub airport: &'a str,
     pub flight_plan: Option<&'a crate::flight_plan::FlightPlan>,
     pub recent: &'a [Transmission],
     pub pilot: Option<&'a crate::world::PilotIdentity>,
@@ -94,7 +95,7 @@ impl Model {
         } else {
             include_str!("../prompts/controller.txt")
         };
-        let input = json!({"airport":"KPDX","flight_plan":context.flight_plan,"aircraft":if pilot { Some(aircraft) } else { None },"traffic":if pilot { &[][..] } else { traffic },"recent_simulated_transmissions":context.recent,"pilot_identity":if pilot { context.pilot } else { None },"runway_occupancy":context.runway_occupancy,"event":"Periodic traffic assessment","controller_transmission":previous});
+        let input = json!({"airport":context.airport,"flight_plan":context.flight_plan,"aircraft":if pilot { Some(aircraft) } else { None },"traffic":if pilot { &[][..] } else { traffic },"recent_simulated_transmissions":context.recent,"pilot_identity":if pilot { context.pilot } else { None },"runway_occupancy":context.runway_occupancy,"event":"Periodic traffic assessment","controller_transmission":previous});
         let reply = self.complete(instruction, input).await?;
         if matches!(mode, AgentMode::Departure)
             && context.flight_plan.is_some_and(|p| p.circuit_enabled)
@@ -222,11 +223,11 @@ impl Model {
         let arrival = decision.action == crate::clearance::Action::TaxiIn;
         let landing = decision.action == crate::clearance::Action::Land;
         let scope = if arrival {
-            "Only the assigned runway 10L exit via A4, connector, K, T and apron to C12. Runway remains occupied until the configured exit release marker. No runway crossings or new runway entry."
+            "Only the assigned runway exit and arrival taxi route in the flight plan. Runway remains occupied until the configured exit release marker. No runway crossings or new runway entry."
         } else if landing {
-            "Only the pinned simulated approach and rollout on runway 10L are available. Landing clearance reserves the runway. Stops on the runway; no taxi or runway exit permission."
+            "Only the pinned approach and rollout on the flight plan runway are available. Landing clearance reserves the runway. Stops on the runway; no taxi or runway exit permission."
         } else {
-            "Only the pinned simulated route is available. Taxi must stop at K1 short of 10L. No runway-entry permission."
+            "Only the pinned simulated route is available. Taxi must stop at the assigned hold point short of the flight plan runway. No runway-entry permission."
         };
         let prompt = if arrival {
             include_str!("../prompts/arrival-taxi-controller.txt")

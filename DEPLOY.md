@@ -51,8 +51,9 @@ sharing SQLite would not synchronize them.
 - [ ] Package and test the runtime assets and a persistent data directory.
 - [ ] Configure HTTPS, streaming proxy behavior, process supervision and backups.
 - [ ] Merge/review the intended release branches and identify a release commit.
-      The completed round trip currently lives on `feat/arrival-taxi`, layered
-      on the landing and circuit work; do not deploy an older main by accident.
+      The shared loop and configurable engine build on the arrival/landing/circuit
+      branches; review `refactor/airport-engine` and do not deploy an older main
+      by accident.
 - [ ] Complete the smoke checks below through the actual public proxy.
 
 ## Build and runtime package
@@ -74,7 +75,9 @@ Ship:
 | `web/` | Runtime static assets, including local HTMX |
 | Persistent data directory | SQLite, recordings and optional audio |
 
-Templates, prompts and bundled configuration are compiled into the binary.
+Templates, prompts and default bundled configuration are compiled into the binary.
+External airport packages load at startup via `SHADOW_SCENARIO`; deploy their
+manifest and all referenced files together. See [airport packages](docs/airport-packages.md).
 Changing them requires rebuilding. Static assets are served relative to the
 **working directory**: run from the release directory containing `web/`.
 Keep binary and assets from the same commit. Build tools under `tools/airports/`
@@ -204,6 +207,7 @@ node tests/map-camera.cjs
 python3 tests/mock_arrival_taxi.py
 python3 tests/mock_turnaround.py
 TEST_ARRIVAL_TAXI=1 python3 tests/mock_circuit.py
+TEST_ALTERNATE_AIRPORT=1 python3 tests/mock_circuit.py
 TEST_LANDING=1 python3 tests/mock_circuit.py
 cargo build --release --locked
 ```

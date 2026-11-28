@@ -3,6 +3,7 @@ use crate::domain::{Observation, Runway};
 
 /// Illustrative ground route; its geometry is not airport survey data.
 pub struct TaxiPlan {
+    elevation_m: f64,
     route: shadow_tower::ground::GroundRoute,
     hold_seconds: u64,
     pushback: Option<shadow_tower::ground::GroundRoute>,
@@ -11,13 +12,19 @@ pub struct TaxiPlan {
     provenance: Option<serde_json::Value>,
 }
 impl TaxiPlan {
+    #[cfg(test)]
     pub fn traced() -> anyhow::Result<Self> {
-        Self::from_bundle(include_str!("../config/kpdx-taxi-trace.json"))
+        Self::from_bundle(include_str!("../config/kpdx-taxi-trace.json"), "KPDX", 10.0)
     }
+    #[cfg(test)]
     pub fn c12() -> anyhow::Result<Self> {
-        Self::from_bundle(include_str!("../config/kpdx-c12-departure.json"))
+        Self::from_bundle(
+            include_str!("../config/kpdx-c12-departure.json"),
+            "KPDX",
+            10.0,
+        )
     }
-    fn from_bundle(input: &str) -> anyhow::Result<Self> {
+    pub fn from_bundle(input: &str, airport: &str, elevation_m: f64) -> anyhow::Result<Self> {
         #[derive(serde::Deserialize)]
         struct Trace {
             version: u32,
@@ -32,7 +39,7 @@ impl TaxiPlan {
         let json: serde_json::Value = serde_json::from_str(input)?;
         let trace: Trace = serde_json::from_value(json.clone())?;
         anyhow::ensure!(
-            trace.version == 1 && trace.airport_id == "KPDX",
+            trace.version == 1 && trace.airport_id == airport,
             "unsupported taxi trace"
         );
         anyhow::ensure!(
@@ -55,6 +62,7 @@ impl TaxiPlan {
         let lineup = shadow_tower::ground::GroundRoute::from_spec(trace.lineup)
             .map_err(|e| anyhow::anyhow!("invalid traced lineup: {e:?}"))?;
         Ok(Self {
+            elevation_m,
             route,
             hold_seconds: 5,
             pushback,
@@ -68,7 +76,7 @@ impl TaxiPlan {
             .clone()
             .unwrap_or_else(|| serde_json::json!("fictional-demo-v1"))
     }
-    pub fn fictional(runway: &Runway) -> anyhow::Result<Self> {
+    pub fn fictional(runway: &Runway, elevation_m: f64) -> anyhow::Result<Self> {
         use shadow_tower::ground::{GroundRoute, Position};
         let points = vec![
             Position {
@@ -87,6 +95,7 @@ impl TaxiPlan {
         let route = GroundRoute::new(points, 6.0)
             .map_err(|e| anyhow::anyhow!("invalid fictional taxi route: {e:?}"))?;
         Ok(Self {
+            elevation_m,
             route,
             hold_seconds: 5,
             pushback: None,
@@ -133,7 +142,7 @@ impl TaxiPlan {
             + self
                 .pushback
                 .as_ref()
-                .expect("controlled C12 plan")
+                .expect("controlled pushback plan")
                 .duration_seconds();
         if let Some(taxi_at) = control.taxi_at {
             return self.frame_at(
@@ -206,10 +215,10 @@ impl TaxiPlan {
         Frame {
             observation: Observation {
                 icao24: "sim-departure-0".into(),
-                callsign: "CASCADE21".into(),
+                callsign: "SIM-DEPARTURE".into(),
                 latitude: ground.position.latitude_deg,
                 longitude: ground.position.longitude_deg,
-                altitude_m: Some(10.0),
+                altitude_m: Some(self.elevation_m),
                 velocity_ms: Some(if stopped { 0.0 } else { ground.speed_mps }),
                 heading_deg: Some(
                     (ground.heading_true_deg + if reverse { 180.0 } else { 0.0 }).rem_euclid(360.0),
@@ -412,10 +421,10 @@ impl OpenApDeparture {
         Frame {
             observation: Observation {
                 icao24: "sim-departure-0".into(),
-                callsign: "CASCADE21".into(),
+                callsign: "SIM-DEPARTURE".into(),
                 latitude: dest_lat.to_degrees(),
                 longitude: (dest_lon.to_degrees() + 180.0).rem_euclid(360.0) - 180.0,
-                altitude_m: Some(10.0 + row.altitude_m),
+                altitude_m: Some(runway.elevation_m + row.altitude_m),
                 velocity_ms: Some(row.speed_mps),
                 heading_deg: Some(runway.heading_true),
                 vertical_rate_ms: Some(row.vertical_speed_mps),
@@ -441,10 +450,10 @@ pub struct Frame {
 pub fn frame(runway: &Runway, seconds: u64) -> Frame {
     let t = seconds.min(FINISH_SECONDS);
     let (phase, runway_occupied, ground, progress, altitude, speed) = if t < 15 {
-        ("on runway", true, true, 0.0, 10.0, 0.0)
+        ("on runway", true, true, 0.0, 0.0, 0.0)
     } else if t < 35 {
         let p = (t - 15) as f64 / 20.0;
-        ("takeoff roll", true, true, 0.55 * p * p, 10.0, 65.0 * p)
+        ("takeoff roll", true, true, 0.55 * p * p, 0.0, 65.0 * p)
     } else if t < 60 {
         let p = (t - 35) as f64 / 25.0;
         (
@@ -452,7 +461,7 @@ pub fn frame(runway: &Runway, seconds: u64) -> Frame {
             true,
             false,
             0.55 + 0.45 * p,
-            10.0 + 100.0 * p,
+            100.0 * p,
             65.0 + 15.0 * p,
         )
     } else if t < FINISH_SECONDS {
@@ -462,11 +471,11 @@ pub fn frame(runway: &Runway, seconds: u64) -> Frame {
             false,
             false,
             1.0 + p * 0.03,
-            110.0 + 5.0 * p,
+            100.0 + 5.0 * p,
             80.0,
         )
     } else {
-        ("departure complete", false, false, 3.7, 560.0, 80.0)
+        ("departure complete", false, false, 3.7, 550.0, 80.0)
     };
     let (lat, lon) = (
         runway.a_lat + (runway.b_lat - runway.a_lat) * progress,
@@ -475,10 +484,10 @@ pub fn frame(runway: &Runway, seconds: u64) -> Frame {
     Frame {
         observation: Observation {
             icao24: "sim-departure-0".into(),
-            callsign: "CASCADE21".into(),
+            callsign: "SIM-DEPARTURE".into(),
             latitude: lat,
             longitude: lon,
-            altitude_m: Some(altitude),
+            altitude_m: Some(runway.elevation_m + altitude),
             velocity_ms: Some(speed),
             heading_deg: Some(runway.heading_true),
             vertical_rate_ms: Some(if !(35..FINISH_SECONDS).contains(&t) {

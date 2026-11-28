@@ -11,14 +11,41 @@ impl std::fmt::Display for RateLimit {
 }
 impl std::error::Error for RateLimit {}
 
+fn bounds(airport: &crate::domain::Airport) -> [(&'static str, f64); 4] {
+    let lat_delta = airport.radius_km / 111.0;
+    let south = (airport.latitude - lat_delta).max(-90.0);
+    let north = (airport.latitude + lat_delta).min(90.0);
+    let lon_delta = (lat_delta
+        / south
+            .abs()
+            .max(north.abs())
+            .to_radians()
+            .cos()
+            .max(0.000001))
+    .min(180.0);
+    let west = airport.longitude - lon_delta;
+    let east = airport.longitude + lon_delta;
+    let (west, east) = if west < -180.0 || east > 180.0 {
+        (-180.0, 180.0)
+    } else {
+        (west, east)
+    };
+    [
+        ("lamin", south),
+        ("lomin", west),
+        ("lamax", north),
+        ("lomax", east),
+    ]
+}
 pub struct OpenSky {
+    bounds: [(&'static str, f64); 4],
     client: reqwest::Client,
     credentials: Option<(String, String)>,
     token: Option<(String, Instant)>,
     endpoint: String,
 }
 impl OpenSky {
-    pub fn from_env() -> anyhow::Result<Self> {
+    pub fn from_env(airport: &crate::domain::Airport) -> anyhow::Result<Self> {
         let credentials = match (
             std::env::var("SHADOW_OPENSKY_CLIENT_ID"),
             std::env::var("SHADOW_OPENSKY_CLIENT_SECRET"),
@@ -44,6 +71,7 @@ impl OpenSky {
             "invalid OpenSky endpoint"
         );
         Ok(Self {
+            bounds: bounds(airport),
             endpoint,
             client: reqwest::Client::builder()
                 .timeout(Duration::from_secs(25))
@@ -86,12 +114,7 @@ impl OpenSky {
     }
     pub async fn fetch(&mut self, now: u64) -> anyhow::Result<Vec<Observation>> {
         let token = self.access_token().await?;
-        let mut req = self.client.get(&self.endpoint).query(&[
-            ("lamin", "45.13"),
-            ("lomin", "-123.24"),
-            ("lamax", "46.05"),
-            ("lomax", "-121.95"),
-        ]);
+        let mut req = self.client.get(&self.endpoint).query(&self.bounds);
         if let Some(token) = token {
             req = req.bearer_auth(token);
         }

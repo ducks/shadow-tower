@@ -1,0 +1,21 @@
+icao = "XTS1"
+name = "Fictional Testfield"
+latitude = 35.25
+longitude = -106.5
+radius_km = 50.0
+
+[[runways]]
+name = "UNUSED"
+a_lat = 35.266854927948025
+a_lon = -106.51136583640992
+b_lat = 35.23789295017666
+b_lon = -106.50125382194528
+heading_true = 164.0
+
+[[runways]]
+name = "16 / 34"
+a_lat = 35.25721910809219
+a_lon = -106.49717324123058
+b_lat = 35.23131456385844
+b_lon = -106.48815383902402
+heading_true = 164.0

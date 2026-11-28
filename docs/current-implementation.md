@@ -1,3 +1,8 @@
+Airport and scenario selection for the round-trip engine now comes from a
+validated package; see [airport packages](airport-packages.md). PDX remains the
+default example. Runtime packages change geometry, elevation and operational
+names without engine edits. Legacy synthetic/arrival demos remain bundled fixtures.
+
 # Current implementation
 
 This document records existing functionality. See [vision](vision.md), [target architecture](architecture.md), and [roadmap](roadmap.md) for intended direction.

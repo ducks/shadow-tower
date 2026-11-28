@@ -4,20 +4,23 @@ use std::collections::BTreeMap;
 pub struct Tracker {
     tracks: BTreeMap<String, Aircraft>,
     max_age: u64,
+    center: (f64, f64),
 }
 impl Default for Tracker {
     fn default() -> Self {
         Self {
             tracks: BTreeMap::new(),
             max_age: 30,
+            center: (0.0, 0.0),
         }
     }
 }
 impl Tracker {
-    pub fn with_max_age(max_age: u64) -> Self {
+    pub fn with_max_age(max_age: u64, airport: &crate::domain::Airport) -> Self {
         Self {
             tracks: BTreeMap::new(),
             max_age,
+            center: (airport.latitude, airport.longitude),
         }
     }
     pub fn update(&mut self, observations: Vec<Observation>, now: u64) -> Vec<String> {
@@ -46,7 +49,12 @@ impl Tracker {
             if o.source == "opensky" && o.on_ground == Some(false) {
                 if let Some(previous) = self.tracks.get(&o.icao24) {
                     let distance = |lat: f64, lon: f64| {
-                        ((lat - 45.5898).powi(2) + ((lon + 122.5951) * 0.7).powi(2)).sqrt() * 111.0
+                        ((lat - self.center.0).powi(2)
+                            + (((lon - self.center.1 + 180.0).rem_euclid(360.0) - 180.0)
+                                * self.center.0.to_radians().cos())
+                            .powi(2))
+                        .sqrt()
+                            * 111.0
                     };
                     let delta = distance(o.latitude, o.longitude)
                         - distance(
@@ -181,6 +189,25 @@ mod tests {
         assert!(t.update(vec![o], 2).is_empty());
         assert_ne!(t.aircraft()[0].observation.latitude, 0.0);
         assert!(!t.update(vec![], 33).is_empty());
+    }
+    #[test]
+    fn live_arrival_inference_uses_configured_airport_center() {
+        let mut airport = crate::domain::kpdx().unwrap();
+        airport.latitude = 35.25;
+        airport.longitude = -106.5;
+        let mut tracker = Tracker::with_max_age(30, &airport);
+        let mut o = synthetic(0).remove(0);
+        o.source = "opensky".into();
+        o.on_ground = Some(false);
+        o.latitude = 35.35;
+        o.longitude = airport.longitude;
+        o.vertical_rate_ms = Some(-3.0);
+        o.observed_at = 1;
+        tracker.update(vec![o.clone()], 1);
+        o.latitude = 35.30;
+        o.observed_at = 2;
+        tracker.update(vec![o], 2);
+        assert_eq!(tracker.aircraft()[0].inferred_phase, "possible arrival");
     }
     #[test]
     fn synthetic_is_reproducible() {

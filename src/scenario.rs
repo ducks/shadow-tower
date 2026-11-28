@@ -1,4 +1,5 @@
-//! A deliberately sparse synthetic sample inspired by PDX's October 2025 morning arrival wave.
+//! Legacy bundled arrival-demo fixtures and scenario selection.
+//! The configurable departure engine obtains its identity from an airport package.
 use crate::schedule::{Board, Flight};
 
 /// Session choice; all choices use the common session-start path.
@@ -64,13 +65,17 @@ pub fn board(started: usize, active: &[usize]) -> Board {
         status: "Simulated plans · inspired by PDX October 2025 BTS hourly patterns · not actual flights".into(),
     }
 }
-pub fn departure_board(phase: &str, release_tick: u64) -> Board {
+pub fn departure_board(
+    phase: &str,
+    release_tick: u64,
+    settings: &crate::airport_package::Manifest,
+) -> Board {
     Board {
         flights: vec![Flight {
-            number: "CASCADE21".into(),
-            callsign: Some("CASCADE21".into()),
+            number: settings.callsign.clone(),
+            callsign: Some(settings.callsign.clone()),
             direction: "departure".into(),
-            other_airport: Some("PDX circuit".into()),
+            other_airport: Some(format!("{} circuit", settings.radio.airport)),
             scheduled_local: Some(format!("T + {release_tick} ticks")),
             status: Some(phase.into()),
         }],

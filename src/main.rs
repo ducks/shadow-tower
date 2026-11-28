@@ -1,4 +1,5 @@
 mod agents;
+mod airport_package;
 mod arrival_taxi;
 mod circuit;
 mod clearance;
@@ -31,7 +32,7 @@ async fn main() -> anyhow::Result<()> {
     let data = std::env::var_os("SHADOW_DATA_DIR")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| "data".into());
-    let app = server::App::new(domain::kpdx()?, data).await?;
+    let app = server::App::new(airport_package::Package::from_env()?, data).await?;
     let listener = tokio::net::TcpListener::bind(addr).await?;
     println!(
         "Shadow Tower: http://{} · simulated, not for aviation",

@@ -21,16 +21,24 @@ pub struct Plan {
     pub source: String,
 }
 impl Plan {
-    pub fn for_route(route: &shadow_tower::air_route::AirRouteSpec) -> anyhow::Result<Self> {
-        let airport: crate::domain::Airport = toml::from_str(include_str!("../config/kpdx.toml"))?;
-        let runway = &airport.runways[0];
+    pub fn for_route(
+        route: &shadow_tower::air_route::AirRouteSpec,
+        runway: &crate::domain::Runway,
+        settings: &crate::airport_package::Manifest,
+    ) -> anyhow::Result<Self> {
         let sample = route.sample(route.duration_seconds()?)?;
         let runway_point = |fraction| Point {
             latitude_deg: runway.a_lat + (runway.b_lat - runway.a_lat) * fraction,
             longitude_deg: runway.a_lon + (runway.b_lon - runway.a_lon) * fraction,
-            altitude_m_msl: 10.0,
+            altitude_m_msl: settings.elevation_m,
         };
-        Ok(Self {version:1,id:format!("{}-landing-10l-v1",route.id),runway:"10L".into(),circuit_route_id:route.id.clone(),entry:Point {latitude_deg:sample.latitude_deg,longitude_deg:sample.longitude_deg,altitude_m_msl:sample.altitude_m_msl}, touchdown:runway_point(0.15),stop:runway_point(0.70),entry_speed_mps:sample.speed_mps,entry_vertical_rate_mps:sample.vertical_rate_mps,touchdown_speed_mps:60.0,source:"Fictional cubic approach and rollout using configured KPDX runway endpoints. Touchdown at 15%, stop at 70% of 10L. Durations rounded up to simulation steps. No aircraft performance, terrain, flare or braking validation; no runway exit.".into()})
+        Ok(Self { version:1, id:format!("{}-landing-{}-v1",route.id,settings.radio.runway),
+            runway:settings.radio.runway.clone(), circuit_route_id:route.id.clone(),
+            entry:Point {latitude_deg:sample.latitude_deg,longitude_deg:sample.longitude_deg,altitude_m_msl:sample.altitude_m_msl},
+            touchdown:runway_point(settings.touchdown_fraction),stop:runway_point(settings.rollout_stop_fraction),
+            entry_speed_mps:sample.speed_mps,entry_vertical_rate_mps:sample.vertical_rate_mps,
+            touchdown_speed_mps:settings.touchdown_speed_mps,
+            source:"Illustrative cubic approach and rollout from scenario runway geometry and landing parameters; no aircraft performance validation.".into() })
     }
     fn durations(&self, step: u64) -> (f64, f64) {
         let quantize = |seconds: f64| (seconds / step as f64).ceil() * step as f64;
@@ -88,11 +96,11 @@ impl Plan {
         let (along, speed) = hermite(0.0, d, v0, v1, t, duration);
         let fraction = (along / d).clamp(0.0, 1.0);
         let (altitude, vertical) = if ground {
-            (10.0, 0.0)
+            (self.touchdown.altitude_m_msl, 0.0)
         } else {
             hermite(
                 self.entry.altitude_m_msl,
-                10.0,
+                self.touchdown.altitude_m_msl,
                 self.entry_vertical_rate_mps,
                 0.0,
                 t,
@@ -149,7 +157,8 @@ mod tests {
     fn approach_touches_down_and_stops_on_runway_at_every_supported_step() {
         let route =
             serde_json::from_str(include_str!("../config/kpdx-local-circuit.json")).unwrap();
-        let plan = Plan::for_route(&route).unwrap();
+        let package = crate::airport_package::Package::bundled().unwrap();
+        let plan = Plan::for_route(&route, &package.runway, &package.manifest).unwrap();
         let restored: Plan = serde_json::from_str(&serde_json::to_string(&plan).unwrap()).unwrap();
         assert_eq!(restored, plan);
         let airport: crate::domain::Airport =

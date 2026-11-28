@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "kpdx-local-round-trip-v1",
+  "airport": "kpdx.toml",
+  "pavement": "kpdx-pavement.geojson",
+  "context": "kpdx-context.geojson",
+  "departure_taxi": "kpdx-c12-departure.json",
+  "traced_taxi": "kpdx-taxi-trace.json",
+  "circuit": "kpdx-local-circuit.json",
+  "arrival_taxi": "kpdx-arrival-taxi.json",
+  "runway_geometry": "10L / 28R",
+  "radio": {
+    "airport": "KPDX",
+    "facility": "Portland",
+    "runway": "10L",
+    "stand": "C12",
+    "hold_point": "K1",
+    "departure_route": "assigned apron route, T, K, K1",
+    "exit": "A4",
+    "arrival_route": "assigned connector, K, T and apron route"
+  },
+  "callsign": "CASCADE21",
+  "elevation_m": 10.0,
+  "touchdown_fraction": 0.15,
+  "rollout_stop_fraction": 0.7,
+  "touchdown_speed_mps": 60.0
+}
