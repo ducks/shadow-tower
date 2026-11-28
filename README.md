@@ -156,6 +156,15 @@ aircraft parks at C12. This option uses an earlier rollout stop before A4. Desce
 not validated aircraft performance. Landing geometry, decisions, radio and actual
 milestones remain in the flight history and recording.
 
+For a continuously running shared airport demo, add
+`SHADOW_TURNAROUND_SECONDS=30`. After parking at C12, the server waits 30
+wall-clock seconds, then creates a fresh flight and repeats the route with new
+clearances. All viewers watch the same flight. Pause also freezes the turnaround;
+replay cancels it. Leaving this setting unset preserves the stop-at-C12 behavior.
+The wait accepts 1–3,600 seconds and requires the arrival-taxi departure scenario.
+Each trip retains its SQLite history, but resets the current in-memory recording
+and transcript; it does not automatically save a recording or prune old history.
+
 Ground, tower and pilot model exchanges receive that shared plan alongside the
 current aircraft state. Movement decisions reference its exact ID and revision.
 A plan records intent, not permission: pushback, taxi and takeoff still need their

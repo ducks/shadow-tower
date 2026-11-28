@@ -62,6 +62,8 @@ struct Sim {
     circuit_enabled: bool,
     landing_enabled: bool,
     arrival_taxi_enabled: bool,
+    turnaround_seconds: Option<u64>,
+    turnaround_remaining: Option<u64>,
     original_mode: String,
     original_uses_openap: bool,
     departure_step_seconds: u64,
@@ -248,6 +250,21 @@ impl App {
             }
         };
         let arrival_taxi_enabled = std::env::var("SHADOW_ARRIVAL_TAXI").as_deref() == Ok("1");
+        let turnaround_seconds = std::env::var("SHADOW_TURNAROUND_SECONDS")
+            .ok()
+            .map(|value| -> anyhow::Result<u64> {
+                let seconds: u64 = value.parse()?;
+                anyhow::ensure!(
+                    (1..=3600).contains(&seconds),
+                    "SHADOW_TURNAROUND_SECONDS must be 1..=3600"
+                );
+                anyhow::ensure!(
+                    arrival_taxi_enabled && source_mode == "departure",
+                    "turnaround requires departure mode and arrival taxi"
+                );
+                Ok(seconds)
+            })
+            .transpose()?;
         let landing_enabled = std::env::var("SHADOW_LANDING").as_deref() == Ok("1");
         let circuit_enabled = std::env::var("SHADOW_CIRCUIT").as_deref() == Ok("1");
         let departure_uses_openap = source_mode == "departure" && openap_departure.is_some();
@@ -397,6 +414,8 @@ impl App {
                 taxi_plan,
                 departure_ready_tick,
                 original_uses_openap: departure_uses_openap,
+                turnaround_seconds,
+                turnaround_remaining: None,
                 original_mode: source_mode.clone(),
                 world: crate::world::World::new(
                     airport,
@@ -481,6 +500,20 @@ async fn clock(app: App) {
         timer.tick().await;
         let mut s = app.inner.lock().await;
         if !s.playing {
+            continue;
+        }
+        if let Some(remaining) = s.turnaround_remaining {
+            if remaining > 1 {
+                s.turnaround_remaining = Some(remaining - 1);
+                s.status = format!(
+                    "Parked at C12 · next departure in {} seconds",
+                    remaining - 1
+                );
+            } else if reset_sim(&app, &mut s, "reset").await.is_err() {
+                s.playing = false;
+                s.status = "Could not create next flight · simulation paused".into();
+            }
+            app.emit(&s.snapshot());
             continue;
         }
         if s.mode == "replay" || s.mode == "replay_ai" {
@@ -748,6 +781,13 @@ async fn clock(app: App) {
                     "Scripted departure complete · return not yet simulated"
                 }
                 .into();
+                if parked {
+                    if let Some(seconds) = s.turnaround_seconds {
+                        s.turnaround_remaining = Some(seconds);
+                        s.playing = true;
+                        s.status = format!("Parked at C12 · next departure in {seconds} seconds");
+                    }
+                }
                 let snapshot = s.snapshot();
                 s.frames.push(snapshot.clone());
                 app.emit(&snapshot);
@@ -1896,6 +1936,138 @@ async fn stream(
         .map(|s| Ok(Event::default().data(s)));
     Sse::new(stream).keep_alive(axum::response::sse::KeepAlive::default())
 }
+async fn reset_sim(app: &App, s: &mut Sim, command: &str) -> Result<(), axum::response::Response> {
+    let (target_mode, use_openap) = match crate::scenario::Selection::from_command(command) {
+        Some(crate::scenario::Selection::Original) => {
+            (s.original_mode.clone(), s.original_uses_openap)
+        }
+        Some(crate::scenario::Selection::ScriptedDeparture) => ("departure".to_owned(), false),
+        Some(crate::scenario::Selection::OpenapDeparture) if s.openap_departure.is_some() => {
+            ("departure".to_owned(), true)
+        }
+        Some(crate::scenario::Selection::OpenapDeparture) => {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                "OpenAP data is not configured. Set SHADOW_OPENAP_DATA_DIR and restart.",
+            )
+                .into_response())
+        }
+        None => (s.source_mode.clone(), s.departure_uses_openap),
+    };
+    let new_arrival = crate::simulation::Arrival::new();
+    let flight_id = if target_mode == "simulation" {
+        let id = uuid::Uuid::new_v4().to_string();
+        if app
+            .store
+            .create(
+                &id,
+                new_arrival.observation(),
+                Some(crate::scenario::ARRIVALS[0]),
+            )
+            .await
+            .is_err()
+        {
+            return Err(
+                (StatusCode::INTERNAL_SERVER_ERROR, "Could not create flight").into_response(),
+            );
+        }
+        Some(id)
+    } else {
+        None
+    };
+    let (departure_id, pilot, flight_plan) = if target_mode == "departure" {
+        let id = uuid::Uuid::new_v4().to_string();
+        let frame = s.taxi_plan.as_ref().map_or_else(
+            || crate::departure::frame(&s.world.airport.runways[0], 0),
+            |plan| plan.frame(0, 0),
+        );
+        let pilot = crate::world::PilotIdentity {
+            id: uuid::Uuid::new_v4().to_string(),
+            flight_id: id.clone(),
+        };
+        let plan = match app
+            .store
+            .create_departure(
+                &id,
+                &frame.observation,
+                &pilot.id,
+                s.openap_departure
+                    .as_ref()
+                    .filter(|_| use_openap)
+                    .map_or(crate::departure::TrajectorySource::Scripted, |profile| {
+                        profile.source()
+                    }),
+                crate::store::DepartureTiming {
+                    arrival_taxi_enabled: s.arrival_taxi_enabled,
+                    landing_enabled: s.landing_enabled,
+                    circuit_enabled: s.circuit_enabled,
+                    seconds_per_tick: s.departure_step_seconds,
+                    release_tick: s.departure_release_tick,
+                    ready_tick: s.departure_ready_tick,
+                    ground_route: s.taxi_plan.as_ref().map(|p| p.source()),
+                },
+            )
+            .await
+        {
+            Ok(plan) => plan,
+            Err(_) => {
+                return Err((
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Could not create departure",
+                )
+                    .into_response())
+            }
+        };
+        (Some(id), Some(pilot), Some(plan))
+    } else {
+        (None, None, None)
+    };
+    s.world.flight_plan = flight_plan;
+    s.world.pilot = pilot;
+    s.world.pilot_conversation.clear();
+    s.world.cockpit_conversation.clear();
+    s.world.departure_id = departure_id;
+    s.world.departure_frame = None;
+    s.world.departure_progress = Default::default();
+    s.world.circuit_started_tick = None;
+    s.world.landing_cleared_at = None;
+    s.world.arrival_taxi_cleared_at = None;
+    s.world.ground_control = crate::clearance::State::default();
+    s.world.departure_state = crate::kernel::DepartureState::with_ready_tick(
+        s.departure_release_tick,
+        s.departure_ready_tick,
+    )
+    .expect("validated departure timing");
+    if target_mode == "departure" {
+        s.world.schedule = crate::scenario::departure_board("scheduled", s.departure_release_tick);
+    }
+    s.world.active_flights = flight_id
+        .map(|id| {
+            vec![crate::world::ActiveFlight {
+                id,
+                plan_index: 0,
+                started: 0,
+                arrival: new_arrival,
+            }]
+        })
+        .unwrap_or_default();
+    s.next_plan = if target_mode == "simulation" { 1 } else { 0 };
+    if target_mode == "simulation" {
+        s.world.schedule = crate::scenario::board(1, &[0]);
+    }
+    s.turnaround_remaining = None;
+    s.generation += 1;
+    s.tick = 0;
+    s.source_mode = target_mode.clone();
+    s.departure_uses_openap = use_openap;
+    s.mode = target_mode;
+    s.world.tracker = Tracker::with_max_age(s.live_max_age);
+    s.transmissions.clear();
+    s.frames.clear();
+    s.playing = true;
+    s.status = s.configured_status.clone();
+    Ok(())
+}
 async fn control(State(app): State<App>, Path(command): Path<String>) -> impl IntoResponse {
     match command.as_str() {
         "start" => {
@@ -1908,137 +2080,9 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
         }
         "reset" | "scenario-original" | "scenario-scripted" | "scenario-openap" => {
             let mut s = app.inner.lock().await;
-            let (target_mode, use_openap) =
-                match crate::scenario::Selection::from_command(&command) {
-                    Some(crate::scenario::Selection::Original) => {
-                        (s.original_mode.clone(), s.original_uses_openap)
-                    }
-                    Some(crate::scenario::Selection::ScriptedDeparture) => {
-                        ("departure".to_owned(), false)
-                    }
-                    Some(crate::scenario::Selection::OpenapDeparture)
-                        if s.openap_departure.is_some() =>
-                    {
-                        ("departure".to_owned(), true)
-                    }
-                    Some(crate::scenario::Selection::OpenapDeparture) => return (
-                        StatusCode::BAD_REQUEST,
-                        "OpenAP data is not configured. Set SHADOW_OPENAP_DATA_DIR and restart.",
-                    )
-                        .into_response(),
-                    None => (s.source_mode.clone(), s.departure_uses_openap),
-                };
-            let new_arrival = crate::simulation::Arrival::new();
-            let flight_id = if target_mode == "simulation" {
-                let id = uuid::Uuid::new_v4().to_string();
-                if app
-                    .store
-                    .create(
-                        &id,
-                        new_arrival.observation(),
-                        Some(crate::scenario::ARRIVALS[0]),
-                    )
-                    .await
-                    .is_err()
-                {
-                    return (StatusCode::INTERNAL_SERVER_ERROR, "Could not create flight")
-                        .into_response();
-                }
-                Some(id)
-            } else {
-                None
-            };
-            let (departure_id, pilot, flight_plan) = if target_mode == "departure" {
-                let id = uuid::Uuid::new_v4().to_string();
-                let frame = s.taxi_plan.as_ref().map_or_else(
-                    || crate::departure::frame(&s.world.airport.runways[0], 0),
-                    |plan| plan.frame(0, 0),
-                );
-                let pilot = crate::world::PilotIdentity {
-                    id: uuid::Uuid::new_v4().to_string(),
-                    flight_id: id.clone(),
-                };
-                let plan = match app
-                    .store
-                    .create_departure(
-                        &id,
-                        &frame.observation,
-                        &pilot.id,
-                        s.openap_departure
-                            .as_ref()
-                            .filter(|_| use_openap)
-                            .map_or(crate::departure::TrajectorySource::Scripted, |profile| {
-                                profile.source()
-                            }),
-                        crate::store::DepartureTiming {
-                            arrival_taxi_enabled: s.arrival_taxi_enabled,
-                            landing_enabled: s.landing_enabled,
-                            circuit_enabled: s.circuit_enabled,
-                            seconds_per_tick: s.departure_step_seconds,
-                            release_tick: s.departure_release_tick,
-                            ready_tick: s.departure_ready_tick,
-                            ground_route: s.taxi_plan.as_ref().map(|p| p.source()),
-                        },
-                    )
-                    .await
-                {
-                    Ok(plan) => plan,
-                    Err(_) => {
-                        return (
-                            StatusCode::INTERNAL_SERVER_ERROR,
-                            "Could not create departure",
-                        )
-                            .into_response()
-                    }
-                };
-                (Some(id), Some(pilot), Some(plan))
-            } else {
-                (None, None, None)
-            };
-            s.world.flight_plan = flight_plan;
-            s.world.pilot = pilot;
-            s.world.pilot_conversation.clear();
-            s.world.cockpit_conversation.clear();
-            s.world.departure_id = departure_id;
-            s.world.departure_frame = None;
-            s.world.departure_progress = Default::default();
-            s.world.circuit_started_tick = None;
-            s.world.landing_cleared_at = None;
-            s.world.arrival_taxi_cleared_at = None;
-            s.world.ground_control = crate::clearance::State::default();
-            s.world.departure_state = crate::kernel::DepartureState::with_ready_tick(
-                s.departure_release_tick,
-                s.departure_ready_tick,
-            )
-            .expect("validated departure timing");
-            if target_mode == "departure" {
-                s.world.schedule =
-                    crate::scenario::departure_board("scheduled", s.departure_release_tick);
+            if let Err(response) = reset_sim(&app, &mut s, &command).await {
+                return response;
             }
-            s.world.active_flights = flight_id
-                .map(|id| {
-                    vec![crate::world::ActiveFlight {
-                        id,
-                        plan_index: 0,
-                        started: 0,
-                        arrival: new_arrival,
-                    }]
-                })
-                .unwrap_or_default();
-            s.next_plan = if target_mode == "simulation" { 1 } else { 0 };
-            if target_mode == "simulation" {
-                s.world.schedule = crate::scenario::board(1, &[0]);
-            }
-            s.generation += 1;
-            s.tick = 0;
-            s.source_mode = target_mode.clone();
-            s.departure_uses_openap = use_openap;
-            s.mode = target_mode;
-            s.world.tracker = Tracker::with_max_age(s.live_max_age);
-            s.transmissions.clear();
-            s.frames.clear();
-            s.playing = true;
-            s.status = s.configured_status.clone();
         }
         "save" => {
             let (recording, filename) = {
@@ -2092,6 +2136,7 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
             }
             let mut s = app.inner.lock().await;
             s.generation += 1;
+            s.turnaround_remaining = None;
             s.replay = record.frames;
             s.replay_index = 0;
             s.world.airport = record.airport;

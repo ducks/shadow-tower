@@ -1,0 +1,243 @@
+# Deploying Shadow Tower
+
+Working launch plan, based on the repository as of 2026-11-28.
+This describes work to do; it does not mean a public deployment exists.
+
+**Proposed first release:** one shared, watch-only C12 round-trip demo, with
+operator-only controls. Start with scripted controllers and transcripts so the
+demo needs no paid API or live traffic feed. Add AI radio/audio once the public
+view and operating costs are understood. Keep the experimental/simulated labels
+visible and describe scripted controllers honestly.
+
+## Decisions to make
+
+- [ ] Choose the host, domain, and deployment owner.
+- [x] Use one shared airport state that everyone can view. Visitor-specific
+      simulations are outside this release.
+- [ ] Confirm the repeating shared airport demo for launch; curated replay
+      remains an alternative.
+- [ ] Choose transcripts only, prerecorded audio, local Piper, or hosted speech.
+- [ ] Decide whether to publish the repository with the demo and coordinate the
+      launch with Advent of Jake.
+
+A host must support a long-running Rust process, persistent writable storage and
+HTTP streaming. Static hosting alone cannot run the current application.
+Use one application instance initially: simulation state and event broadcasts
+live in process memory. Multiple replicas would show different flights, and
+sharing SQLite would not synchronize them.
+
+## What works now
+
+- C12 pushback, taxi to K1, takeoff, local circuit, landing, A4 exit and return
+  to C12, with persisted clearance/readback gates.
+- Bundled airport geometry and generated routes; no runtime map provider needed.
+- Browser map, transcripts, server-sent events, flight history and recording/replay.
+- SQLite history, with optional external model and speech integrations.
+
+## Launch blockers
+
+- [ ] **Protect every control route.** The app has no authentication.
+      Anyone reaching `POST /control/{command}` can change the shared session,
+      reset flights, overwrite recordings, or request AI replay. Restrict this
+      entire route family at the proxy or add application authorization.
+      Hiding buttons alone is not access control. If browser-based operator
+      login is added, protect its state-changing requests against CSRF.
+- [ ] Add a viewer UI that removes operator controls and explains the shared
+      session. Keep zoom, pan and local audio controls available.
+- [x] Add server-side repeat: set `SHADOW_TURNAROUND_SECONDS=30` for a
+      30-second stand wait followed by a fresh flight and fresh clearances.
+      Pause freezes the wait. All viewers share the loop; a page refresh
+      does not restart it. Startup replay is still not implemented.
+- [ ] Package and test the runtime assets and a persistent data directory.
+- [ ] Configure HTTPS, streaming proxy behavior, process supervision and backups.
+- [ ] Merge/review the intended release branches and identify a release commit.
+      The completed round trip currently lives on `feat/arrival-taxi`, layered
+      on the landing and circuit work; do not deploy an older main by accident.
+- [ ] Complete the smoke checks below through the actual public proxy.
+
+## Build and runtime package
+
+Build a release binary on the target OS/architecture (or a compatible build
+environment). Rust/Cargo and a C toolchain are build dependencies; SQLite is
+bundled by the Rust dependency. The core demo does not require Python, Node,
+a separate database service, Piper, FFmpeg or OpenAP data at runtime.
+
+```sh
+cargo build --release --locked
+```
+
+Ship:
+
+| Item | Purpose |
+| --- | --- |
+| `target/release/shadow-tower` | Application executable |
+| `web/` | Runtime static assets, including local HTMX |
+| Persistent data directory | SQLite, recordings and optional audio |
+
+Templates, prompts and bundled configuration are compiled into the binary.
+Changing them requires rebuilding. Static assets are served relative to the
+**working directory**: run from the release directory containing `web/`.
+Keep binary and assets from the same commit. Build tools under `tools/airports/`
+are for regenerating data, not a server startup requirement.
+
+- [ ] Add the chosen packaging/deployment definition (none is checked in yet).
+- [ ] Run as a dedicated unprivileged user with write access to the data directory.
+- [ ] Verify the release artifact starts on the host without the source checkout.
+
+## Baseline environment
+
+Example for a same-host reverse proxy. Provision `/var/lib/shadow-tower` first
+and run this from the release directory. These are proposed production paths,
+not paths the app creates or configures on the host automatically.
+
+```sh
+export SHADOW_LISTEN=127.0.0.1:8080
+export SHADOW_DATA_DIR=/var/lib/shadow-tower
+export SHADOW_TELEMETRY=departure
+export SHADOW_TAXI_DEMO=c12
+export SHADOW_CIRCUIT=1
+export SHADOW_LANDING=1
+export SHADOW_ARRIVAL_TAXI=1
+export SHADOW_TURNAROUND_SECONDS=30
+export SHADOW_GROUND_CONTROLLER=scripted
+export SHADOW_TOWER_CONTROLLER=scripted
+export SHADOW_DEPARTURE_STEP_SECONDS=5
+export SHADOW_ASSESS_SECONDS=1
+export SHADOW_RADIO_INTERVAL_SECONDS=0
+export SHADOW_TTS_PROVIDER=none
+export RUST_LOG=info
+exec ./shadow-tower
+```
+
+Use a clean service environment. Leave `SHADOW_LLM_*`,
+`SHADOW_AERODATABOX_KEY`, OpenSky credentials and `SHADOW_OPENAP_DATA_DIR`
+unset for this baseline. A configured model can still produce optional cockpit
+dialogue even with scripted controllers. The short assessment/radio intervals
+above are for this deterministic demo, not a hosted-model spending policy.
+
+Without explicit telemetry configuration the app defaults to live OpenSky.
+The round trip starts automatically at process startup, not when a viewer joins.
+The five-second simulation step produces roughly a five-minute wall-clock demo,
+plus dialogue delays.
+
+If a container or separate proxy requires a non-loopback bind, set
+`SHADOW_LISTEN=0.0.0.0:8080` and `SHADOW_ALLOW_REMOTE=1`, and restrict direct
+access to the application port. That flag only permits binding; it adds no auth.
+
+## Proxy and public routes
+
+- [ ] Terminate HTTPS and point the chosen DNS name at the deployment.
+- [ ] Proxy `/events` as a long-lived SSE response: disable response buffering
+      and caching, allow keepalive traffic, and set suitable idle timeouts.
+- [ ] Serve/proxy `/`, `/static/*`, `/state` and `/events`.
+      Permit `/audio/*` if the demo includes speech.
+- [ ] Decide whether `/flights`, `/flights/{id}/events` and
+      `/flights/{id}/progress` should be public. They expose stored session history.
+- [ ] Block anonymous access to all `/control/*` routes and close any path
+      around the proxy to the app port.
+- [ ] Add connection/request limits and test several simultaneous viewers.
+      Every SSE viewer receives snapshots containing geometry and flight plans;
+      measure bandwidth and memory before selecting capacity.
+
+There is no dedicated health endpoint. Use `GET /state` for an initial process
+check, but distinguish a healthy paused/parked simulation from an advancing one.
+A successful HTTP response alone does not prove the demo is moving.
+
+## Persistence and operations
+
+The configured data directory contains `flights.sqlite3`, `session.json`,
+`derived-session.json` and `audio/` when those features are used.
+
+- [ ] Put it on persistent storage outside the versioned release directory.
+- [ ] Back up SQLite consistently (SQLite backup tooling, or stop the process
+      before copying), together with recordings and any referenced audio.
+- [ ] Define retention and disk alerts. Flight history/audio have no configured
+      retention policy; the automatic demo loop grows history.
+- [ ] Preserve a curated demo recording separately: Save overwrites
+      `session.json`; AI replay saves `derived-session.json`.
+- [ ] Verify any shipped recording fits the current replay limits: 20 MB,
+      at most 3,600 frames, version 1 and airport KPDX. Include its audio files
+      if audible replay is intended.
+- [ ] Add service restart policy, logs and a startup check.
+      Restarts create a new flight; SQLite history does not resume live motion.
+- [ ] Keep the previous binary/assets and a database backup for rollback.
+      Database migrations may prevent an older binary reading newer data;
+      test rollback against a copy before replacing production files.
+- [ ] Rehearse host restart and deployment replacement with persistent data.
+
+## Optional AI and audio
+
+These are separate launch choices, not requirements for the baseline.
+
+- **AI controllers:** configure `SHADOW_LLM_ENDPOINT`, `SHADOW_LLM_MODEL` and
+  optionally `SHADOW_LLM_KEY`; remove the corresponding scripted-controller
+  setting. Without a working policy/approval, the aircraft may hold.
+- **Local speech:** install Piper and licensed voice/model configuration files;
+  set the controller/pilot model paths and executable path described in README.
+- **Hosted speech:** configure the `SHADOW_TTS_*` provider/model/voice/key values.
+  Generated speech is stored locally and consumes provider resources.
+- **Radio effects:** require FFmpeg when `SHADOW_RADIO_FX=1`.
+- **OpenAP:** optional data files are needed for its separate departure mode;
+  the demonstrated C12 round trip uses the scripted trajectory.
+
+Before enabling hosted services:
+
+- [ ] Store secrets in the host's secret mechanism or restricted environment file,
+      never in the repository, static files or recordings.
+- [ ] Set provider budgets and deliberate assessment/radio intervals.
+      Application-level spending caps are not implemented.
+- [ ] Test unavailable providers, failed readbacks and audio failures.
+- [ ] Confirm browser audio works after a user gesture and transcripts remain
+      usable without it.
+
+## Release validation
+
+Run from the repository before packaging:
+
+```sh
+cargo fmt --check
+cargo test --locked
+cargo build --locked
+cargo clippy --all-targets --locked -- -D warnings
+python3 -m unittest discover -s tests -p 'test_*.py'
+node tests/map-camera.cjs
+python3 tests/mock_arrival_taxi.py
+python3 tests/mock_turnaround.py
+TEST_ARRIVAL_TAXI=1 python3 tests/mock_circuit.py
+TEST_LANDING=1 python3 tests/mock_circuit.py
+cargo build --release --locked
+```
+
+The integration fixtures launch `target/debug/shadow-tower`, hence the debug
+build above. They use local loopback servers. At the time this checklist was
+written, strict Clippy reports two existing issues: a match that could use
+`matches!` in the decision store, and too many arguments in `World::new`.
+Resolve or explicitly account for these before calling the release checks green.
+
+On the deployed release:
+
+- [ ] Anonymous viewing loads map/assets/transcripts; operator routes are denied.
+- [ ] Two browsers observe the same flight without controlling each other.
+- [ ] Watch pushback → K1 → takeoff → circuit → landing → A4 → C12.
+- [ ] Verify runway occupancy persists through the exit, then clears; the aircraft
+      parks at C12 at zero speed and the lower panel shows actual milestones.
+- [ ] Test the chosen end-of-demo behavior and late-joining viewers.
+- [ ] Test SSE reconnect, proxy idle behavior, mobile map interaction and audio.
+- [ ] Exercise authorized save/replay and restart persistence on staging.
+- [ ] Confirm no unintended live-data requests or paid-provider usage in baseline.
+
+## Public release materials
+
+- [ ] Add a root license file matching the intended code license (Cargo currently
+      declares MIT, but no root license file is present).
+- [ ] Retain source provenance and visible OpenStreetMap attribution; review
+      redistribution terms for bundled data and any separately shipped imagery,
+      voices or OpenAP data.
+- [ ] Include a short round-trip recording and one clear launch command in README.
+- [ ] State limitations: one aircraft, simplified flight/ground motion, inferred
+      graph connections, no collision handling or operational ATC validation.
+- [ ] Publish the chosen release commit/tag and link the demo from the blog post.
+
+The smallest launch is the shared scripted round trip with transcripts,
+restricted controls and a deliberate repeat/end screen. Multi-aircraft traffic,
+Seattle, MCP access and autonomous route planning can follow independently.
