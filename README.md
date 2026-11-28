@@ -149,8 +149,10 @@ readback must commit before descent begins. The scripted tower can provide that
 exchange; a configured model can approve or withhold it through the same checks.
 
 Landing reserves 10L during approach. After touchdown the runway remains occupied.
-The simulation finishes stopped on the runway after rollout—runway exit and taxi
-back to a stand are not implemented. Descent and braking are illustrative profiles,
+By default the simulation finishes stopped on the runway after rollout. Add
+`SHADOW_ARRIVAL_TAXI=1` for an A4 exit and return to C12: the pilot requests a
+separate exit/taxi clearance, the runway stays occupied through the exit, and the
+aircraft parks at C12. This option uses an earlier rollout stop before A4. Descent and braking are illustrative profiles,
 not validated aircraft performance. Landing geometry, decisions, radio and actual
 milestones remain in the flight history and recording.
 
@@ -202,7 +204,7 @@ pavement boundaries. Aircraft taxi uses the fictional route with
 
 The provider-neutral pavement tool, experimental offline airport graph, and source
 adapters are documented in [airport data experiments](docs/airport-data.md). The
-graph and source adapters do not yet drive aircraft movement.
+reviewed graph drives the optional C12 departure and A4 return routes.
 
 ## Sources and configuration
 

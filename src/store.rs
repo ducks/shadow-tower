@@ -30,6 +30,7 @@ pub struct FlightEvent {
 }
 #[derive(Clone)]
 pub struct DepartureTiming {
+    pub arrival_taxi_enabled: bool,
     pub landing_enabled: bool,
     pub circuit_enabled: bool,
     pub seconds_per_tick: u64,
@@ -131,6 +132,23 @@ impl Store {
                 plan.airborne_route.as_ref().expect("validated circuit"),
             )?);
             plan.execution_scope = "Scripted departure, circuit, and separately cleared approach, landing and rollout. Stops on runway 10L; runway exit and arrival taxi are not implemented.".into();
+        }
+        if timing.arrival_taxi_enabled {
+            let landing = plan
+                .landing_plan
+                .as_mut()
+                .ok_or_else(|| anyhow::anyhow!("arrival taxi requires landing execution"))?;
+            let arrival = crate::arrival_taxi::Plan::load()?;
+            let start = arrival.exit.waypoints[0];
+            landing.stop = crate::landing::Point {
+                latitude_deg: start.latitude_deg,
+                longitude_deg: start.longitude_deg,
+                altitude_m_msl: 10.0,
+            };
+            landing.id.push_str("-a4-exit");
+            landing.source="Fictional approach and rollout; touchdown at 15%, stop at 50% of configured 10L before mapped A4 exit. Stop is pinned to the arrival-taxi route start. No aircraft performance validation.".into();
+            plan.arrival_taxi = Some(arrival);
+            plan.execution_scope="Scripted departure, circuit, separately cleared landing and separately cleared A4 exit/taxi to C12. Runway remains occupied until the configured exit release marker.".into();
         }
         let id = id.to_owned();
         let obs = observation.clone();
@@ -270,7 +288,7 @@ impl Store {
             anyhow::ensure!(allowed && previous.as_ref().is_none_or(|p|serde_json::from_str::<serde_json::Value>(&p.1).is_ok_and(|v|v["decision"]==serde_json::to_value(&decision).expect("serializable decision"))),"invalid or duplicate ground decision transition");
             let details=serde_json::json!({"decision":decision,"status":status,"result":result});
             tx.execute("INSERT INTO movement_decisions(id,flight_id,route_id,action,status,tick,details) VALUES (?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(id) DO UPDATE SET status=excluded.status,tick=excluded.tick,details=excluded.details",params![decision.id,decision.flight_id,decision.route_id,serde_json::to_string(&decision.action)?,status,tick,details.to_string()])?;
-            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,?2,?3,?4)",params![decision.flight_id,tick,format!("{}_decision_{status}",if decision.action==crate::clearance::Action::Land {"landing"} else {"ground"}),details.to_string()])?;
+            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,?2,?3,?4)",params![decision.flight_id,tick,format!("{}_decision_{status}",match decision.action {crate::clearance::Action::Land=>"landing",crate::clearance::Action::TaxiIn=>"arrival_taxi",_=>"ground"}),details.to_string()])?;
             tx.commit()?;Ok(())
         }).await
     }
@@ -334,6 +352,7 @@ mod tests {
                     resolved_aircraft: "a320".into(),
                 },
                 DepartureTiming {
+                    arrival_taxi_enabled: false,
                     landing_enabled: false,
                     circuit_enabled: false,
                     seconds_per_tick: 15,
@@ -351,6 +370,7 @@ mod tests {
                 "pilot-2",
                 TrajectorySource::Scripted,
                 DepartureTiming {
+                    arrival_taxi_enabled: false,
                     landing_enabled: false,
                     circuit_enabled: false,
                     seconds_per_tick: 1,

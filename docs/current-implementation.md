@@ -274,3 +274,32 @@ plan rather than accepting approximate equality in the replay test.
 Circuit fly-by markers are displayed at the quadratic curve midpoint rather than
 at the original sharp-corner control point. Plan source coordinates remain intact;
 only the marker/label placement follows the rounded path.
+
+### Optional arrival taxi and round trip
+
+Add `SHADOW_ARRIVAL_TAXI=1` to the C12 circuit and landing configuration:
+
+```sh
+SHADOW_TELEMETRY=departure SHADOW_TAXI_DEMO=c12 \
+SHADOW_CIRCUIT=1 SHADOW_LANDING=1 SHADOW_ARRIVAL_TAXI=1 \
+SHADOW_GROUND_CONTROLLER=scripted SHADOW_TOWER_CONTROLLER=scripted \
+cargo run
+```
+
+After rollout, the simulation clock holds on runway 10L while the pilot requests
+the assigned A4 exit and taxi to C12. A separate `taxi_in` decision binds the
+flight, plan revision and arrival route. The ground policy approves or holds;
+the pilot must read it back and acceptance must commit before movement starts.
+This combined exit/taxi permission is a simplified simulation protocol.
+
+Runway occupancy remains set through the exit. The later taxi portion clears
+occupancy and records `runway_vacated_tick`; reaching C12 records `parked_tick`
+and pauses with zero speed. Reset creates a new flight. Recordings retain the
+arrival route, decisions and progress. Landing-only and circuit-only modes keep
+their existing terminal behavior. The arrival plan uses an earlier illustrative
+rollout stop so the aircraft can exit forward via A4.
+
+Validation: `python3 tests/mock_arrival_taxi.py` exercises held permission,
+invalid readback, acceptance-write failure, exit occupancy, taxi, pause,
+parking, replay and reset. `TEST_ARRIVAL_TAXI=1 python3 tests/mock_circuit.py`
+checks the complete scripted round trip.

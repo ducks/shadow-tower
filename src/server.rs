@@ -61,6 +61,7 @@ struct Sim {
     departure_uses_openap: bool,
     circuit_enabled: bool,
     landing_enabled: bool,
+    arrival_taxi_enabled: bool,
     original_mode: String,
     original_uses_openap: bool,
     departure_step_seconds: u64,
@@ -201,7 +202,7 @@ impl Sim {
                         .as_ref()
                         .is_some_and(|p| p.circuit_enabled)
                 {
-                    board.status=if self.world.flight_plan.as_ref().is_some_and(|p|p.landing_plan.is_some()) { "Fictional local circuit and cleared landing · stops on runway after rollout" } else { "Fictional local circuit · simulation pauses at return entry · approach and landing not yet simulated" }.into();
+                    board.status=if self.world.flight_plan.as_ref().is_some_and(|p|p.arrival_taxi.is_some()) {"Fictional C12 round trip · separate landing and arrival-taxi clearances"} else if self.world.flight_plan.as_ref().is_some_and(|p|p.landing_plan.is_some()) { "Fictional local circuit and cleared landing · stops on runway after rollout" } else { "Fictional local circuit · simulation pauses at return entry · approach and landing not yet simulated" }.into();
                 }
                 board
             },
@@ -246,6 +247,7 @@ impl App {
                 None => None,
             }
         };
+        let arrival_taxi_enabled = std::env::var("SHADOW_ARRIVAL_TAXI").as_deref() == Ok("1");
         let landing_enabled = std::env::var("SHADOW_LANDING").as_deref() == Ok("1");
         let circuit_enabled = std::env::var("SHADOW_CIRCUIT").as_deref() == Ok("1");
         let departure_uses_openap = source_mode == "departure" && openap_departure.is_some();
@@ -321,6 +323,7 @@ impl App {
                             profile.source()
                         }),
                     crate::store::DepartureTiming {
+                        arrival_taxi_enabled,
                         landing_enabled,
                         circuit_enabled,
                         seconds_per_tick: departure_step_seconds,
@@ -390,6 +393,7 @@ impl App {
                 departure_uses_openap,
                 circuit_enabled,
                 landing_enabled,
+                arrival_taxi_enabled,
                 taxi_plan,
                 departure_ready_tick,
                 original_uses_openap: departure_uses_openap,
@@ -605,6 +609,27 @@ async fn clock(app: App) {
                     frame.phase = "awaiting landing clearance";
                 }
             }
+            if let Some(arrival) = s
+                .world
+                .flight_plan
+                .as_ref()
+                .and_then(|p| p.arrival_taxi.as_ref())
+            {
+                if let Some(cleared_at) = s.world.arrival_taxi_cleared_at {
+                    match arrival.frame(frame.clone(), tick, cleared_at, s.departure_step_seconds) {
+                        Ok(next) => frame = next,
+                        Err(error) => {
+                            tracing::error!(%error,"invalid arrival taxi step");
+                            s.playing = false;
+                            s.status = "Arrival taxi unavailable · simulation paused".into();
+                            app.emit(&s.snapshot());
+                            continue;
+                        }
+                    }
+                } else if frame.phase == "landing complete" {
+                    frame.phase = "awaiting arrival taxi";
+                }
+            }
             let phase_changed = s
                 .world
                 .departure_frame
@@ -664,13 +689,23 @@ async fn clock(app: App) {
                     }
                 }
             }
-            if s.world
-                .departure_frame
-                .as_ref()
-                .is_some_and(|f| f.phase == "awaiting landing clearance")
-            {
-                s.status =
-                    "Awaiting landing clearance · simulation clock held at return entry".into();
+            if s.world.departure_frame.as_ref().is_some_and(|f| {
+                matches!(
+                    f.phase,
+                    "awaiting landing clearance" | "awaiting arrival taxi"
+                )
+            }) {
+                s.status = if s
+                    .world
+                    .departure_frame
+                    .as_ref()
+                    .is_some_and(|f| f.phase == "awaiting arrival taxi")
+                {
+                    "Awaiting arrival-taxi clearance · stopped on runway 10L"
+                } else {
+                    "Awaiting landing clearance · simulation clock held at return entry"
+                }
+                .into();
                 let snapshot = s.snapshot();
                 if phase_changed {
                     s.frames.push(snapshot.clone());
@@ -679,6 +714,11 @@ async fn clock(app: App) {
                 app.emit(&snapshot);
                 continue;
             }
+            let parked = s
+                .world
+                .departure_frame
+                .as_ref()
+                .is_some_and(|f| f.phase == "parked");
             let landing_complete = s
                 .world
                 .departure_frame
@@ -690,12 +730,15 @@ async fn clock(app: App) {
                 .as_ref()
                 .is_some_and(|p| p.circuit_enabled);
             if s.world.departure_frame.as_ref().is_some_and(|frame| {
-                landing_complete
+                parked
+                    || landing_complete
                     || frame.phase == "return entry reached"
                     || (frame.phase == "departure complete" && !circuit_enabled)
             }) {
                 s.playing = false;
-                s.status = if landing_complete {
+                s.status = if parked {
+                    "Parked at C12 · round trip complete"
+                } else if landing_complete {
                     "Landing complete · stopped on runway 10L · runway exit not simulated"
                 } else if circuit_enabled {
                     "Circuit return entry reached · simulation paused before approach"
@@ -844,6 +887,19 @@ fn enqueue(app: &App, s: &Sim) {
         clearance_action = Some(crate::clearance::Action::Land);
     }
     if s.mode == "departure"
+        && s.world.arrival_taxi_cleared_at.is_none()
+        && s.world
+            .flight_plan
+            .as_ref()
+            .is_some_and(|p| p.arrival_taxi.is_some())
+        && s.world
+            .departure_frame
+            .as_ref()
+            .is_some_and(|f| f.phase == "awaiting arrival taxi")
+    {
+        clearance_action = Some(crate::clearance::Action::TaxiIn);
+    }
+    if s.mode == "departure"
         && !s.world.departure_state.is_ready(s.tick)
         && clearance_action.is_none()
     {
@@ -986,6 +1042,18 @@ fn clearance_active(s: &Sim, job: &Job, decision: &crate::clearance::Decision) -
                 .departure_frame
                 .as_ref()
                 .is_some_and(|f| f.phase == "awaiting landing clearance" && !f.runway_occupied)
+    } else if decision.action == crate::clearance::Action::TaxiIn {
+        s.world.arrival_taxi_cleared_at.is_none()
+            && s.world
+                .flight_plan
+                .as_ref()
+                .and_then(|p| p.arrival_taxi.as_ref())
+                .is_some_and(|p| p.id == decision.route_id)
+            && s.world.departure_frame.as_ref().is_some_and(|f| {
+                f.phase == "awaiting arrival taxi"
+                    && f.runway_occupied
+                    && f.observation.on_ground == Some(true)
+            })
     } else {
         s.world.departure_state.is_due(s.tick)
             && s.world
@@ -1056,6 +1124,11 @@ async fn clearance_exchange(app: &App, job: &Job, model: Option<&Model>, speech:
                     return;
                 };
                 landing.id.clone()
+            } else if action == Action::TaxiIn {
+                let Some(arrival) = flight_plan.arrival_taxi.as_ref() else {
+                    return;
+                };
+                arrival.id.clone()
             } else {
                 plan.source()["route_id"].as_str().unwrap_or("").into()
             },
@@ -1258,6 +1331,24 @@ async fn clearance_exchange(app: &App, job: &Job, model: Option<&Model>, speech:
             return;
         }
         s.world.landing_cleared_at = Some(s.tick);
+        s.status = s.configured_status.clone();
+        app.emit(&s.snapshot());
+        return;
+    }
+    if decision.action == Action::TaxiIn {
+        let result = serde_json::json!({"cleared_at":s.tick,"route_id":decision.route_id,"destination_stand":"C12","runway_remains_occupied_until_exit_complete":true,"scope":"assigned A4 runway exit and taxi to C12 only; no other runway entry or crossing"});
+        if let Err(error) = app
+            .store
+            .clearance_decision(&decision, s.tick, "accepted", result)
+            .await
+        {
+            tracing::error!(%error,"arrival taxi acceptance commit failed");
+            s.playing = false;
+            s.status = "Clearance storage unavailable · simulation paused".into();
+            app.emit(&s.snapshot());
+            return;
+        }
+        s.world.arrival_taxi_cleared_at = Some(s.tick);
         s.status = s.configured_status.clone();
         app.emit(&s.snapshot());
         return;
@@ -1718,7 +1809,7 @@ async fn publish(app: &App, job: &Job, speaker: &str, text: &str, speech: Option
     }
     if s.mode == "departure" {
         if let Some(flight_id) = &s.world.departure_id {
-            if let Err(error) = app.store.event(flight_id, s.tick, "radio_transmission", serde_json::json!({"id":id,"speaker":speaker,"callsign":job.aircraft.observation.callsign,"text":text,"audio_url":audio_url,"audio_status":audio_status,"ground_decision_id":if job.clearance_action==Some(crate::clearance::Action::Land) {None} else {job.decision_id.as_ref()},"landing_decision_id":if job.clearance_action==Some(crate::clearance::Action::Land) {job.decision_id.as_ref()} else {None}}), None, None).await {
+            if let Err(error) = app.store.event(flight_id, s.tick, "radio_transmission", serde_json::json!({"id":id,"speaker":speaker,"callsign":job.aircraft.observation.callsign,"text":text,"audio_url":audio_url,"audio_status":audio_status,"ground_decision_id":if matches!(job.clearance_action,Some(crate::clearance::Action::Land|crate::clearance::Action::TaxiIn)) {None} else {job.decision_id.as_ref()},"landing_decision_id":if job.clearance_action==Some(crate::clearance::Action::Land) {job.decision_id.as_ref()} else {None},"arrival_taxi_decision_id":if job.clearance_action==Some(crate::clearance::Action::TaxiIn) {job.decision_id.as_ref()} else {None}}), None, None).await {
                 tracing::error!(%error, "departure radio event failed"); s.playing=false; s.status="Flight storage unavailable · simulation paused".into(); app.emit(&s.snapshot()); return false;
             }
         }
@@ -1731,7 +1822,7 @@ async fn publish(app: &App, job: &Job, speaker: &str, text: &str, speech: Option
             .find(|f| f.arrival.observation().icao24 == job.aircraft.observation.icao24)
             .map(|f| f.id.clone())
         {
-            if let Err(error) = app.store.event(&flight_id, s.tick, "radio_transmission", serde_json::json!({"id":id,"speaker":speaker,"callsign":job.aircraft.observation.callsign,"text":text,"audio_url":audio_url,"audio_status":audio_status,"ground_decision_id":if job.clearance_action==Some(crate::clearance::Action::Land) {None} else {job.decision_id.as_ref()},"landing_decision_id":if job.clearance_action==Some(crate::clearance::Action::Land) {job.decision_id.as_ref()} else {None}}), None, None).await {
+            if let Err(error) = app.store.event(&flight_id, s.tick, "radio_transmission", serde_json::json!({"id":id,"speaker":speaker,"callsign":job.aircraft.observation.callsign,"text":text,"audio_url":audio_url,"audio_status":audio_status,"ground_decision_id":if matches!(job.clearance_action,Some(crate::clearance::Action::Land|crate::clearance::Action::TaxiIn)) {None} else {job.decision_id.as_ref()},"landing_decision_id":if job.clearance_action==Some(crate::clearance::Action::Land) {job.decision_id.as_ref()} else {None},"arrival_taxi_decision_id":if job.clearance_action==Some(crate::clearance::Action::TaxiIn) {job.decision_id.as_ref()} else {None}}), None, None).await {
                 tracing::error!(%error, "flight event failed");
                 s.playing = false;
                 s.status = "Flight storage unavailable · simulation paused".into();
@@ -1880,6 +1971,7 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
                                 profile.source()
                             }),
                         crate::store::DepartureTiming {
+                            arrival_taxi_enabled: s.arrival_taxi_enabled,
                             landing_enabled: s.landing_enabled,
                             circuit_enabled: s.circuit_enabled,
                             seconds_per_tick: s.departure_step_seconds,
@@ -1912,6 +2004,7 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
             s.world.departure_progress = Default::default();
             s.world.circuit_started_tick = None;
             s.world.landing_cleared_at = None;
+            s.world.arrival_taxi_cleared_at = None;
             s.world.ground_control = crate::clearance::State::default();
             s.world.departure_state = crate::kernel::DepartureState::with_ready_tick(
                 s.departure_release_tick,

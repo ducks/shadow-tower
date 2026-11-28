@@ -31,7 +31,7 @@ pub enum RouteError {
 }
 
 /// Portable input for a ground route. The caller owns its provenance and use.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GroundRouteSpec {
     pub version: u32,
     pub speed_mps: f64,
