@@ -376,3 +376,24 @@ mock model. The default invocation continues to check the short K1 scenario.
 
 Local evidence: `data/airport-context/review/c12-movement-overlay.svg`,
 `c12-movement-overlay.png` and `c12-departure-demo.png`.
+
+### A4 return to C12
+
+Run `python3 tools/airports/pdx/build_arrival_taxi.py` to regenerate
+`config/kpdx-arrival-taxi.json`. The generator uses the bundled source graph,
+both existing C12/apron reviews, runway geometry and pavement polygons. Input
+hashes, source legs and inferred connections travel with the movement plan;
+there is no runtime imagery-provider dependency.
+
+The optional return scenario stops its illustrative landing rollout halfway
+along 10L, before the mapped forward A4 exit (the landing-only scenario still
+stops at 70%). A synthetic on-runway segment joins A4, then the graph follows
+an unnamed connector, K, T and the reviewed apron links back to C12. Corners
+are rounded with up to 10 m trims. This remains constant-speed geometry,
+without aircraft turning-envelope or braking validation.
+
+The runway stays occupied until the aircraft reference point reaches a rounded
+route marker adjacent to source node 1473388925, beyond A4's mapped hold
+position. This is a conservative simulation release point, not a verified
+tail-clearance measurement. The generator rejects any subsequent intersection
+with the bundled runway polygons or an exit crossing a different runway.

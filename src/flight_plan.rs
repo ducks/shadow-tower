@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FlightPlan {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arrival_taxi: Option<crate::arrival_taxi::Plan>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub landing_plan: Option<crate::landing::Plan>,
     #[serde(default)]
     pub circuit_enabled: bool,
@@ -40,6 +42,7 @@ impl FlightPlan {
             .map(str::to_owned);
         let c12 = ground_route_id.as_deref() == Some("kpdx-c12-k1-departure-v1");
         Self {
+            arrival_taxi: None,
             landing_plan: None,
             circuit_enabled: timing.circuit_enabled,
             airborne_route: None,
@@ -80,6 +83,10 @@ pub struct Progress {
     pub touchdown_tick: Option<u64>,
     #[serde(default)]
     pub landing_complete_tick: Option<u64>,
+    #[serde(default)]
+    pub runway_vacated_tick: Option<u64>,
+    #[serde(default)]
+    pub parked_tick: Option<u64>,
 }
 impl Progress {
     pub fn observe(&mut self, tick: u64, phase: &str) {
@@ -93,7 +100,9 @@ impl Progress {
             "return entry reached" | "awaiting landing clearance" => &mut self.return_entry_tick,
             "final approach" => &mut self.approach_started_tick,
             "touchdown" => &mut self.touchdown_tick,
-            "landing complete" => &mut self.landing_complete_tick,
+            "landing complete" | "awaiting arrival taxi" => &mut self.landing_complete_tick,
+            "taxiing to stand" => &mut self.runway_vacated_tick,
+            "parked" => &mut self.parked_tick,
             _ => return,
         };
         target.get_or_insert(tick);

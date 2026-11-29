@@ -1,0 +1,2858 @@
+{
+  "version": 1,
+  "id": "kpdx-10l-a4-c12-arrival-v1",
+  "stand": "C12",
+  "runway": "10L",
+  "exit": {
+    "version": 1,
+    "speed_mps": 4.0,
+    "waypoints": [
+      {
+        "longitude_deg": -122.583253,
+        "latitude_deg": 45.5899825
+      },
+      {
+        "longitude_deg": -122.58234375736875,
+        "latitude_deg": 45.58962645229807
+      },
+      {
+        "longitude_deg": -122.58233288962606,
+        "latitude_deg": 45.58962200683759
+      },
+      {
+        "longitude_deg": -122.58232231508241,
+        "latitude_deg": 45.58961729660516
+      },
+      {
+        "longitude_deg": -122.58231203373778,
+        "latitude_deg": 45.58961232160081
+      },
+      {
+        "longitude_deg": -122.58230204559219,
+        "latitude_deg": 45.58960708182452
+      },
+      {
+        "longitude_deg": -122.5822923506456,
+        "latitude_deg": 45.58960157727629
+      },
+      {
+        "longitude_deg": -122.58228294889804,
+        "latitude_deg": 45.58959580795613
+      },
+      {
+        "longitude_deg": -122.5822738403495,
+        "latitude_deg": 45.58958977386403
+      },
+      {
+        "longitude_deg": -122.582265025,
+        "latitude_deg": 45.589583475
+      },
+      {
+        "longitude_deg": -122.582161,
+        "latitude_deg": 45.5895063
+      },
+      {
+        "longitude_deg": -122.58203716038157,
+        "latitude_deg": 45.58941320730372
+      },
+      {
+        "longitude_deg": -122.58202833841715,
+        "latitude_deg": 45.58940633606066
+      },
+      {
+        "longitude_deg": -122.58201990271463,
+        "latitude_deg": 45.58939927598334
+      },
+      {
+        "longitude_deg": -122.58201185327405,
+        "latitude_deg": 45.58939202707177
+      },
+      {
+        "longitude_deg": -122.58200419009539,
+        "latitude_deg": 45.58938458932593
+      },
+      {
+        "longitude_deg": -122.58199691317866,
+        "latitude_deg": 45.58937696274583
+      },
+      {
+        "longitude_deg": -122.58199002252385,
+        "latitude_deg": 45.58936914733148
+      },
+      {
+        "longitude_deg": -122.58198351813097,
+        "latitude_deg": 45.58936114308287
+      },
+      {
+        "longitude_deg": -122.5819774,
+        "latitude_deg": 45.58935295
+      },
+      {
+        "longitude_deg": -122.5819273450157,
+        "latitude_deg": 45.589282936382716
+      },
+      {
+        "longitude_deg": -122.58192225087139,
+        "latitude_deg": 45.58927553527739
+      },
+      {
+        "longitude_deg": -122.58191749094632,
+        "latitude_deg": 45.589268050152775
+      },
+      {
+        "longitude_deg": -122.58191306524051,
+        "latitude_deg": 45.58926048100887
+      },
+      {
+        "longitude_deg": -122.58190897375393,
+        "latitude_deg": 45.58925282784568
+      },
+      {
+        "longitude_deg": -122.58190521648659,
+        "latitude_deg": 45.58924509066319
+      },
+      {
+        "longitude_deg": -122.58190179343848,
+        "latitude_deg": 45.58923726946142
+      },
+      {
+        "longitude_deg": -122.58189870460961,
+        "latitude_deg": 45.58922936424035
+      },
+      {
+        "longitude_deg": -122.58189595,
+        "latitude_deg": 45.589221375
+      },
+      {
+        "longitude_deg": -122.58187525,
+        "latitude_deg": 45.589157125
+      },
+      {
+        "longitude_deg": -122.58187291272462,
+        "latitude_deg": 45.58914908483381
+      },
+      {
+        "longitude_deg": -122.58187107589848,
+        "latitude_deg": 45.58914102683523
+      },
+      {
+        "longitude_deg": -122.58186973952157,
+        "latitude_deg": 45.58913295100427
+      },
+      {
+        "longitude_deg": -122.5818689035939,
+        "latitude_deg": 45.58912485734092
+      },
+      {
+        "longitude_deg": -122.58186856811547,
+        "latitude_deg": 45.58911674584519
+      },
+      {
+        "longitude_deg": -122.58186873308627,
+        "latitude_deg": 45.58910861651707
+      },
+      {
+        "longitude_deg": -122.58186939850631,
+        "latitude_deg": 45.589100469356566
+      },
+      {
+        "longitude_deg": -122.58187056437559,
+        "latitude_deg": 45.58909230436368
+      },
+      {
+        "longitude_deg": -122.581882675,
+        "latitude_deg": 45.589022400000005
+      },
+      {
+        "longitude_deg": -122.58188445563731,
+        "latitude_deg": 45.589013921722305
+      },
+      {
+        "longitude_deg": -122.58188683504923,
+        "latitude_deg": 45.58900558688921
+      },
+      {
+        "longitude_deg": -122.58188981323579,
+        "latitude_deg": 45.588997395500705
+      },
+      {
+        "longitude_deg": -122.58189339019695,
+        "latitude_deg": 45.58898934755681
+      },
+      {
+        "longitude_deg": -122.58189756593275,
+        "latitude_deg": 45.58898144305751
+      },
+      {
+        "longitude_deg": -122.58190234044315,
+        "latitude_deg": 45.588973682002816
+      },
+      {
+        "longitude_deg": -122.58190771372817,
+        "latitude_deg": 45.58896606439272
+      },
+      {
+        "longitude_deg": -122.58191368578782,
+        "latitude_deg": 45.58895859022722
+      },
+      {
+        "longitude_deg": -122.582147,
+        "latitude_deg": 45.5886832
+      },
+      {
+        "longitude_deg": -122.582331125,
+        "latitude_deg": 45.588466825
+      },
+      {
+        "longitude_deg": -122.58234637203152,
+        "latitude_deg": 45.58844875586226
+      },
+      {
+        "longitude_deg": -122.58236142562612,
+        "latitude_deg": 45.58843061094904
+      },
+      {
+        "longitude_deg": -122.58237628578375,
+        "latitude_deg": 45.588412390260345
+      },
+      {
+        "longitude_deg": -122.58239095250447,
+        "latitude_deg": 45.58839409379617
+      },
+      {
+        "longitude_deg": -122.58240542578822,
+        "latitude_deg": 45.58837572155651
+      },
+      {
+        "longitude_deg": -122.58241970563505,
+        "latitude_deg": 45.58835727354137
+      },
+      {
+        "longitude_deg": -122.58243379204492,
+        "latitude_deg": 45.588338749750754
+      },
+      {
+        "longitude_deg": -122.58244768501785,
+        "latitude_deg": 45.58832015018466
+      },
+      {
+        "longitude_deg": -122.58262070391007,
+        "latitude_deg": 45.588086417788304
+      },
+      {
+        "longitude_deg": -122.58262294635303,
+        "latitude_deg": 45.58808342065042
+      },
+      {
+        "longitude_deg": -122.58262522563692,
+        "latitude_deg": 45.58808043813092
+      },
+      {
+        "longitude_deg": -122.58262754176175,
+        "latitude_deg": 45.588077470229805
+      },
+      {
+        "longitude_deg": -122.58262989472752,
+        "latitude_deg": 45.588074516947074
+      },
+      {
+        "longitude_deg": -122.58263228453423,
+        "latitude_deg": 45.58807157828273
+      },
+      {
+        "longitude_deg": -122.58263471118188,
+        "latitude_deg": 45.58806865423677
+      },
+      {
+        "longitude_deg": -122.58263717467047,
+        "latitude_deg": 45.58806574480919
+      },
+      {
+        "longitude_deg": -122.582639675,
+        "latitude_deg": 45.58806285
+      },
+      {
+        "longitude_deg": -122.58265982500001,
+        "latitude_deg": 45.58803975
+      },
+      {
+        "longitude_deg": -122.5826623480497,
+        "latitude_deg": 45.5880368643839
+      },
+      {
+        "longitude_deg": -122.58266487969877,
+        "latitude_deg": 45.58803398253563
+      },
+      {
+        "longitude_deg": -122.58266741994724,
+        "latitude_deg": 45.588031104455155
+      },
+      {
+        "longitude_deg": -122.5826699687951,
+        "latitude_deg": 45.588028230142505
+      }
+    ]
+  },
+  "taxi": {
+    "version": 1,
+    "speed_mps": 4.0,
+    "waypoints": [
+      {
+        "longitude_deg": -122.5826699687951,
+        "latitude_deg": 45.588028230142505
+      },
+      {
+        "longitude_deg": -122.58267252624233,
+        "latitude_deg": 45.588025359597665
+      },
+      {
+        "longitude_deg": -122.58267509228897,
+        "latitude_deg": 45.588022492820635
+      },
+      {
+        "longitude_deg": -122.58267766693498,
+        "latitude_deg": 45.58801962981142
+      },
+      {
+        "longitude_deg": -122.58268025018039,
+        "latitude_deg": 45.58801677057002
+      },
+      {
+        "longitude_deg": -122.58272248715419,
+        "latitude_deg": 45.58797012939896
+      },
+      {
+        "longitude_deg": -122.58272397961805,
+        "latitude_deg": 45.5879685041492
+      },
+      {
+        "longitude_deg": -122.58272550058673,
+        "latitude_deg": 45.58796689309942
+      },
+      {
+        "longitude_deg": -122.58272705006023,
+        "latitude_deg": 45.58796529624959
+      },
+      {
+        "longitude_deg": -122.58272862803854,
+        "latitude_deg": 45.58796371359974
+      },
+      {
+        "longitude_deg": -122.58273023452168,
+        "latitude_deg": 45.58796214514985
+      },
+      {
+        "longitude_deg": -122.58273186950963,
+        "latitude_deg": 45.58796059089994
+      },
+      {
+        "longitude_deg": -122.58273353300241,
+        "latitude_deg": 45.58795905084999
+      },
+      {
+        "longitude_deg": -122.582735225,
+        "latitude_deg": 45.587957525
+      },
+      {
+        "longitude_deg": -122.58274887500001,
+        "latitude_deg": 45.587945375000004
+      },
+      {
+        "longitude_deg": -122.58275061121167,
+        "latitude_deg": 45.587943877567355
+      },
+      {
+        "longitude_deg": -122.58275240734663,
+        "latitude_deg": 45.58794242276941
+      },
+      {
+        "longitude_deg": -122.5827542634049,
+        "latitude_deg": 45.58794101060617
+      },
+      {
+        "longitude_deg": -122.5827561793865,
+        "latitude_deg": 45.58793964107764
+      },
+      {
+        "longitude_deg": -122.58275815529139,
+        "latitude_deg": 45.58793831418381
+      },
+      {
+        "longitude_deg": -122.58276019111959,
+        "latitude_deg": 45.58793702992469
+      },
+      {
+        "longitude_deg": -122.5827622868711,
+        "latitude_deg": 45.587935788300264
+      },
+      {
+        "longitude_deg": -122.58276444254592,
+        "latitude_deg": 45.58793458931055
+      },
+      {
+        "longitude_deg": -122.582787575,
+        "latitude_deg": 45.587922125
+      },
+      {
+        "longitude_deg": -122.58279024496044,
+        "latitude_deg": 45.58792070793568
+      },
+      {
+        "longitude_deg": -122.58279294234173,
+        "latitude_deg": 45.58791931924274
+      },
+      {
+        "longitude_deg": -122.58279566714388,
+        "latitude_deg": 45.58791795892115
+      },
+      {
+        "longitude_deg": -122.58279841936691,
+        "latitude_deg": 45.58791662697094
+      },
+      {
+        "longitude_deg": -122.5828011990108,
+        "latitude_deg": 45.587915323392096
+      },
+      {
+        "longitude_deg": -122.58280400607555,
+        "latitude_deg": 45.587914048184615
+      },
+      {
+        "longitude_deg": -122.58280684056118,
+        "latitude_deg": 45.58791280134851
+      },
+      {
+        "longitude_deg": -122.58280970246766,
+        "latitude_deg": 45.58791158288377
+      },
+      {
+        "longitude_deg": -122.58284529999999,
+        "latitude_deg": 45.587896675
+      },
+      {
+        "longitude_deg": -122.58284925144903,
+        "latitude_deg": 45.58789507223625
+      },
+      {
+        "longitude_deg": -122.58285325579615,
+        "latitude_deg": 45.587893551444985
+      },
+      {
+        "longitude_deg": -122.58285731304134,
+        "latitude_deg": 45.587892112626214
+      },
+      {
+        "longitude_deg": -122.58286142318462,
+        "latitude_deg": 45.58789075577994
+      },
+      {
+        "longitude_deg": -122.58286558622596,
+        "latitude_deg": 45.587889480906156
+      },
+      {
+        "longitude_deg": -122.5828698021654,
+        "latitude_deg": 45.58788828800486
+      },
+      {
+        "longitude_deg": -122.5828740710029,
+        "latitude_deg": 45.58788717707606
+      },
+      {
+        "longitude_deg": -122.5828783927385,
+        "latitude_deg": 45.58788614811976
+      },
+      {
+        "longitude_deg": -122.582919425,
+        "latitude_deg": 45.587876825
+      },
+      {
+        "longitude_deg": -122.58292430912255,
+        "latitude_deg": 45.587875780668604
+      },
+      {
+        "longitude_deg": -122.58292922399018,
+        "latitude_deg": 45.58787486017442
+      },
+      {
+        "longitude_deg": -122.58293416960291,
+        "latitude_deg": 45.58787406351745
+      },
+      {
+        "longitude_deg": -122.58293914596072,
+        "latitude_deg": 45.58787339069768
+      },
+      {
+        "longitude_deg": -122.58294415306362,
+        "latitude_deg": 45.587872841715125
+      },
+      {
+        "longitude_deg": -122.58294919091162,
+        "latitude_deg": 45.58787241656977
+      },
+      {
+        "longitude_deg": -122.58295425950472,
+        "latitude_deg": 45.58787211526164
+      },
+      {
+        "longitude_deg": -122.58295935884288,
+        "latitude_deg": 45.58787193779071
+      },
+      {
+        "longitude_deg": -122.58300437243338,
+        "latitude_deg": 45.58787092083682
+      },
+      {
+        "longitude_deg": -122.58300902655056,
+        "latitude_deg": 45.58787085110944
+      },
+      {
+        "longitude_deg": -122.58301367511878,
+        "latitude_deg": 45.58787085234571
+      },
+      {
+        "longitude_deg": -122.58301831813804,
+        "latitude_deg": 45.58787092454563
+      },
+      {
+        "longitude_deg": -122.58302295560834,
+        "latitude_deg": 45.58787106770921
+      },
+      {
+        "longitude_deg": -122.5830275875297,
+        "latitude_deg": 45.58787128183643
+      },
+      {
+        "longitude_deg": -122.58303221390209,
+        "latitude_deg": 45.587871566927305
+      },
+      {
+        "longitude_deg": -122.58303683472552,
+        "latitude_deg": 45.587871922981826
+      },
+      {
+        "longitude_deg": -122.58304145,
+        "latitude_deg": 45.58787235
+      },
+      {
+        "longitude_deg": -122.58307835000001,
+        "latitude_deg": 45.587876050000006
+      },
+      {
+        "longitude_deg": -122.58308294313568,
+        "latitude_deg": 45.58787656204306
+      },
+      {
+        "longitude_deg": -122.58308749754269,
+        "latitude_deg": 45.587877173172224
+      },
+      {
+        "longitude_deg": -122.58309201322106,
+        "latitude_deg": 45.587877883387506
+      },
+      {
+        "longitude_deg": -122.58309649017077,
+        "latitude_deg": 45.587878692688896
+      },
+      {
+        "longitude_deg": -122.58310092839183,
+        "latitude_deg": 45.5878796010764
+      },
+      {
+        "longitude_deg": -122.58310532788423,
+        "latitude_deg": 45.587880608550016
+      },
+      {
+        "longitude_deg": -122.58310968864798,
+        "latitude_deg": 45.58788171510974
+      },
+      {
+        "longitude_deg": -122.58311401068308,
+        "latitude_deg": 45.587882920755575
+      },
+      {
+        "longitude_deg": -122.58315432394416,
+        "latitude_deg": 45.58789468106919
+      },
+      {
+        "longitude_deg": -122.583158355051,
+        "latitude_deg": 45.58789587964672
+      },
+      {
+        "longitude_deg": -122.58316236034358,
+        "latitude_deg": 45.58789711591392
+      },
+      {
+        "longitude_deg": -122.58316633982193,
+        "latitude_deg": 45.58789838987077
+      },
+      {
+        "longitude_deg": -122.58317029348603,
+        "latitude_deg": 45.587899701517294
+      },
+      {
+        "longitude_deg": -122.5831742213359,
+        "latitude_deg": 45.587901050853475
+      },
+      {
+        "longitude_deg": -122.58317812337151,
+        "latitude_deg": 45.58790243787932
+      },
+      {
+        "longitude_deg": -122.58318199959287,
+        "latitude_deg": 45.58790386259483
+      },
+      {
+        "longitude_deg": -122.58318584999999,
+        "latitude_deg": 45.587905324999994
+      },
+      {
+        "longitude_deg": -122.5832319,
+        "latitude_deg": 45.5879231
+      },
+      {
+        "longitude_deg": -122.585644,
+        "latitude_deg": 45.5888638
+      },
+      {
+        "longitude_deg": -122.58605081129599,
+        "latitude_deg": 45.58902064998705
+      },
+      {
+        "longitude_deg": -122.58605298950788,
+        "latitude_deg": 45.589021478896335
+      },
+      {
+        "longitude_deg": -122.5860551797915,
+        "latitude_deg": 45.58902229061771
+      },
+      {
+        "longitude_deg": -122.58605738214688,
+        "latitude_deg": 45.58902308515119
+      },
+      {
+        "longitude_deg": -122.586059596574,
+        "latitude_deg": 45.58902386249677
+      },
+      {
+        "longitude_deg": -122.58606182307288,
+        "latitude_deg": 45.58902462265443
+      },
+      {
+        "longitude_deg": -122.5860640616435,
+        "latitude_deg": 45.589025365624195
+      },
+      {
+        "longitude_deg": -122.58606631228588,
+        "latitude_deg": 45.58902609140605
+      },
+      {
+        "longitude_deg": -122.586068575,
+        "latitude_deg": 45.5890268
+      },
+      {
+        "longitude_deg": -122.58608677218041,
+        "latitude_deg": 45.58903241455704
+      },
+      {
+        "longitude_deg": -122.58608903416938,
+        "latitude_deg": 45.589033101770234
+      },
+      {
+        "longitude_deg": -122.58609130622648,
+        "latitude_deg": 45.58903377068833
+      },
+      {
+        "longitude_deg": -122.58609358835172,
+        "latitude_deg": 45.58903442131134
+      },
+      {
+        "longitude_deg": -122.5860958805451,
+        "latitude_deg": 45.58903505363926
+      },
+      {
+        "longitude_deg": -122.58609818280662,
+        "latitude_deg": 45.589035667672086
+      },
+      {
+        "longitude_deg": -122.58610049513628,
+        "latitude_deg": 45.58903626340982
+      },
+      {
+        "longitude_deg": -122.58610281753407,
+        "latitude_deg": 45.58903684085245
+      },
+      {
+        "longitude_deg": -122.58610515,
+        "latitude_deg": 45.589037399999995
+      },
+      {
+        "longitude_deg": -122.5861332,
+        "latitude_deg": 45.589044
+      },
+      {
+        "longitude_deg": -122.58627334894,
+        "latitude_deg": 45.589077063923895
+      },
+      {
+        "longitude_deg": -122.58627825270406,
+        "latitude_deg": 45.58907823956673
+      },
+      {
+        "longitude_deg": -122.58628313846624,
+        "latitude_deg": 45.58907944845719
+      },
+      {
+        "longitude_deg": -122.58628800622655,
+        "latitude_deg": 45.589080690595274
+      },
+      {
+        "longitude_deg": -122.586292855985,
+        "latitude_deg": 45.589081965980974
+      },
+      {
+        "longitude_deg": -122.58629768774156,
+        "latitude_deg": 45.589083274614296
+      },
+      {
+        "longitude_deg": -122.58630250149625,
+        "latitude_deg": 45.58908461649524
+      },
+      {
+        "longitude_deg": -122.58630729724906,
+        "latitude_deg": 45.58908599162381
+      },
+      {
+        "longitude_deg": -122.586312075,
+        "latitude_deg": 45.5890874
+      },
+      {
+        "longitude_deg": -122.58635034596566,
+        "latitude_deg": 45.58909883614701
+      },
+      {
+        "longitude_deg": -122.58635507777058,
+        "latitude_deg": 45.58910026244068
+      },
+      {
+        "longitude_deg": -122.58635979616818,
+        "latitude_deg": 45.589101709395194
+      },
+      {
+        "longitude_deg": -122.58636450115846,
+        "latitude_deg": 45.58910317701055
+      },
+      {
+        "longitude_deg": -122.58636919274142,
+        "latitude_deg": 45.589104665286754
+      },
+      {
+        "longitude_deg": -122.58637387091704,
+        "latitude_deg": 45.589106174223794
+      },
+      {
+        "longitude_deg": -122.58637853568536,
+        "latitude_deg": 45.58910770382169
+      },
+      {
+        "longitude_deg": -122.58638318704634,
+        "latitude_deg": 45.58910925408042
+      },
+      {
+        "longitude_deg": -122.586387825,
+        "latitude_deg": 45.589110825
+      },
+      {
+        "longitude_deg": -122.58642487499999,
+        "latitude_deg": 45.589123475
+      },
+      {
+        "longitude_deg": -122.58642949750778,
+        "latitude_deg": 45.58912506798436
+      },
+      {
+        "longitude_deg": -122.58643410253111,
+        "latitude_deg": 45.58912668443745
+      },
+      {
+        "longitude_deg": -122.58643869007003,
+        "latitude_deg": 45.589128324359265
+      },
+      {
+        "longitude_deg": -122.5864432601245,
+        "latitude_deg": 45.58912998774981
+      },
+      {
+        "longitude_deg": -122.58644781269452,
+        "latitude_deg": 45.58913167460907
+      },
+      {
+        "longitude_deg": -122.58645234778011,
+        "latitude_deg": 45.58913338493706
+      },
+      {
+        "longitude_deg": -122.58645686538127,
+        "latitude_deg": 45.58913511873377
+      },
+      {
+        "longitude_deg": -122.58646136549798,
+        "latitude_deg": 45.58913687599921
+      },
+      {
+        "longitude_deg": -122.5865673,
+        "latitude_deg": 45.5891786
+      },
+      {
+        "longitude_deg": -122.5874865,
+        "latitude_deg": 45.5895386
+      },
+      {
+        "longitude_deg": -122.5884586,
+        "latitude_deg": 45.5899162
+      },
+      {
+        "longitude_deg": -122.589537,
+        "latitude_deg": 45.5903376
+      },
+      {
+        "longitude_deg": -122.5921707,
+        "latitude_deg": 45.5913671
+      },
+      {
+        "longitude_deg": -122.5941088,
+        "latitude_deg": 45.5921239
+      },
+      {
+        "longitude_deg": -122.5949127,
+        "latitude_deg": 45.5924334
+      },
+      {
+        "longitude_deg": -122.5957091,
+        "latitude_deg": 45.592747
+      },
+      {
+        "longitude_deg": -122.5962644,
+        "latitude_deg": 45.59296
+      },
+      {
+        "longitude_deg": -122.5964142,
+        "latitude_deg": 45.5930157
+      },
+      {
+        "longitude_deg": -122.59654297499999,
+        "latitude_deg": 45.593063625000006
+      },
+      {
+        "longitude_deg": -122.59655375226419,
+        "latitude_deg": 45.59306754473948
+      },
+      {
+        "longitude_deg": -122.59656462155677,
+        "latitude_deg": 45.59307131645793
+      },
+      {
+        "longitude_deg": -122.59657558287772,
+        "latitude_deg": 45.59307494015533
+      },
+      {
+        "longitude_deg": -122.59658663622707,
+        "latitude_deg": 45.5930784158317
+      },
+      {
+        "longitude_deg": -122.5965977816048,
+        "latitude_deg": 45.59308174348703
+      },
+      {
+        "longitude_deg": -122.59660901901091,
+        "latitude_deg": 45.593084923121324
+      },
+      {
+        "longitude_deg": -122.59662034844541,
+        "latitude_deg": 45.59308795473458
+      },
+      {
+        "longitude_deg": -122.59663176990829,
+        "latitude_deg": 45.593090838326795
+      },
+      {
+        "longitude_deg": -122.59675855,
+        "latitude_deg": 45.5931219
+      },
+      {
+        "longitude_deg": -122.5967729888654,
+        "latitude_deg": 45.593125245922884
+      },
+      {
+        "longitude_deg": -122.59678753046157,
+        "latitude_deg": 45.593128233691544
+      },
+      {
+        "longitude_deg": -122.59680217478855,
+        "latitude_deg": 45.593130863305966
+      },
+      {
+        "longitude_deg": -122.59681692184631,
+        "latitude_deg": 45.59313313476616
+      },
+      {
+        "longitude_deg": -122.59683177163485,
+        "latitude_deg": 45.593135048072135
+      },
+      {
+        "longitude_deg": -122.59684672415419,
+        "latitude_deg": 45.59313660322387
+      },
+      {
+        "longitude_deg": -122.59686177940432,
+        "latitude_deg": 45.59313780022138
+      },
+      {
+        "longitude_deg": -122.59687693738523,
+        "latitude_deg": 45.593138639064655
+      },
+      {
+        "longitude_deg": -122.59701319999999,
+        "latitude_deg": 45.59314455
+      },
+      {
+        "longitude_deg": -122.59702960121506,
+        "latitude_deg": 45.593145057419065
+      },
+      {
+        "longitude_deg": -122.59704595486019,
+        "latitude_deg": 45.59314515467626
+      },
+      {
+        "longitude_deg": -122.59706226093545,
+        "latitude_deg": 45.59314484177157
+      },
+      {
+        "longitude_deg": -122.59707851944079,
+        "latitude_deg": 45.59314411870502
+      },
+      {
+        "longitude_deg": -122.59709473037624,
+        "latitude_deg": 45.59314298547659
+      },
+      {
+        "longitude_deg": -122.59711089374179,
+        "latitude_deg": 45.59314144208629
+      },
+      {
+        "longitude_deg": -122.59712700953742,
+        "latitude_deg": 45.59313948853411
+      },
+      {
+        "longitude_deg": -122.59714307776316,
+        "latitude_deg": 45.59313712482007
+      },
+      {
+        "longitude_deg": -122.59728638478276,
+        "latitude_deg": 45.593114180651575
+      },
+      {
+        "longitude_deg": -122.59730112077118,
+        "latitude_deg": 45.59311167307699
+      },
+      {
+        "longitude_deg": -122.5973157211278,
+        "latitude_deg": 45.59310889067901
+      },
+      {
+        "longitude_deg": -122.59733018585264,
+        "latitude_deg": 45.59310583345765
+      },
+      {
+        "longitude_deg": -122.59734451494569,
+        "latitude_deg": 45.59310250141289
+      },
+      {
+        "longitude_deg": -122.59735870840694,
+        "latitude_deg": 45.59309889454475
+      },
+      {
+        "longitude_deg": -122.59737276623642,
+        "latitude_deg": 45.59309501285322
+      },
+      {
+        "longitude_deg": -122.5973866884341,
+        "latitude_deg": 45.59309085633831
+      },
+      {
+        "longitude_deg": -122.597400475,
+        "latitude_deg": 45.593086424999996
+      },
+      {
+        "longitude_deg": -122.597510225,
+        "latitude_deg": 45.593049875000005
+      },
+      {
+        "longitude_deg": -122.59752384433374,
+        "latitude_deg": 45.593045190918744
+      },
+      {
+        "longitude_deg": -122.59753726483494,
+        "latitude_deg": 45.59304027617497
+      },
+      {
+        "longitude_deg": -122.59755048650361,
+        "latitude_deg": 45.59303513076867
+      },
+      {
+        "longitude_deg": -122.59756350933975,
+        "latitude_deg": 45.59302975469985
+      },
+      {
+        "longitude_deg": -122.59757633334337,
+        "latitude_deg": 45.593024147968514
+      },
+      {
+        "longitude_deg": -122.59758895851445,
+        "latitude_deg": 45.593018310574664
+      },
+      {
+        "longitude_deg": -122.597601384853,
+        "latitude_deg": 45.59301224251829
+      },
+      {
+        "longitude_deg": -122.59761361235901,
+        "latitude_deg": 45.5930059437994
+      },
+      {
+        "longitude_deg": -122.59774367284946,
+        "latitude_deg": 45.592937160130624
+      },
+      {
+        "longitude_deg": -122.59775476827537,
+        "latitude_deg": 45.59293111908438
+      },
+      {
+        "longitude_deg": -122.59776559097782,
+        "latitude_deg": 45.592924876010976
+      },
+      {
+        "longitude_deg": -122.59777614095682,
+        "latitude_deg": 45.5929184309104
+      },
+      {
+        "longitude_deg": -122.59778641821237,
+        "latitude_deg": 45.592911783782654
+      },
+      {
+        "longitude_deg": -122.59779642274445,
+        "latitude_deg": 45.59290493462775
+      },
+      {
+        "longitude_deg": -122.5978061545531,
+        "latitude_deg": 45.592897883445666
+      },
+      {
+        "longitude_deg": -122.59781561363828,
+        "latitude_deg": 45.59289063023642
+      },
+      {
+        "longitude_deg": -122.5978248,
+        "latitude_deg": 45.592883175
+      },
+      {
+        "longitude_deg": -122.5978972,
+        "latitude_deg": 45.592822725000005
+      },
+      {
+        "longitude_deg": -122.59790611139684,
+        "latitude_deg": 45.59281510170528
+      },
+      {
+        "longitude_deg": -122.59791474558735,
+        "latitude_deg": 45.592807344321095
+      },
+      {
+        "longitude_deg": -122.59792310257151,
+        "latitude_deg": 45.592799452847466
+      },
+      {
+        "longitude_deg": -122.59793118234937,
+        "latitude_deg": 45.59279142728438
+      },
+      {
+        "longitude_deg": -122.59793898492089,
+        "latitude_deg": 45.59278326763184
+      },
+      {
+        "longitude_deg": -122.59794651028608,
+        "latitude_deg": 45.59277497388985
+      },
+      {
+        "longitude_deg": -122.59795375844493,
+        "latitude_deg": 45.59276654605841
+      },
+      {
+        "longitude_deg": -122.59796072939746,
+        "latitude_deg": 45.59275798413751
+      },
+      {
+        "longitude_deg": -122.5985894,
+        "latitude_deg": 45.591964
+      },
+      {
+        "longitude_deg": -122.5986375,
+        "latitude_deg": 45.5919039
+      },
+      {
+        "longitude_deg": -122.5986604,
+        "latitude_deg": 45.5918749
+      },
+      {
+        "longitude_deg": -122.59871094075694,
+        "latitude_deg": 45.591811082865114
+      },
+      {
+        "longitude_deg": -122.59871494682953,
+        "latitude_deg": 45.59180585524048
+      },
+      {
+        "longitude_deg": -122.59871873542578,
+        "latitude_deg": 45.591800563799126
+      },
+      {
+        "longitude_deg": -122.59872230654568,
+        "latitude_deg": 45.59179520854106
+      },
+      {
+        "longitude_deg": -122.59872566018923,
+        "latitude_deg": 45.591789789466276
+      },
+      {
+        "longitude_deg": -122.59872879635644,
+        "latitude_deg": 45.59178430657478
+      },
+      {
+        "longitude_deg": -122.59873171504731,
+        "latitude_deg": 45.59177875986657
+      },
+      {
+        "longitude_deg": -122.59873441626183,
+        "latitude_deg": 45.59177314934164
+      },
+      {
+        "longitude_deg": -122.5987369,
+        "latitude_deg": 45.591767475
+      },
+      {
+        "longitude_deg": -122.5987559,
+        "latitude_deg": 45.591721825
+      },
+      {
+        "longitude_deg": -122.59875822598761,
+        "latitude_deg": 45.59171611045097
+      },
+      {
+        "longitude_deg": -122.59876045395042,
+        "latitude_deg": 45.59171037930387
+      },
+      {
+        "longitude_deg": -122.59876258388846,
+        "latitude_deg": 45.5917046315587
+      },
+      {
+        "longitude_deg": -122.59876461580168,
+        "latitude_deg": 45.59169886721547
+      },
+      {
+        "longitude_deg": -122.59876654969014,
+        "latitude_deg": 45.59169308627417
+      },
+      {
+        "longitude_deg": -122.5987683855538,
+        "latitude_deg": 45.5916872887348
+      },
+      {
+        "longitude_deg": -122.59877012339265,
+        "latitude_deg": 45.59168147459738
+      },
+      {
+        "longitude_deg": -122.59877176320674,
+        "latitude_deg": 45.59167564386188
+      },
+      {
+        "longitude_deg": -122.59878516321201,
+        "latitude_deg": 45.591626459168175
+      },
+      {
+        "longitude_deg": -122.59878663667796,
+        "latitude_deg": 45.591620637878755
+      },
+      {
+        "longitude_deg": -122.59878788868176,
+        "latitude_deg": 45.591614803594595
+      },
+      {
+        "longitude_deg": -122.59878891922345,
+        "latitude_deg": 45.591608956315696
+      },
+      {
+        "longitude_deg": -122.598789728303,
+        "latitude_deg": 45.59160309604204
+      },
+      {
+        "longitude_deg": -122.59879031592044,
+        "latitude_deg": 45.59159722277365
+      },
+      {
+        "longitude_deg": -122.59879068207576,
+        "latitude_deg": 45.59159133651051
+      },
+      {
+        "longitude_deg": -122.59879082676895,
+        "latitude_deg": 45.59158543725263
+      },
+      {
+        "longitude_deg": -122.59879075,
+        "latitude_deg": 45.591579525
+      },
+      {
+        "longitude_deg": -122.5987891907283,
+        "latitude_deg": 45.59153030398984
+      },
+      {
+        "longitude_deg": -122.59878895071385,
+        "latitude_deg": 45.5915248573516
+      },
+      {
+        "longitude_deg": -122.59878857603466,
+        "latitude_deg": 45.59151941943179
+      },
+      {
+        "longitude_deg": -122.59878806669074,
+        "latitude_deg": 45.59151399023041
+      },
+      {
+        "longitude_deg": -122.59878742268208,
+        "latitude_deg": 45.59150856974746
+      },
+      {
+        "longitude_deg": -122.59878664400867,
+        "latitude_deg": 45.59150315798295
+      },
+      {
+        "longitude_deg": -122.59878573067051,
+        "latitude_deg": 45.59149775493687
+      },
+      {
+        "longitude_deg": -122.59878468266763,
+        "latitude_deg": 45.591492360609216
+      },
+      {
+        "longitude_deg": -122.5987835,
+        "latitude_deg": 45.591486975
+      },
+      {
+        "longitude_deg": -122.59877350000001,
+        "latitude_deg": 45.591443925
+      },
+      {
+        "longitude_deg": -122.59877216305135,
+        "latitude_deg": 45.591438559620684
+      },
+      {
+        "longitude_deg": -122.5987706522054,
+        "latitude_deg": 45.59143322598273
+      },
+      {
+        "longitude_deg": -122.59876896746215,
+        "latitude_deg": 45.59142792408615
+      },
+      {
+        "longitude_deg": -122.5987671088216,
+        "latitude_deg": 45.59142265393093
+      },
+      {
+        "longitude_deg": -122.59876507628375,
+        "latitude_deg": 45.59141741551708
+      },
+      {
+        "longitude_deg": -122.59876286984861,
+        "latitude_deg": 45.591412208844595
+      },
+      {
+        "longitude_deg": -122.59876048951617,
+        "latitude_deg": 45.59140703391348
+      },
+      {
+        "longitude_deg": -122.59875793528641,
+        "latitude_deg": 45.59140189072372
+      },
+      {
+        "longitude_deg": -122.59873177077907,
+        "latitude_deg": 45.5913510975711
+      },
+      {
+        "longitude_deg": -122.59872895887771,
+        "latitude_deg": 45.59134579501537
+      },
+      {
+        "longitude_deg": -122.59872600856322,
+        "latitude_deg": 45.59134053613374
+      },
+      {
+        "longitude_deg": -122.59872291983557,
+        "latitude_deg": 45.59133532092621
+      },
+      {
+        "longitude_deg": -122.59871969269476,
+        "latitude_deg": 45.591330149392775
+      },
+      {
+        "longitude_deg": -122.5987163271408,
+        "latitude_deg": 45.591325021533436
+      },
+      {
+        "longitude_deg": -122.59871282317368,
+        "latitude_deg": 45.59131993734819
+      },
+      {
+        "longitude_deg": -122.59870918079342,
+        "latitude_deg": 45.59131489683705
+      },
+      {
+        "longitude_deg": -122.5987054,
+        "latitude_deg": 45.5913099
+      },
+      {
+        "longitude_deg": -122.5986746,
+        "latitude_deg": 45.591270099999996
+      },
+      {
+        "longitude_deg": -122.59867068098517,
+        "latitude_deg": 45.59126515672079
+      },
+      {
+        "longitude_deg": -122.59866662394063,
+        "latitude_deg": 45.59126027688315
+      },
+      {
+        "longitude_deg": -122.59866242886643,
+        "latitude_deg": 45.59125546048709
+      },
+      {
+        "longitude_deg": -122.59865809576254,
+        "latitude_deg": 45.5912507075326
+      },
+      {
+        "longitude_deg": -122.59865362462898,
+        "latitude_deg": 45.59124601801969
+      },
+      {
+        "longitude_deg": -122.59864901546574,
+        "latitude_deg": 45.59124139194836
+      },
+      {
+        "longitude_deg": -122.5986442682728,
+        "latitude_deg": 45.591236829318596
+      },
+      {
+        "longitude_deg": -122.5986393830502,
+        "latitude_deg": 45.59123233013042
+      },
+      {
+        "longitude_deg": -122.5985905,
+        "latitude_deg": 45.591188249999995
+      },
+      {
+        "longitude_deg": -122.59858471780183,
+        "latitude_deg": 45.59118312324678
+      },
+      {
+        "longitude_deg": -122.59857882120733,
+        "latitude_deg": 45.59117806798712
+      },
+      {
+        "longitude_deg": -122.59857281021648,
+        "latitude_deg": 45.59117308422103
+      },
+      {
+        "longitude_deg": -122.5985666848293,
+        "latitude_deg": 45.5911681719485
+      },
+      {
+        "longitude_deg": -122.59856044504578,
+        "latitude_deg": 45.59116333116954
+      },
+      {
+        "longitude_deg": -122.59855409086592,
+        "latitude_deg": 45.591158561884136
+      },
+      {
+        "longitude_deg": -122.59854762228971,
+        "latitude_deg": 45.59115386409229
+      },
+      {
+        "longitude_deg": -122.59854103931718,
+        "latitude_deg": 45.59114923779402
+      },
+      {
+        "longitude_deg": -122.59846092504277,
+        "latitude_deg": 45.59109385236515
+      },
+      {
+        "longitude_deg": -122.598454128939,
+        "latitude_deg": 45.591089175248314
+      },
+      {
+        "longitude_deg": -122.59844730314906,
+        "latitude_deg": 45.59108452008039
+      },
+      {
+        "longitude_deg": -122.59844044767296,
+        "latitude_deg": 45.59107988686139
+      },
+      {
+        "longitude_deg": -122.59843356251069,
+        "latitude_deg": 45.59107527559129
+      },
+      {
+        "longitude_deg": -122.59842664766227,
+        "latitude_deg": 45.59107068627009
+      },
+      {
+        "longitude_deg": -122.59841970312768,
+        "latitude_deg": 45.59106611889782
+      },
+      {
+        "longitude_deg": -122.59841272890691,
+        "latitude_deg": 45.591061573474455
+      },
+      {
+        "longitude_deg": -122.59840572499999,
+        "latitude_deg": 45.591057049999996
+      },
+      {
+        "longitude_deg": -122.598349575,
+        "latitude_deg": 45.59102095
+      },
+      {
+        "longitude_deg": -122.598342476727,
+        "latitude_deg": 45.591016514513484
+      },
+      {
+        "longitude_deg": -122.598335219408,
+        "latitude_deg": 45.59101223305393
+      },
+      {
+        "longitude_deg": -122.598327803043,
+        "latitude_deg": 45.59100810562135
+      },
+      {
+        "longitude_deg": -122.598320227632,
+        "latitude_deg": 45.59100413221573
+      },
+      {
+        "longitude_deg": -122.59831249317502,
+        "latitude_deg": 45.59100031283708
+      },
+      {
+        "longitude_deg": -122.59830459967202,
+        "latitude_deg": 45.5909966474854
+      },
+      {
+        "longitude_deg": -122.59829654712301,
+        "latitude_deg": 45.59099313616068
+      },
+      {
+        "longitude_deg": -122.59828833552803,
+        "latitude_deg": 45.59098977886293
+      },
+      {
+        "longitude_deg": -122.59697242134192,
+        "latitude_deg": 45.59046915274148
+      },
+      {
+        "longitude_deg": -122.59696998346098,
+        "latitude_deg": 45.59046803202925
+      },
+      {
+        "longitude_deg": -122.59696807300611,
+        "latitude_deg": 45.59046680760094
+      },
+      {
+        "longitude_deg": -122.59696668997732,
+        "latitude_deg": 45.59046547945656
+      },
+      {
+        "longitude_deg": -122.59696583437461,
+        "latitude_deg": 45.59046404759611
+      },
+      {
+        "longitude_deg": -122.59696550619798,
+        "latitude_deg": 45.59046251201957
+      },
+      {
+        "longitude_deg": -122.5969657054474,
+        "latitude_deg": 45.590460872726965
+      },
+      {
+        "longitude_deg": -122.59696643212291,
+        "latitude_deg": 45.59045912971828
+      },
+      {
+        "longitude_deg": -122.5969676862245,
+        "latitude_deg": 45.59045728299353
+      },
+      {
+        "longitude_deg": -122.59697982874151,
+        "latitude_deg": 45.59044209433117
+      },
+      {
+        "longitude_deg": -122.59698133735317,
+        "latitude_deg": 45.590440192346364
+      },
+      {
+        "longitude_deg": -122.5969828275589,
+        "latitude_deg": 45.59043828355752
+      },
+      {
+        "longitude_deg": -122.59698429935871,
+        "latitude_deg": 45.590436367964635
+      },
+      {
+        "longitude_deg": -122.5969857527526,
+        "latitude_deg": 45.590434445567716
+      },
+      {
+        "longitude_deg": -122.59698718774055,
+        "latitude_deg": 45.59043251636677
+      },
+      {
+        "longitude_deg": -122.59698860432259,
+        "latitude_deg": 45.590430580361776
+      },
+      {
+        "longitude_deg": -122.5969900024987,
+        "latitude_deg": 45.590428637552755
+      },
+      {
+        "longitude_deg": -122.59699138226888,
+        "latitude_deg": 45.5904266879397
+      },
+      {
+        "longitude_deg": -122.5974617,
+        "latitude_deg": 45.5897565
+      }
+    ]
+  },
+  "provenance": {
+    "inputs_sha256": {
+      "kpdx-context.geojson": "a4d77b37b7dff638fa09ddfe9083327249f6401a40dcc44116ad768a5c260d54",
+      "kpdx-ground-review.json": "5e99528fe5898cd17a041ce3a50524e779571c545bc0050f2a8e5fc8550f69f7",
+      "kpdx-c12-movement-review.json": "650f546e6d5cbb49cb8c04963949d66b1175c60c4ed044a6b4376d00f3bd5dba",
+      "kpdx-pavement.geojson": "dddf9539ff4a75f4a9b92249efb3cf1be5becad8896dbd00efeac44fd902090f",
+      "kpdx.toml": "de028276a3c3ce07bf7f14f2955a0cb2e3ddf365944d608bac15b61ca62dcf0e"
+    },
+    "source_route": {
+      "status": "structural_path_only",
+      "start": "2886051221",
+      "goal": "12537602197",
+      "length_m": 1999.8514446826862,
+      "legs": [
+        {
+          "from": "2886051221",
+          "to": "2886051220",
+          "feature": "osm-way-284905948",
+          "ref": "A4",
+          "kind": "taxiway",
+          "length_m": 15.729000301905293,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "A4",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886051220",
+          "to": "2886051219",
+          "feature": "osm-way-284905948",
+          "ref": "A4",
+          "kind": "taxiway",
+          "length_m": 18.260707509474095,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "A4",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886051219",
+          "to": "2886051218",
+          "feature": "osm-way-284905948",
+          "ref": "A4",
+          "kind": "taxiway",
+          "length_m": 16.48681807062051,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "A4",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886051218",
+          "to": "2886051217",
+          "feature": "osm-way-284905948",
+          "ref": "A4",
+          "kind": "taxiway",
+          "length_m": 14.647206778055837,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "A4",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886051217",
+          "to": "2886051209",
+          "feature": "osm-way-284905948",
+          "ref": "A4",
+          "kind": "taxiway",
+          "length_m": 15.322850795143296,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "A4",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886051209",
+          "to": "8074090812",
+          "feature": "osm-way-284905948",
+          "ref": "A4",
+          "kind": "taxiway",
+          "length_m": 39.4270490754969,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "A4",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "8074090812",
+          "to": "32606524",
+          "feature": "osm-way-284905948",
+          "ref": "A4",
+          "kind": "taxiway",
+          "length_m": 37.33705194101086,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "A4",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "32606524",
+          "to": "2886048087",
+          "feature": "osm-way-284905948",
+          "ref": "A4",
+          "kind": "taxiway",
+          "length_m": 40.11089115483989,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "A4",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886048087",
+          "to": "1473388925",
+          "feature": "osm-way-284905948",
+          "ref": "A4",
+          "kind": "taxiway",
+          "length_m": 6.018735416993084,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "A4",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "1473388925",
+          "to": "2886081363",
+          "feature": "osm-way-1058762100",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 8.504170794661519,
+          "tags": {
+            "aeroway": "taxiway"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886081363",
+          "to": "9728659457",
+          "feature": "osm-way-1058762100",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 3.437142208798049,
+          "tags": {
+            "aeroway": "taxiway"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "9728659457",
+          "to": "9728659453",
+          "feature": "osm-way-1058762100",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 4.17388767453549,
+          "tags": {
+            "aeroway": "taxiway"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "9728659453",
+          "to": "9728659454",
+          "feature": "osm-way-1058762100",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 5.695032141372354,
+          "tags": {
+            "aeroway": "taxiway"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "9728659454",
+          "to": "6285765413",
+          "feature": "osm-way-1058762100",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 6.373355907754205,
+          "tags": {
+            "aeroway": "taxiway"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285765413",
+          "to": "9728659456",
+          "feature": "osm-way-1058762100",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 6.547720590720037,
+          "tags": {
+            "aeroway": "taxiway"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "9728659456",
+          "to": "9728659455",
+          "feature": "osm-way-1058762100",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 5.801457801548305,
+          "tags": {
+            "aeroway": "taxiway"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "9728659455",
+          "to": "2886081362",
+          "feature": "osm-way-1058762100",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 6.213365700749767,
+          "tags": {
+            "aeroway": "taxiway"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886081362",
+          "to": "2886081361",
+          "feature": "osm-way-1058762100",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 5.45647588909223,
+          "tags": {
+            "aeroway": "taxiway"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886081361",
+          "to": "2886054610",
+          "feature": "osm-way-1058762100",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 214.87636832433648,
+          "tags": {
+            "aeroway": "taxiway"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886054610",
+          "to": "1473388938",
+          "feature": "osm-way-1058762100",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 2.743093050090027,
+          "tags": {
+            "aeroway": "taxiway"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "1473388938",
+          "to": "9728659512",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 34.17126004378266,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "9728659512",
+          "to": "9728659516",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 3.0870151623324524,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "9728659516",
+          "to": "9728659515",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 3.0703510914825363,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "9728659515",
+          "to": "9728659513",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 13.12231595542387,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "9728659513",
+          "to": "9728659517",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 6.4558522331187325,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "9728659517",
+          "to": "9728659514",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 6.415708573269792,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "9728659514",
+          "to": "738623864",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 11.063311014259252,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "738623864",
+          "to": "738448024",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 81.96610814261383,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "738448024",
+          "to": "2886038796",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 86.51403251018193,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886038796",
+          "to": "738448020",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 96.10961184083857,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "738448020",
+          "to": "738623845",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 234.73807477426516,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "738623845",
+          "to": "738448008",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 172.69509297147238,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "738448008",
+          "to": "738448006",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 71.39353835694988,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "738448006",
+          "to": "738448004",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 71.10496512525201,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "738448004",
+          "to": "738447996",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 49.27298214406335,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "738447996",
+          "to": "2886038722",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 13.19911477588529,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "2886038722",
+          "to": "738623760",
+          "feature": "osm-way-59547016",
+          "ref": "K",
+          "kind": "taxiway",
+          "length_m": 15.131717957185872,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "K",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "738623760",
+          "to": "738447979",
+          "feature": "osm-way-733820759",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 18.97770766012825,
+          "tags": {
+            "aeroway": "taxiway",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "738447979",
+          "to": "1473389005",
+          "feature": "osm-way-733820759",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 20.487333510312826,
+          "tags": {
+            "aeroway": "taxiway",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "1473389005",
+          "to": "1473389003",
+          "feature": "osm-way-733820759",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 21.287792052179487,
+          "tags": {
+            "aeroway": "taxiway",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "1473389003",
+          "to": "738447954",
+          "feature": "osm-way-733820759",
+          "ref": null,
+          "kind": "taxiway",
+          "length_m": 18.914599312526505,
+          "tags": {
+            "aeroway": "taxiway",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "738447954",
+          "to": "1473389002",
+          "feature": "osm-way-59547006",
+          "ref": "T",
+          "kind": "taxiway",
+          "length_m": 21.798298450784042,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "T",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "1473389002",
+          "to": "738447950",
+          "feature": "osm-way-59547006",
+          "ref": "T",
+          "kind": "taxiway",
+          "length_m": 17.540411824527194,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "T",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "738447950",
+          "to": "9728659657",
+          "feature": "osm-way-59547006",
+          "ref": "T",
+          "kind": "taxiway",
+          "length_m": 105.32051835559534,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "T",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "9728659657",
+          "to": "738447948",
+          "feature": "osm-way-59547006",
+          "ref": "T",
+          "kind": "taxiway",
+          "length_m": 7.659477786544924,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "T",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "738447948",
+          "to": "6285234628",
+          "feature": "osm-way-59547006",
+          "ref": "T",
+          "kind": "taxiway",
+          "length_m": 3.6842086200420563,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "T",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234628",
+          "to": "6285234627",
+          "feature": "osm-way-59547006",
+          "ref": "T",
+          "kind": "taxiway",
+          "length_m": 10.755081465619206,
+          "tags": {
+            "aeroway": "taxiway",
+            "ref": "T",
+            "source": "FAA PDX airport diagram #14037",
+            "surface": "paved"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234627",
+          "to": "6285234626",
+          "feature": "osm-way-671176144",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 10.573917002619151,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234626",
+          "to": "6285234625",
+          "feature": "osm-way-671176144",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 10.844333976825725,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234625",
+          "to": "6285234624",
+          "feature": "osm-way-671176144",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 10.53274659234174,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234624",
+          "to": "6285234623",
+          "feature": "osm-way-671176144",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 9.699538669073805,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234623",
+          "to": "6285234622",
+          "feature": "osm-way-671176144",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 10.945175015918917,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234622",
+          "to": "6285234621",
+          "feature": "osm-way-671176144",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 10.065618226811711,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234621",
+          "to": "6285234612",
+          "feature": "osm-way-671176144",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 11.625836544335701,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234612",
+          "to": "6285234613",
+          "feature": "osm-way-1355192495",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 14.635036504055007,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234613",
+          "to": "6285234614",
+          "feature": "osm-way-1355192495",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 11.86632824652348,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        },
+        {
+          "from": "6285234614",
+          "to": "review:c12-apron-exit",
+          "feature": "review:c12-apron-exit-link",
+          "ref": "Reviewed apron exit",
+          "kind": "taxilane",
+          "length_m": 0.5480541041685268,
+          "tags": {},
+          "inferred": true,
+          "review_evidence": [
+            "OSIP 2024 continuous apron; removes source-node backtracking kink"
+          ],
+          "review_splits": []
+        },
+        {
+          "from": "review:c12-apron-exit",
+          "to": "review:c12-taxilane",
+          "feature": "osm-way-671176142",
+          "ref": null,
+          "kind": "taxilane",
+          "length_m": 121.55505755124653,
+          "tags": {
+            "aeroway": "taxilane"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": [
+            {
+              "feature": "osm-way-671176142",
+              "segment": [
+                "6285234615",
+                "9728631279"
+              ],
+              "fraction": 0.4820754243574135,
+              "node": "review:c12-taxilane",
+              "evidence": [
+                {
+                  "source": "OSIP 2024 aerial",
+                  "path": "data/airport-context/review/c12.jpg",
+                  "sha256": "6eee01ad3dd02492aebc4593ec2290e742d1d456a10e97b49ddbaea1ac65ffeb",
+                  "observation": "Continuous apron pavement at the proposed short connector; supports simulated topological continuity, not a pushback trajectory or exact painted centerline.",
+                  "image_metadata": "data/airport-context/review/c12-image.json",
+                  "image_metadata_sha256": "4fb37bdadb4624f485ae9c45a8651b15ffe614a45296831d34639678c8c8c45f",
+                  "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.599%2C45.5885%2C-122.5955%2C45.592&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+                }
+              ]
+            },
+            {
+              "feature": "osm-way-671176142",
+              "segment": [
+                "6285234615",
+                "review:c12-taxilane"
+              ],
+              "fraction": 0.13444429268557734,
+              "node": "review:c12-apron-exit",
+              "evidence": [
+                "data/airport-context/review/c12.jpg",
+                "2026-11-26 visual review of overlapping apron lines"
+              ]
+            }
+          ]
+        },
+        {
+          "from": "review:c12-taxilane",
+          "to": "12537602198",
+          "feature": "review:c12-connector",
+          "ref": "C12 reviewed connector",
+          "kind": "taxilane",
+          "length_m": 3.8704557286932757,
+          "tags": {},
+          "inferred": true,
+          "review_evidence": [
+            {
+              "source": "OSIP 2024 aerial",
+              "path": "data/airport-context/review/c12.jpg",
+              "sha256": "6eee01ad3dd02492aebc4593ec2290e742d1d456a10e97b49ddbaea1ac65ffeb",
+              "observation": "Continuous apron pavement at the proposed short connector; supports simulated topological continuity, not a pushback trajectory or exact painted centerline.",
+              "image_metadata": "data/airport-context/review/c12-image.json",
+              "image_metadata_sha256": "4fb37bdadb4624f485ae9c45a8651b15ffe614a45296831d34639678c8c8c45f",
+              "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.599%2C45.5885%2C-122.5955%2C45.592&bboxSR=4326&imageSR=3857&size=1800%2C1800&format=jpg&f=json"
+            }
+          ],
+          "review_splits": []
+        },
+        {
+          "from": "12537602198",
+          "to": "12537602197",
+          "feature": "osm-way-1354785970",
+          "ref": "C12",
+          "kind": "parking_position",
+          "length_m": 83.99048368223715,
+          "tags": {
+            "aeroway": "parking_position",
+            "ref": "C12"
+          },
+          "inferred": false,
+          "review_evidence": null,
+          "review_splits": []
+        }
+      ],
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -122.5822997,
+            45.5896092
+          ],
+          [
+            -122.582161,
+            45.5895063
+          ],
+          [
+            -122.5820011,
+            45.5893861
+          ],
+          [
+            -122.5819063,
+            45.5892535
+          ],
+          [
+            -122.5818649,
+            45.589125
+          ],
+          [
+            -122.5818886,
+            45.5889882
+          ],
+          [
+            -122.582147,
+            45.5886832
+          ],
+          [
+            -122.5823925,
+            45.5883947
+          ],
+          [
+            -122.5826296,
+            45.5880744
+          ],
+          [
+            -122.5826699,
+            45.5880282
+          ],
+          [
+            -122.5827284,
+            45.5879636
+          ],
+          [
+            -122.5827557,
+            45.5879393
+          ],
+          [
+            -122.5827982,
+            45.5879164
+          ],
+          [
+            -122.582861,
+            45.5878901
+          ],
+          [
+            -122.5829389,
+            45.5878724
+          ],
+          [
+            -122.583023,
+            45.5878705
+          ],
+          [
+            -122.5830968,
+            45.5878779
+          ],
+          [
+            -122.5831705,
+            45.5878994
+          ],
+          [
+            -122.5832319,
+            45.5879231
+          ],
+          [
+            -122.585644,
+            45.5888638
+          ],
+          [
+            -122.5856748,
+            45.5888758
+          ],
+          [
+            -122.5860595,
+            45.589024
+          ],
+          [
+            -122.5860958,
+            45.5890352
+          ],
+          [
+            -122.5861332,
+            45.589044
+          ],
+          [
+            -122.586293,
+            45.5890817
+          ],
+          [
+            -122.5863693,
+            45.5891045
+          ],
+          [
+            -122.5864434,
+            45.5891298
+          ],
+          [
+            -122.5865673,
+            45.5891786
+          ],
+          [
+            -122.5874865,
+            45.5895386
+          ],
+          [
+            -122.5884586,
+            45.5899162
+          ],
+          [
+            -122.589537,
+            45.5903376
+          ],
+          [
+            -122.5921707,
+            45.5913671
+          ],
+          [
+            -122.5941088,
+            45.5921239
+          ],
+          [
+            -122.5949127,
+            45.5924334
+          ],
+          [
+            -122.5957091,
+            45.592747
+          ],
+          [
+            -122.5962644,
+            45.59296
+          ],
+          [
+            -122.5964142,
+            45.5930157
+          ],
+          [
+            -122.5965859,
+            45.5930796
+          ],
+          [
+            -122.5968161,
+            45.593136
+          ],
+          [
+            -122.5970789,
+            45.5931474
+          ],
+          [
+            -122.5973456,
+            45.5931047
+          ],
+          [
+            -122.5975651,
+            45.5930316
+          ],
+          [
+            -122.5977886,
+            45.5929134
+          ],
+          [
+            -122.5979334,
+            45.5927925
+          ],
+          [
+            -122.5985894,
+            45.591964
+          ],
+          [
+            -122.5986375,
+            45.5919039
+          ],
+          [
+            -122.5986604,
+            45.5918749
+          ],
+          [
+            -122.5987274,
+            45.5917903
+          ],
+          [
+            -122.5987654,
+            45.591699
+          ],
+          [
+            -122.5987915,
+            45.5916032
+          ],
+          [
+            -122.5987885,
+            45.5915085
+          ],
+          [
+            -122.5987685,
+            45.5914224
+          ],
+          [
+            -122.5987208,
+            45.5913298
+          ],
+          [
+            -122.5986592,
+            45.5912502
+          ],
+          [
+            -122.5985676,
+            45.5911676
+          ],
+          [
+            -122.5984338,
+            45.5910751
+          ],
+          [
+            -122.5983215,
+            45.5910029
+          ],
+          [
+            -122.59832493880668,
+            45.59099859860057
+          ],
+          [
+            -122.596961614966,
+            45.590464877324706
+          ],
+          [
+            -122.5969859,
+            45.5904345
+          ],
+          [
+            -122.5974617,
+            45.5897565
+          ]
+        ]
+      },
+      "unvalidated": [
+        "aircraft dimensions and turns",
+        "pushback and direction where untagged",
+        "runway crossings and hold permissions",
+        "current closures and occupancy"
+      ]
+    },
+    "exit_entry_node": "2886051221",
+    "mapped_hold_node": "8074090812",
+    "runway_release_node": "1473388925",
+    "release_marker_offset_m": 0.006327897944624693,
+    "stand_node": "12537602197",
+    "method": "mapped-a4-to-c12-with-rounded-corners-v1",
+    "rollout_stop_fraction": 0.5,
+    "assumptions": [
+      "Landing stops at 50% of 10L, before A4, instead of the landing-only 70% stop",
+      "Synthetic on-runway continuation joins the mapped A4 endpoint",
+      "Runway stays occupied until the aircraft reference point reaches the rounded path marker adjacent to the southern end of A4, beyond the mapped hold position",
+      "10 m maximum corner trims and constant 4 m/s taxi; no aircraft envelope, braking, conflict or operating-procedure validation",
+      "Retains existing explicit C12/apron source-gap reviews"
+    ]
+  },
+  "runway_checks": {
+    "exit": {
+      "status": "checked_approximate_polygons",
+      "intersections": [
+        {
+          "runway": "10L/28R",
+          "route_segment_indices": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28
+          ]
+        }
+      ],
+      "scope": "centerline only; no aircraft footprint, protected-area buffer, or clearance inference"
+    },
+    "taxi": {
+      "status": "checked_approximate_polygons",
+      "intersections": [],
+      "scope": "centerline only; no aircraft footprint, protected-area buffer, or clearance inference"
+    }
+  }
+}

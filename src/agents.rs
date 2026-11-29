@@ -219,13 +219,18 @@ impl Model {
         flight_plan: Option<&crate::flight_plan::FlightPlan>,
         pilot: bool,
     ) -> anyhow::Result<crate::clearance::Reply> {
+        let arrival = decision.action == crate::clearance::Action::TaxiIn;
         let landing = decision.action == crate::clearance::Action::Land;
-        let scope = if landing {
+        let scope = if arrival {
+            "Only the assigned runway 10L exit via A4, connector, K, T and apron to C12. Runway remains occupied until the configured exit release marker. No runway crossings or new runway entry."
+        } else if landing {
             "Only the pinned simulated approach and rollout on runway 10L are available. Landing clearance reserves the runway. Stops on the runway; no taxi or runway exit permission."
         } else {
             "Only the pinned simulated route is available. Taxi must stop at K1 short of 10L. No runway-entry permission."
         };
-        let prompt = if landing {
+        let prompt = if arrival {
+            include_str!("../prompts/arrival-taxi-controller.txt")
+        } else if landing {
             include_str!("../prompts/landing-controller.txt")
         } else {
             include_str!("../prompts/ground-controller.txt")

@@ -7,6 +7,7 @@ pub enum Action {
     Pushback,
     Taxi,
     Land,
+    TaxiIn,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -47,7 +48,7 @@ impl State {
         match action {
             Action::Pushback => next.pushback_at = Some(tick),
             Action::Taxi => next.taxi_at = Some(tick),
-            Action::Land => anyhow::bail!("landing is not a ground permission"),
+            Action::Land | Action::TaxiIn => anyhow::bail!("landing is not a ground permission"),
         }
         Ok(next)
     }
@@ -114,6 +115,7 @@ impl Decision {
     }
     pub fn request(&self, callsign: &str) -> String {
         match self.action {
+            Action::TaxiIn => format!("Portland ground, {callsign}, rollout complete on runway 10L, request A4 exit and taxi to C12."),
             Action::Land => {
                 format!("Portland tower, {callsign}, returning for runway 10L, request landing.")
             }
@@ -125,6 +127,7 @@ impl Decision {
     }
     pub fn instruction(&self, callsign: &str) -> String {
         match self.action {
+            Action::TaxiIn => format!("{callsign}, exit runway 10L via A4, then assigned connector, K, T and apron route to C12. No runway crossings."),
             Action::Land => format!("{callsign}, continue the assigned simulated approach, runway 10L, cleared to land."),
             Action::Pushback => format!("{callsign}, pushback approved on the assigned C12 route. Stop for tug disconnect and request taxi."),
             Action::Taxi => format!("{callsign}, taxi via the assigned apron route, T, K, K1. Hold short of runway 10L."),
@@ -132,6 +135,7 @@ impl Decision {
     }
     pub fn readback(&self, callsign: &str) -> String {
         match self.action {
+            Action::TaxiIn => format!("Exit 10L via A4, assigned connector, K, T and apron to C12, no runway crossings, {callsign}."),
             Action::Land => format!("Assigned simulated approach, runway 10L, cleared to land, {callsign}."),
             Action::Pushback => format!("Pushback approved on the assigned C12 route, will stop and request taxi, {callsign}."),
             Action::Taxi => format!("Assigned apron route, T, K, K1, hold short runway 10L, {callsign}."),
