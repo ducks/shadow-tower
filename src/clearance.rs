@@ -12,6 +12,8 @@ pub enum Action {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Decision {
+    #[serde(default)]
+    pub radio: crate::airport_package::Radio,
     pub version: u8,
     pub flight_plan_id: String,
     pub flight_plan_revision: u32,
@@ -114,31 +116,30 @@ impl Decision {
         }
     }
     pub fn request(&self, callsign: &str) -> String {
+        let r = &self.radio;
         match self.action {
-            Action::TaxiIn => format!("Portland ground, {callsign}, rollout complete on runway 10L, request A4 exit and taxi to C12."),
-            Action::Land => {
-                format!("Portland tower, {callsign}, returning for runway 10L, request landing.")
-            }
-            Action::Pushback => format!("Portland ground, {callsign}, at C12, request pushback."),
-            Action::Taxi => format!(
-                "Portland ground, {callsign}, pushback complete, ready to taxi for runway 10L."
-            ),
+            Action::TaxiIn => format!("{} ground, {callsign}, rollout complete on runway {}, request {} exit and taxi to {}.",r.facility,r.runway,r.exit,r.stand),
+            Action::Land => format!("{} tower, {callsign}, returning for runway {}, request landing.",r.facility,r.runway),
+            Action::Pushback => format!("{} ground, {callsign}, at {}, request pushback.",r.facility,r.stand),
+            Action::Taxi => format!("{} ground, {callsign}, pushback complete, ready to taxi for runway {}.",r.facility,r.runway),
         }
     }
     pub fn instruction(&self, callsign: &str) -> String {
+        let r = &self.radio;
         match self.action {
-            Action::TaxiIn => format!("{callsign}, exit runway 10L via A4, then assigned connector, K, T and apron route to C12. No runway crossings."),
-            Action::Land => format!("{callsign}, continue the assigned simulated approach, runway 10L, cleared to land."),
-            Action::Pushback => format!("{callsign}, pushback approved on the assigned C12 route. Stop for tug disconnect and request taxi."),
-            Action::Taxi => format!("{callsign}, taxi via the assigned apron route, T, K, K1. Hold short of runway 10L."),
+            Action::TaxiIn => format!("{callsign}, exit runway {} via {}, then {} to {}. No runway crossings.",r.runway,r.exit,r.arrival_route,r.stand),
+            Action::Land => format!("{callsign}, continue the assigned simulated approach, runway {}, cleared to land.",r.runway),
+            Action::Pushback => format!("{callsign}, pushback approved on the assigned {} route. Stop for tug disconnect and request taxi.",r.stand),
+            Action::Taxi => format!("{callsign}, taxi via the {}. Hold short of runway {} at {}.",r.departure_route,r.runway,r.hold_point),
         }
     }
     pub fn readback(&self, callsign: &str) -> String {
+        let r = &self.radio;
         match self.action {
-            Action::TaxiIn => format!("Exit 10L via A4, assigned connector, K, T and apron to C12, no runway crossings, {callsign}."),
-            Action::Land => format!("Assigned simulated approach, runway 10L, cleared to land, {callsign}."),
-            Action::Pushback => format!("Pushback approved on the assigned C12 route, will stop and request taxi, {callsign}."),
-            Action::Taxi => format!("Assigned apron route, T, K, K1, hold short runway 10L, {callsign}."),
+            Action::TaxiIn => format!("Exit {} via {}, {} to {}, no runway crossings, {callsign}.",r.runway,r.exit,r.arrival_route,r.stand),
+            Action::Land => format!("Assigned simulated approach, runway {}, cleared to land, {callsign}.",r.runway),
+            Action::Pushback => format!("Pushback approved on the assigned {} route, will stop and request taxi, {callsign}.",r.stand),
+            Action::Taxi => format!("{}, hold short runway {} at {}, {callsign}.",r.departure_route,r.runway,r.hold_point),
         }
     }
 }
@@ -160,6 +161,7 @@ mod tests {
     #[test]
     fn readback_must_match_flight_route_and_decision() {
         let d = Decision {
+            radio: Default::default(),
             version: 1,
             flight_plan_id: "plan".into(),
             flight_plan_revision: 1,

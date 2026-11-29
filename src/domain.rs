@@ -2,12 +2,17 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Runway {
+    #[serde(default = "legacy_elevation")]
+    pub elevation_m: f64,
     pub name: String,
     pub a_lat: f64,
     pub a_lon: f64,
     pub b_lat: f64,
     pub b_lon: f64,
     pub heading_true: f64,
+}
+fn legacy_elevation() -> f64 {
+    10.0
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Airport {
@@ -112,18 +117,9 @@ pub struct Recording {
     pub frames: Vec<Snapshot>,
 }
 
+#[cfg(test)]
 pub fn kpdx() -> anyhow::Result<Airport> {
-    let mut airport: Airport = toml::from_str(include_str!("../config/kpdx.toml"))?;
-    airport.pavement = Some(serde_json::from_str(include_str!(
-        "../config/kpdx-pavement.geojson"
-    ))?);
-    airport.taxi_trace = Some(serde_json::from_str(include_str!(
-        "../config/kpdx-taxi-trace.json"
-    ))?);
-    airport.context = Some(serde_json::from_str(include_str!(
-        "../config/kpdx-context.geojson"
-    ))?);
-    Ok(airport)
+    Ok(crate::airport_package::Package::bundled()?.airport)
 }
 
 #[cfg(test)]

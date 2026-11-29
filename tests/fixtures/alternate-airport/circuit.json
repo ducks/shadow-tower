@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "testfield-circuit-v1",
+  "airport_id": "XTS1",
+  "turn_trim_m": 1500.0,
+  "source": {
+    "kind": "synthetic_test_fixture"
+  },
+  "limitations": "Fictional rotated test geometry, not navigation data.",
+  "waypoints": [
+    {
+      "id": "SIM-CLIMB-END",
+      "latitude_deg": 35.162889577417744,
+      "longitude_deg": -106.46433430402844,
+      "altitude_m_msl": 800.0,
+      "speed_mps": 80.0
+    },
+    {
+      "id": "SIM-OUTBOUND",
+      "latitude_deg": 35.136935946977694,
+      "longitude_deg": -106.455299542888,
+      "altitude_m_msl": 940.0,
+      "speed_mps": 80.0
+    },
+    {
+      "id": "SIM-CROSSWIND",
+      "latitude_deg": 35.12710237769717,
+      "longitude_deg": -106.49767273508118,
+      "altitude_m_msl": 940.0,
+      "speed_mps": 80.0
+    },
+    {
+      "id": "SIM-DOWNWIND",
+      "latitude_deg": 35.29873084302864,
+      "longitude_deg": -106.55741860349643,
+      "altitude_m_msl": 940.0,
+      "speed_mps": 80.0
+    },
+    {
+      "id": "SIM-BASE",
+      "latitude_deg": 35.30856441230917,
+      "longitude_deg": -106.51504541130326,
+      "altitude_m_msl": 740.0,
+      "speed_mps": 80.0
+    },
+    {
+      "id": "SIM-FINAL-ENTRY",
+      "latitude_deg": 35.28261078186912,
+      "longitude_deg": -106.50601065016282,
+      "altitude_m_msl": 540.0,
+      "speed_mps": 80.0
+    }
+  ]
+}

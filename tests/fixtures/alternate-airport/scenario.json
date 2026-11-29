@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "fictional-alternate-round-trip-v1",
+  "airport": "airport.toml",
+  "pavement": null,
+  "context": null,
+  "departure_taxi": "departure.json",
+  "traced_taxi": null,
+  "circuit": "circuit.json",
+  "arrival_taxi": "arrival.json",
+  "runway_geometry": "16 / 34",
+  "radio": {
+    "airport": "XTS1",
+    "facility": "Testfield",
+    "runway": "16",
+    "stand": "B7",
+    "hold_point": "N3",
+    "departure_route": "apron, M, N3",
+    "exit": "E2",
+    "arrival_route": "M and the apron"
+  },
+  "callsign": "TEST77",
+  "elevation_m": 250.0,
+  "touchdown_fraction": 0.15,
+  "rollout_stop_fraction": 0.7,
+  "touchdown_speed_mps": 60.0
+}

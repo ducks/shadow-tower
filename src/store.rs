@@ -1,5 +1,5 @@
 //! Local history for simulated flights. Database work runs off the async executor.
-use crate::domain::Observation;
+use crate::{domain::Observation, flight_plan::DepartureTiming};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use std::{
@@ -27,16 +27,6 @@ pub struct FlightEvent {
     pub tick: u64,
     pub kind: String,
     pub details: serde_json::Value,
-}
-#[derive(Clone)]
-pub struct DepartureTiming {
-    pub arrival_taxi_enabled: bool,
-    pub landing_enabled: bool,
-    pub circuit_enabled: bool,
-    pub seconds_per_tick: u64,
-    pub release_tick: u64,
-    pub ready_tick: u64,
-    pub ground_route: Option<serde_json::Value>,
 }
 impl Store {
     pub async fn open(path: &Path) -> anyhow::Result<Self> {
@@ -108,48 +98,8 @@ impl Store {
         trajectory: crate::departure::TrajectorySource,
         timing: DepartureTiming,
     ) -> anyhow::Result<crate::flight_plan::FlightPlan> {
-        let mut plan =
-            crate::flight_plan::FlightPlan::departure(id, &observation.callsign, &timing);
-        if plan.departure_stand.as_deref() == Some("C12")
-            && matches!(trajectory, crate::departure::TrajectorySource::Scripted)
-        {
-            let route: shadow_tower::air_route::AirRouteSpec =
-                serde_json::from_str(include_str!("../config/kpdx-local-circuit.json"))?;
-            route.validate()?;
-            plan.airborne_route = Some(route);
-            plan.execution_scope = "Departure only. The fictional circuit is a route proposal; return movement, approach, landing and arrival taxi are not implemented.".into();
-        }
-        anyhow::ensure!(
-            !plan.circuit_enabled || plan.airborne_route.is_some(),
-            "circuit execution requires scripted C12 departure"
-        );
-        if plan.circuit_enabled {
-            plan.execution_scope = "Scripted departure and rounded fictional circuit to return entry. Simulation pauses before approach; no approach, landing or arrival taxi authorization.".into();
-        }
-        if timing.landing_enabled {
-            anyhow::ensure!(plan.circuit_enabled, "landing requires circuit execution");
-            plan.landing_plan = Some(crate::landing::Plan::for_route(
-                plan.airborne_route.as_ref().expect("validated circuit"),
-            )?);
-            plan.execution_scope = "Scripted departure, circuit, and separately cleared approach, landing and rollout. Stops on runway 10L; runway exit and arrival taxi are not implemented.".into();
-        }
-        if timing.arrival_taxi_enabled {
-            let landing = plan
-                .landing_plan
-                .as_mut()
-                .ok_or_else(|| anyhow::anyhow!("arrival taxi requires landing execution"))?;
-            let arrival = crate::arrival_taxi::Plan::load()?;
-            let start = arrival.exit.waypoints[0];
-            landing.stop = crate::landing::Point {
-                latitude_deg: start.latitude_deg,
-                longitude_deg: start.longitude_deg,
-                altitude_m_msl: 10.0,
-            };
-            landing.id.push_str("-a4-exit");
-            landing.source="Fictional approach and rollout; touchdown at 15%, stop at 50% of configured 10L before mapped A4 exit. Stop is pinned to the arrival-taxi route start. No aircraft performance validation.".into();
-            plan.arrival_taxi = Some(arrival);
-            plan.execution_scope="Scripted departure, circuit, separately cleared landing and separately cleared A4 exit/taxi to C12. Runway remains occupied until the configured exit release marker.".into();
-        }
+        let plan =
+            crate::flight_plan::FlightPlan::build(id, &observation.callsign, &trajectory, &timing)?;
         let id = id.to_owned();
         let obs = observation.clone();
         let pilot_id = pilot_id.to_owned();
@@ -181,7 +131,9 @@ impl Store {
                 tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,?2,'departure_phase',?3)",params![id,tick,serde_json::json!({"phase":phase}).to_string()])?;
             }
             if occupancy_changed {
-                tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,?2,'runway_occupancy',?3)",params![id,tick,serde_json::json!({"runway":"10L","occupied":runway_occupied,"source":"simulation"}).to_string()])?;
+                let plan: String = tx.query_row("SELECT flight_plan FROM flights WHERE id=?1",params![id],|r|r.get(0))?;
+                let plan: crate::flight_plan::FlightPlan = serde_json::from_str(&plan)?;
+                tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,?2,'runway_occupancy',?3)",params![id,tick,serde_json::json!({"runway":plan.planned_departure_runway,"occupied":runway_occupied,"source":"simulation"}).to_string()])?;
             }
             tx.commit()?; Ok(())
         }).await
@@ -352,6 +304,7 @@ mod tests {
                     resolved_aircraft: "a320".into(),
                 },
                 DepartureTiming {
+                    package: crate::airport_package::Package::bundled().unwrap(),
                     arrival_taxi_enabled: false,
                     landing_enabled: false,
                     circuit_enabled: false,
@@ -370,6 +323,7 @@ mod tests {
                 "pilot-2",
                 TrajectorySource::Scripted,
                 DepartureTiming {
+                    package: crate::airport_package::Package::bundled().unwrap(),
                     arrival_taxi_enabled: false,
                     landing_enabled: false,
                     circuit_enabled: false,
@@ -519,6 +473,7 @@ mod migration_tests {
             .await
             .unwrap();
         let decision = crate::clearance::Decision {
+            radio: Default::default(),
             version: 1,
             id: "d".into(),
             flight_id: "f".into(),

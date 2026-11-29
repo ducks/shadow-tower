@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 use shadow_tower::ground::{GroundRoute, GroundRouteSpec};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Plan {
+    #[serde(default = "default_elevation")]
+    pub elevation_m: f64,
     pub version: u32,
     pub id: String,
     pub runway: String,
@@ -12,15 +14,27 @@ pub struct Plan {
     pub provenance: serde_json::Value,
     pub runway_checks: serde_json::Value,
 }
+fn default_elevation() -> f64 {
+    10.0
+}
 impl Plan {
+    #[cfg(test)]
     pub fn load() -> anyhow::Result<Self> {
         let plan: Self = serde_json::from_str(include_str!("../config/kpdx-arrival-taxi.json"))?;
         plan.routes()?;
         Ok(plan)
     }
+    pub fn validate(&self) -> anyhow::Result<()> {
+        self.routes()?;
+        Ok(())
+    }
     fn routes(&self) -> anyhow::Result<(GroundRoute, GroundRoute)> {
         anyhow::ensure!(
-            self.version == 1 && self.runway == "10L" && self.stand == "C12",
+            self.version == 1
+                && !self.id.trim().is_empty()
+                && !self.runway.is_empty()
+                && !self.stand.is_empty()
+                && self.elevation_m.is_finite(),
             "unsupported arrival taxi plan"
         );
         anyhow::ensure!(
@@ -60,7 +74,7 @@ impl Plan {
         };
         frame.observation.latitude = position.latitude_deg;
         frame.observation.longitude = position.longitude_deg;
-        frame.observation.altitude_m = Some(10.0);
+        frame.observation.altitude_m = Some(self.elevation_m);
         frame.observation.velocity_ms = Some(sample.speed_mps);
         frame.observation.heading_deg = Some(sample.heading_true_deg);
         frame.observation.vertical_rate_ms = Some(0.0);

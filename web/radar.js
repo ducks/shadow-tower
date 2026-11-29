@@ -44,9 +44,9 @@
       ctx.beginPath();f.geometry.coordinates.forEach(([lon,lat],i)=>{const p=project(lat,lon,w,h);i?ctx.lineTo(...p):ctx.moveTo(...p);});ctx.stroke();
     }
     const stand=airport.taxi_trace?.pushback?.waypoints?.[0];
-    if(stand){const p=project(stand.latitude_deg,stand.longitude_deg,w,h);ctx.fillStyle='#c9b9ed';ctx.font='11px monospace';ctx.fillText('C12 · START',p[0]+10,p[1]+15);}
+    if(stand){const p=project(stand.latitude_deg,stand.longitude_deg,w,h);ctx.fillStyle='#c9b9ed';ctx.font='11px monospace';ctx.fillText(`${lastSnapshot?.flight_plan?.departure_stand || 'STAND'} · START`,p[0]+10,p[1]+15);}
     const hold=airport.taxi_trace?.approach?.waypoints?.at(-1);
-    if(hold){const p=project(hold.latitude_deg,hold.longitude_deg,w,h);ctx.setLineDash([]);ctx.strokeStyle='#eaf8ed';ctx.beginPath();ctx.arc(...p,4,0,Math.PI*2);ctx.stroke();if(viewRadius<1){ctx.fillStyle='#cde7d3';ctx.font='11px monospace';ctx.fillText('K1 · HOLD SHORT',p[0]+10,p[1]+15);}}
+    if(hold){const p=project(hold.latitude_deg,hold.longitude_deg,w,h);ctx.setLineDash([]);ctx.strokeStyle='#eaf8ed';ctx.beginPath();ctx.arc(...p,4,0,Math.PI*2);ctx.stroke();if(viewRadius<1){ctx.fillStyle='#cde7d3';ctx.font='11px monospace';ctx.fillText(`${lastSnapshot?.flight_plan?.radio?.hold_point || 'HOLD'} · HOLD SHORT`,p[0]+10,p[1]+15);}}
     ctx.restore();
   }
   function drawCircuit(w,h) {
@@ -161,7 +161,7 @@
     document.querySelector('#context-note').hidden=!airport.context;
     const available=pavementFeatures().some(f=>f.geometry.type==='Polygon');
     const sources=[...new Set(pavementFeatures().map(f=>f.properties.source?.name).filter(Boolean))].join(', ') || 'source recorded with geometry';
-    text('#surface-note',available?`Runway pavement approximations · ${sources}${airport.taxi_trace?.pushback?' · C12 → K1: proposed pushback and taxi':airport.taxi_trace?' · K1: aerial-traced proposal, FAA diagram reference':''}`:'Runway centerlines · pavement geometry unavailable in this session');
+    text('#surface-note',available?`Runway pavement approximations · ${sources}${airport.taxi_trace?.pushback?' · proposed pushback and taxi':airport.taxi_trace?' · configured taxi route':''}`:'Runway centerlines · pavement geometry unavailable in this session');
   }
   const audioToggle=document.querySelector('#audio-toggle'); audioToggle.setAttribute('aria-pressed','false');
   function playNext() { if(!unlocked || !simPlaying || playing || !queue.length)return; const item=queue.shift(); playing=true; activeId=item.id; document.querySelectorAll('.message').forEach(n=>n.classList.toggle('active',n.dataset.id===item.id)); audio.src=item.url; audio.play().catch(()=>{playing=false; unlocked=false;audioToggle.setAttribute('aria-pressed','false');audioToggle.textContent='◖ ENABLE AUDIO';text('#radio-status','Audio needs another click');}); }
@@ -179,7 +179,7 @@
     const rows=[['Scheduled release',plan.scheduled_release_tick],['Pushback started',progress.pushback_started_tick],['Taxi started',progress.taxi_started_tick],['Takeoff roll',progress.takeoff_roll_started_tick],['Initial climb',progress.initial_climb_tick],['Departure complete',progress.completed_tick]];
     if(plan.circuit_enabled)rows.push(['Circuit started',progress.circuit_started_tick],['Return entry',progress.return_entry_tick]);
     if(plan.landing_plan)rows.push(['Approach started',progress.approach_started_tick],['Touchdown',progress.touchdown_tick],['Rollout complete',progress.landing_complete_tick]);
-    if(plan.arrival_taxi)rows.push(['Runway vacated',progress.runway_vacated_tick],['Parked at C12',progress.parked_tick]);
+    if(plan.arrival_taxi)rows.push(['Runway vacated',progress.runway_vacated_tick],[`Parked at ${plan.arrival_taxi.stand}`,progress.parked_tick]);
     rows.forEach(([name,tick])=>{const item=document.createElement('div'),term=document.createElement('dt'),value=document.createElement('dd');term.textContent=name;value.textContent=tick==null?'Not observed':time(tick);item.append(term,value);grid.append(item);});panel.append(grid);
     const note=document.createElement('p');note.className='hint micro';note.textContent='Simulated elapsed time · movement times are recorded when each phase begins. Scheduled release makes the flight eligible; it still needs clearance.';panel.append(note);
   }
@@ -199,7 +199,7 @@
   function update(snapshot) {
     if(lastSnapshot?.flight_plan?.id!==snapshot.flight_plan?.id)circuitVisibility(false);
     document.querySelector('#map-circuit').hidden=!snapshot.flight_plan?.airborne_route;
-    text('#circuit-note',snapshot.flight_plan?.arrival_taxi?'Fictional C12 round trip · separate landing and arrival-taxi clearances.':snapshot.flight_plan?.landing_plan?'Fictional circuit and landing · approach requires a separate clearance.':snapshot.flight_plan?.circuit_enabled?'Fictional simulated circuit · pauses at return entry before approach.':'Fictional circuit proposal · dashed route is planned, not yet flown.');
+    text('#circuit-note',snapshot.flight_plan?.arrival_taxi?'Fictional round trip · separate landing and arrival-taxi clearances.':snapshot.flight_plan?.landing_plan?'Fictional circuit and landing · approach requires a separate clearance.':snapshot.flight_plan?.circuit_enabled?'Fictional simulated circuit · pauses at return entry before approach.':'Fictional circuit proposal · dashed route is planned, not yet flown.');
     if(lastMode!==snapshot.mode && snapshot.mode==='departure'){scheduleFilter='departure';document.querySelectorAll('[data-schedule]').forEach(b=>{const isSelected=b.dataset.schedule===scheduleFilter;b.classList.toggle('active',isSelected);b.setAttribute('aria-pressed',String(isSelected));});}
     if((lastMode && lastMode!==snapshot.mode) || (lastGeneration!==null && lastGeneration!==snapshot.generation)){seen.clear();queue=[];audio.pause();playing=false;activeId=null;positions.clear();} lastMode=snapshot.mode;lastGeneration=snapshot.generation;
     const openapButton=document.querySelector('[data-scenario="openap"]');openapButton.disabled=!snapshot.openap_available;openapButton.title=snapshot.openap_available?'Start an OpenAP-backed departure':'Set SHADOW_OPENAP_DATA_DIR and restart the server to enable';

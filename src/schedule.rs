@@ -24,13 +24,13 @@ pub struct Schedule {
     key: String,
 }
 impl Schedule {
-    pub fn from_env() -> anyhow::Result<Option<Self>> {
+    pub fn from_env(airport: &str) -> anyhow::Result<Option<Self>> {
         let key = match std::env::var("SHADOW_AERODATABOX_KEY") {
             Ok(v) if !v.is_empty() => v,
             _ => return Ok(None),
         };
         let endpoint = std::env::var("SHADOW_SCHEDULE_ENDPOINT").unwrap_or_else(|_| {
-            "https://aerodatabox.p.rapidapi.com/flights/airports/icao/KPDX".into()
+            format!("https://aerodatabox.p.rapidapi.com/flights/airports/icao/{airport}")
         });
         let url = reqwest::Url::parse(&endpoint)?;
         anyhow::ensure!(

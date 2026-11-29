@@ -1,6 +1,6 @@
 use crate::{
     agents::Model,
-    domain::{Aircraft, Airport, CockpitTransmission, Recording, Snapshot, Transmission},
+    domain::{Aircraft, CockpitTransmission, Recording, Snapshot, Transmission},
     radio::Speech,
     traffic::{self, Tracker},
 };
@@ -24,7 +24,9 @@ use tower_http::services::ServeDir;
 
 #[derive(Template)]
 #[template(path = "index.html")]
-struct Page;
+struct Page {
+    airport: crate::domain::Airport,
+}
 #[derive(Clone)]
 pub struct App {
     inner: Arc<Mutex<Sim>>,
@@ -56,6 +58,7 @@ struct CockpitJob {
     cockpit: Vec<CockpitTransmission>,
 }
 struct Sim {
+    package: crate::airport_package::Package,
     world: crate::world::World,
     openap_departure: Option<crate::departure::OpenApDeparture>,
     departure_uses_openap: bool,
@@ -171,11 +174,17 @@ impl Sim {
                     if self.world.landing_cleared_at.is_some()
                         && f.observation.on_ground != Some(true)
                     {
-                        "10L RESERVED FOR LANDING · SIMULATED".into()
+                        format!(
+                            "{} RESERVED FOR LANDING · SIMULATED",
+                            self.package.manifest.radio.runway
+                        )
                     } else if f.runway_occupied {
-                        "10L OCCUPIED · SIMULATED".into()
+                        format!(
+                            "{} OCCUPIED · SIMULATED",
+                            self.package.manifest.radio.runway
+                        )
                     } else {
-                        "10L CLEAR · SIMULATED".into()
+                        format!("{} CLEAR · SIMULATED", self.package.manifest.radio.runway)
                     }
                 })
             } else {
@@ -204,7 +213,7 @@ impl Sim {
                         .as_ref()
                         .is_some_and(|p| p.circuit_enabled)
                 {
-                    board.status=if self.world.flight_plan.as_ref().is_some_and(|p|p.arrival_taxi.is_some()) {"Fictional C12 round trip · separate landing and arrival-taxi clearances"} else if self.world.flight_plan.as_ref().is_some_and(|p|p.landing_plan.is_some()) { "Fictional local circuit and cleared landing · stops on runway after rollout" } else { "Fictional local circuit · simulation pauses at return entry · approach and landing not yet simulated" }.into();
+                    board.status=if self.world.flight_plan.as_ref().is_some_and(|p|p.arrival_taxi.is_some()) {"Fictional round trip · separate landing and arrival-taxi clearances"} else if self.world.flight_plan.as_ref().is_some_and(|p|p.landing_plan.is_some()) { "Fictional local circuit and cleared landing · stops on runway after rollout" } else { "Fictional local circuit · simulation pauses at return entry · approach and landing not yet simulated" }.into();
                 }
                 board
             },
@@ -212,7 +221,11 @@ impl Sim {
     }
 }
 impl App {
-    pub async fn new(mut airport: Airport, data: PathBuf) -> anyhow::Result<Self> {
+    pub async fn new(
+        package: crate::airport_package::Package,
+        data: PathBuf,
+    ) -> anyhow::Result<Self> {
+        let mut airport = package.airport.clone();
         tokio::fs::create_dir_all(data.join("audio")).await?;
         let source_mode = std::env::var("SHADOW_TELEMETRY").unwrap_or_else(|_| "live".into());
         anyhow::ensure!(
@@ -222,8 +235,12 @@ impl App {
             ),
             "SHADOW_TELEMETRY must be live, synthetic, simulation, or departure"
         );
+        anyhow::ensure!(
+            package.bundled || matches!(source_mode.as_str(), "departure" | "live"),
+            "legacy synthetic/arrival demos are bundled fixtures; use departure or live for custom scenarios"
+        );
         let live = if source_mode == "live" {
-            Some(crate::opensky::OpenSky::from_env()?)
+            Some(crate::opensky::OpenSky::from_env(&airport)?)
         } else {
             None
         };
@@ -232,7 +249,7 @@ impl App {
             .map(|p| p.poll_seconds().saturating_mul(2).clamp(60, 900))
             .unwrap_or(30);
         let schedule = if source_mode == "live" {
-            crate::schedule::Schedule::from_env()?
+            crate::schedule::Schedule::from_env(&airport.icao)?
         } else {
             None
         };
@@ -277,12 +294,30 @@ impl App {
             .ok()
             .and_then(|v| v.parse::<u64>().ok())
             .unwrap_or(0);
-        let taxi_plan = if std::env::var("SHADOW_TAXI_DEMO").as_deref() == Ok("c12") {
-            Some(crate::departure::TaxiPlan::c12()?)
+        let taxi_plan = if matches!(
+            std::env::var("SHADOW_TAXI_DEMO").as_deref(),
+            Ok("configured" | "c12")
+        ) {
+            Some(crate::departure::TaxiPlan::from_bundle(
+                &package.departure_taxi.to_string(),
+                &airport.icao,
+                package.manifest.elevation_m,
+            )?)
         } else if std::env::var("SHADOW_TAXI_DEMO").as_deref() == Ok("traced") {
-            Some(crate::departure::TaxiPlan::traced()?)
+            Some(crate::departure::TaxiPlan::from_bundle(
+                &package
+                    .traced_taxi
+                    .as_ref()
+                    .ok_or_else(|| anyhow::anyhow!("scenario has no traced taxi route"))?
+                    .to_string(),
+                &airport.icao,
+                package.manifest.elevation_m,
+            )?)
         } else if std::env::var("SHADOW_TAXI_DEMO").as_deref() == Ok("1") {
-            Some(crate::departure::TaxiPlan::fictional(&airport.runways[0])?)
+            Some(crate::departure::TaxiPlan::fictional(
+                &package.runway,
+                package.manifest.elevation_m,
+            )?)
         } else {
             None
         };
@@ -321,10 +356,11 @@ impl App {
         };
         let (departure_id, pilot, flight_plan) = if source_mode == "departure" {
             let id = uuid::Uuid::new_v4().to_string();
-            let frame = taxi_plan.as_ref().map_or_else(
-                || crate::departure::frame(&airport.runways[0], 0),
+            let mut frame = taxi_plan.as_ref().map_or_else(
+                || crate::departure::frame(&package.runway, 0),
                 |plan| plan.frame(0, 0),
             );
+            package.identify(&mut frame);
             let pilot = crate::world::PilotIdentity {
                 id: uuid::Uuid::new_v4().to_string(),
                 flight_id: id.clone(),
@@ -339,7 +375,8 @@ impl App {
                         .map_or(crate::departure::TrajectorySource::Scripted, |profile| {
                             profile.source()
                         }),
-                    crate::store::DepartureTiming {
+                    crate::flight_plan::DepartureTiming {
+                        package: package.clone(),
                         arrival_taxi_enabled,
                         landing_enabled,
                         circuit_enabled,
@@ -380,7 +417,7 @@ impl App {
         let initial_schedule = if source_mode == "simulation" {
             crate::scenario::board(1, &[0])
         } else if source_mode == "departure" {
-            crate::scenario::departure_board("scheduled", departure_release_tick)
+            crate::scenario::departure_board("scheduled", departure_release_tick, &package.manifest)
         } else {
             crate::schedule::Board {
                 status: if schedule.is_some() {
@@ -404,6 +441,7 @@ impl App {
         let (events, _) = broadcast::channel(64);
         let (jobs, rx) = mpsc::channel(8);
         let (cockpit_jobs, cockpit_rx) = mpsc::channel(4);
+        let tracker = Tracker::with_max_age(max_age, &airport);
         let app = Self {
             inner: Arc::new(Mutex::new(Sim {
                 openap_departure,
@@ -416,13 +454,14 @@ impl App {
                 original_uses_openap: departure_uses_openap,
                 turnaround_seconds,
                 turnaround_remaining: None,
+                package,
                 original_mode: source_mode.clone(),
                 world: crate::world::World::new(
                     airport,
                     departure_id,
                     pilot,
                     flight_plan,
-                    Tracker::with_max_age(max_age),
+                    tracker,
                     initial_schedule,
                     initial_flights,
                     if taxi_ticks == 0 {
@@ -506,7 +545,8 @@ async fn clock(app: App) {
             if remaining > 1 {
                 s.turnaround_remaining = Some(remaining - 1);
                 s.status = format!(
-                    "Parked at C12 · next departure in {} seconds",
+                    "Parked at {} · next departure in {} seconds",
+                    s.package.manifest.radio.stand,
                     remaining - 1
                 );
             } else if reset_sim(&app, &mut s, "reset").await.is_err() {
@@ -539,8 +579,11 @@ async fn clock(app: App) {
         let tick = s.tick;
         if s.mode == "departure" {
             if !s.world.departure_state.is_due(tick) {
-                s.world.schedule =
-                    crate::scenario::departure_board("scheduled", s.departure_release_tick);
+                s.world.schedule = crate::scenario::departure_board(
+                    "scheduled",
+                    s.departure_release_tick,
+                    &s.package.manifest,
+                );
                 let snapshot = s.snapshot();
                 if s.frames.len() < 3600 {
                     s.frames.push(snapshot.clone());
@@ -562,7 +605,7 @@ async fn clock(app: App) {
                 s.world.departure_state,
                 tick,
                 s.departure_step_seconds,
-                &s.world.airport.runways[0],
+                &s.package.runway,
                 model,
                 s.taxi_plan.as_ref(),
             ) {
@@ -593,6 +636,7 @@ async fn clock(app: App) {
             let Some(mut frame) = transition.frame else {
                 continue;
             };
+            s.package.identify(&mut frame);
             let mut circuit_started_tick = s.world.circuit_started_tick;
             if let Some(route) = s
                 .world
@@ -699,8 +743,11 @@ async fn clock(app: App) {
             s.world
                 .tracker
                 .update(vec![frame.observation.clone()], tick);
-            s.world.schedule =
-                crate::scenario::departure_board(frame.phase, s.departure_release_tick);
+            s.world.schedule = crate::scenario::departure_board(
+                frame.phase,
+                s.departure_release_tick,
+                &s.package.manifest,
+            );
             let cockpit_trigger = phase_changed && frame.phase == "initial climb";
             s.world.departure_frame = Some(frame);
             if cockpit_trigger {
@@ -734,7 +781,7 @@ async fn clock(app: App) {
                     .as_ref()
                     .is_some_and(|f| f.phase == "awaiting arrival taxi")
                 {
-                    "Awaiting arrival-taxi clearance · stopped on runway 10L"
+                    "Awaiting arrival-taxi clearance · stopped on assigned runway"
                 } else {
                     "Awaiting landing clearance · simulation clock held at return entry"
                 }
@@ -770,9 +817,9 @@ async fn clock(app: App) {
             }) {
                 s.playing = false;
                 s.status = if parked {
-                    "Parked at C12 · round trip complete"
+                    "Parked at stand · round trip complete"
                 } else if landing_complete {
-                    "Landing complete · stopped on runway 10L · runway exit not simulated"
+                    "Landing complete · stopped on assigned runway · runway exit not simulated"
                 } else if circuit_enabled {
                     "Circuit return entry reached · simulation paused before approach"
                 } else if s.departure_uses_openap {
@@ -785,7 +832,10 @@ async fn clock(app: App) {
                     if let Some(seconds) = s.turnaround_seconds {
                         s.turnaround_remaining = Some(seconds);
                         s.playing = true;
-                        s.status = format!("Parked at C12 · next departure in {seconds} seconds");
+                        s.status = format!(
+                            "Parked at {} · next departure in {seconds} seconds",
+                            s.package.manifest.radio.stand
+                        );
                     }
                 }
                 let snapshot = s.snapshot();
@@ -1077,7 +1127,9 @@ fn clearance_active(s: &Sim, job: &Job, decision: &crate::clearance::Decision) -
                 .flight_plan
                 .as_ref()
                 .and_then(|p| p.landing_plan.as_ref())
-                .is_some_and(|p| p.id == decision.route_id && p.runway == "10L")
+                .is_some_and(|p| {
+                    p.id == decision.route_id && p.runway == s.package.manifest.radio.runway
+                })
             && s.world
                 .departure_frame
                 .as_ref()
@@ -1153,6 +1205,7 @@ async fn clearance_exchange(app: &App, job: &Job, model: Option<&Model>, speech:
             return;
         };
         Decision {
+            radio: flight_plan.radio.clone(),
             version: 1,
             flight_plan_id: flight_plan.id.clone(),
             flight_plan_revision: flight_plan.revision,
@@ -1358,7 +1411,7 @@ async fn clearance_exchange(app: &App, job: &Job, model: Option<&Model>, speech:
         return;
     }
     if decision.action == Action::Land {
-        let result = serde_json::json!({"cleared_at":s.tick,"runway":"10L","runway_reserved":true,"landing_route_id":decision.route_id,"scope":"simulated approach, touchdown and rollout only; runway remains occupied at stop"});
+        let result = serde_json::json!({"cleared_at":s.tick,"runway":s.package.manifest.radio.runway,"runway_reserved":true,"landing_route_id":decision.route_id,"scope":"simulated approach, touchdown and rollout only; runway remains occupied at stop"});
         if let Err(error) = app
             .store
             .clearance_decision(&decision, s.tick, "accepted", result)
@@ -1376,7 +1429,7 @@ async fn clearance_exchange(app: &App, job: &Job, model: Option<&Model>, speech:
         return;
     }
     if decision.action == Action::TaxiIn {
-        let result = serde_json::json!({"cleared_at":s.tick,"route_id":decision.route_id,"destination_stand":"C12","runway_remains_occupied_until_exit_complete":true,"scope":"assigned A4 runway exit and taxi to C12 only; no other runway entry or crossing"});
+        let result = serde_json::json!({"cleared_at":s.tick,"route_id":decision.route_id,"destination_stand":s.package.manifest.radio.stand,"runway_remains_occupied_until_exit_complete":true,"scope":"assigned runway exit and taxi route only; no other runway entry or crossing"});
         if let Err(error) = app
             .store
             .clearance_decision(&decision, s.tick, "accepted", result)
@@ -1485,6 +1538,7 @@ async fn radio_loop(
             next_exchange = Instant::now() + spacing;
             continue;
         }
+        let airport_id = { app.inner.lock().await.world.airport.icao.clone() };
         let scripted_tower = matches!(job.agent_mode, crate::agents::AgentMode::Departure)
             && std::env::var("SHADOW_TOWER_CONTROLLER").as_deref() == Ok("scripted");
         let controller_result = if scripted_tower {
@@ -1499,7 +1553,13 @@ async fn radio_loop(
             };
             Ok(Some((
                 callsign.clone(),
-                format!("{callsign}, {route_instruction}runway 10L, cleared for takeoff."),
+                format!(
+                    "{callsign}, {route_instruction}runway {}, cleared for takeoff.",
+                    job.flight_plan
+                        .as_ref()
+                        .expect("departure plan")
+                        .planned_departure_runway
+                ),
                 Some(crate::agents::Instruction::Takeoff),
             )))
         } else if let Some(model) = model.as_ref() {
@@ -1508,6 +1568,7 @@ async fn radio_loop(
                     &job.aircraft,
                     &job.traffic,
                     crate::agents::AgentContext {
+                        airport: &airport_id,
                         flight_plan: job.flight_plan.as_ref(),
                         recent: &job.recent,
                         pilot: None,
@@ -1583,7 +1644,13 @@ async fn radio_loop(
             };
             Ok(Some((
                 callsign.clone(),
-                format!("{route_readback}runway 10L, cleared for takeoff, {callsign}."),
+                format!(
+                    "{route_readback}runway {}, cleared for takeoff, {callsign}.",
+                    job.flight_plan
+                        .as_ref()
+                        .expect("departure plan")
+                        .planned_departure_runway
+                ),
                 None,
             )))
         } else if let Some(model) = model.as_ref() {
@@ -1592,6 +1659,7 @@ async fn radio_loop(
                     &job.aircraft,
                     &job.traffic,
                     crate::agents::AgentContext {
+                        airport: &airport_id,
                         flight_plan: job.flight_plan.as_ref(),
                         recent: &pilot_recent,
                         pilot: pilot.as_ref(),
@@ -1632,7 +1700,7 @@ async fn radio_loop(
                                     id,
                                     s.tick,
                                     "takeoff_clearance_accepted",
-                                    serde_json::json!({"runway":"10L","source":"simulation", "controller":if scripted_tower {"scripted_baseline"} else {"model"},"airborne_route_id":job.flight_plan.as_ref().filter(|p|p.circuit_enabled).and_then(|p|p.airborne_route.as_ref()).map(|r|&r.id), "action": crate::kernel::RecordedAction { version: 1, tick: s.tick, action: crate::kernel::DepartureAction::GrantTakeoffClearance }}),
+                                    serde_json::json!({"runway":s.package.manifest.radio.runway,"source":"simulation", "controller":if scripted_tower {"scripted_baseline"} else {"model"},"airborne_route_id":job.flight_plan.as_ref().filter(|p|p.circuit_enabled).and_then(|p|p.airborne_route.as_ref()).map(|r|&r.id), "action": crate::kernel::RecordedAction { version: 1, tick: s.tick, action: crate::kernel::DepartureAction::GrantTakeoffClearance }}),
                                     None,
                                     None,
                                 )
@@ -1662,7 +1730,7 @@ async fn radio_loop(
                                 ),
                                 crate::agents::Instruction::Takeoff => (
                                     "takeoff_clearance_accepted",
-                                    serde_json::json!({"runway":"10L", "source":"simulation"}),
+                                    serde_json::json!({"runway":s.package.manifest.radio.runway, "source":"simulation"}),
                                     None,
                                     None,
                                 ),
@@ -1918,8 +1986,9 @@ async fn flight_events(State(app): State<App>, Path(id): Path<String>) -> impl I
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
-async fn index() -> impl IntoResponse {
-    match Page.render() {
+async fn index(State(app): State<App>) -> impl IntoResponse {
+    let airport = app.inner.lock().await.world.airport.clone();
+    match (Page { airport }).render() {
         Ok(page) => Html(page).into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
@@ -1977,10 +2046,11 @@ async fn reset_sim(app: &App, s: &mut Sim, command: &str) -> Result<(), axum::re
     };
     let (departure_id, pilot, flight_plan) = if target_mode == "departure" {
         let id = uuid::Uuid::new_v4().to_string();
-        let frame = s.taxi_plan.as_ref().map_or_else(
-            || crate::departure::frame(&s.world.airport.runways[0], 0),
+        let mut frame = s.taxi_plan.as_ref().map_or_else(
+            || crate::departure::frame(&s.package.runway, 0),
             |plan| plan.frame(0, 0),
         );
+        s.package.identify(&mut frame);
         let pilot = crate::world::PilotIdentity {
             id: uuid::Uuid::new_v4().to_string(),
             flight_id: id.clone(),
@@ -1997,7 +2067,8 @@ async fn reset_sim(app: &App, s: &mut Sim, command: &str) -> Result<(), axum::re
                     .map_or(crate::departure::TrajectorySource::Scripted, |profile| {
                         profile.source()
                     }),
-                crate::store::DepartureTiming {
+                crate::flight_plan::DepartureTiming {
+                    package: s.package.clone(),
                     arrival_taxi_enabled: s.arrival_taxi_enabled,
                     landing_enabled: s.landing_enabled,
                     circuit_enabled: s.circuit_enabled,
@@ -2022,6 +2093,10 @@ async fn reset_sim(app: &App, s: &mut Sim, command: &str) -> Result<(), axum::re
     } else {
         (None, None, None)
     };
+    s.world.airport = s.package.airport.clone();
+    if let Some(taxi) = &s.taxi_plan {
+        s.world.airport.taxi_trace = Some(taxi.source());
+    }
     s.world.flight_plan = flight_plan;
     s.world.pilot = pilot;
     s.world.pilot_conversation.clear();
@@ -2039,7 +2114,11 @@ async fn reset_sim(app: &App, s: &mut Sim, command: &str) -> Result<(), axum::re
     )
     .expect("validated departure timing");
     if target_mode == "departure" {
-        s.world.schedule = crate::scenario::departure_board("scheduled", s.departure_release_tick);
+        s.world.schedule = crate::scenario::departure_board(
+            "scheduled",
+            s.departure_release_tick,
+            &s.package.manifest,
+        );
     }
     s.world.active_flights = flight_id
         .map(|id| {
@@ -2061,7 +2140,7 @@ async fn reset_sim(app: &App, s: &mut Sim, command: &str) -> Result<(), axum::re
     s.source_mode = target_mode.clone();
     s.departure_uses_openap = use_openap;
     s.mode = target_mode;
-    s.world.tracker = Tracker::with_max_age(s.live_max_age);
+    s.world.tracker = Tracker::with_max_age(s.live_max_age, &s.world.airport);
     s.transmissions.clear();
     s.frames.clear();
     s.playing = true;
@@ -2130,11 +2209,18 @@ async fn control(State(app): State<App>, Path(command): Path<String>) -> impl In
             if record.version != 1
                 || record.frames.is_empty()
                 || record.frames.len() > 3600
-                || record.airport.icao != "KPDX"
+                || crate::airport_package::validate_airport(&record.airport).is_err()
             {
                 return StatusCode::BAD_REQUEST.into_response();
             }
             let mut s = app.inner.lock().await;
+            if record.airport.icao != s.package.airport.icao {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    "Recording belongs to another airport",
+                )
+                    .into_response();
+            }
             s.generation += 1;
             s.turnaround_remaining = None;
             s.replay = record.frames;
