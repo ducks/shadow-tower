@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "kpdx-fictional-c12-return-v2",
+  "airport_id": "KPDX",
+  "turn_trim_m": 1500.0,
+  "source": {
+    "kind": "fictional_simulation",
+    "generator": "tools/airports/pdx/build_local_circuit.py",
+    "inputs": {
+      "config/kpdx.toml": "de028276a3c3ce07bf7f14f2955a0cb2e3ddf365944d608bac15b61ca62dcf0e",
+      "config/kpdx-c12-departure.json": "4015e1e77eac20171c8e9419d4e19901e39764fe82bc311c65dc9851b40addcf"
+    }
+  },
+  "limitations": "Illustrative circuit. SIM-prefixed points are invented, not published navigation fixes. Corners use quadratic rounding with a 1500 m maximum trim, capped at 45% of adjacent legs. No aircraft performance, terrain, airspace or procedure validation. Ends before runway 10L; no approach or landing clearance.",
+  "waypoints": [
+    {
+      "id": "SIM-CLIMB-END",
+      "latitude_deg": 45.548798884821316,
+      "longitude_deg": -122.47764824375467,
+      "altitude_m_msl": 560,
+      "speed_mps": 80.0
+    },
+    {
+      "id": "SIM-OUTBOUND",
+      "latitude_deg": 45.53566404469106,
+      "longitude_deg": -122.44396797047857,
+      "altitude_m_msl": 700,
+      "speed_mps": 80.0
+    },
+    {
+      "id": "SIM-CROSSWIND",
+      "latitude_deg": 45.504242143478514,
+      "longitude_deg": -122.46899708077447,
+      "altitude_m_msl": 700,
+      "speed_mps": 80.0
+    },
+    {
+      "id": "SIM-DOWNWIND",
+      "latitude_deg": 45.5911013772623,
+      "longitude_deg": -122.691720973976,
+      "altitude_m_msl": 700,
+      "speed_mps": 80.0
+    },
+    {
+      "id": "SIM-BASE",
+      "latitude_deg": 45.62252327847484,
+      "longitude_deg": -122.66669186368011,
+      "altitude_m_msl": 500,
+      "speed_mps": 80.0
+    },
+    {
+      "id": "SIM-FINAL-ENTRY",
+      "latitude_deg": 45.60938843834458,
+      "longitude_deg": -122.63301159040401,
+      "altitude_m_msl": 300,
+      "speed_mps": 80.0
+    }
+  ]
+}

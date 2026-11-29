@@ -96,6 +96,15 @@ impl Model {
         };
         let input = json!({"airport":"KPDX","flight_plan":context.flight_plan,"aircraft":if pilot { Some(aircraft) } else { None },"traffic":if pilot { &[][..] } else { traffic },"recent_simulated_transmissions":context.recent,"pilot_identity":if pilot { context.pilot } else { None },"runway_occupancy":context.runway_occupancy,"event":"Periodic traffic assessment","controller_transmission":previous});
         let reply = self.complete(instruction, input).await?;
+        if matches!(mode, AgentMode::Departure)
+            && context.flight_plan.is_some_and(|p| p.circuit_enabled)
+            && reply.speak
+        {
+            anyhow::ensure!(
+                reply.text.to_ascii_lowercase().contains("circuit"),
+                "circuit clearance/readback omitted the configured route"
+            );
+        }
         if pilot {
             anyhow::ensure!(
                 reply.heading.is_none() && reply.altitude_ft.is_none() && !reply.takeoff_clearance,

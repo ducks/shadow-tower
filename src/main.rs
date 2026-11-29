@@ -1,4 +1,5 @@
 mod agents;
+mod circuit;
 mod departure;
 mod domain;
 mod flight_plan;

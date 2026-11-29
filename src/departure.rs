@@ -500,6 +500,29 @@ pub fn frame(runway: &Runway, seconds: u64) -> Frame {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn fictional_circuit_starts_at_c12_scripted_departure_endpoint() {
+        let airport: crate::domain::Airport =
+            toml::from_str(include_str!("../config/kpdx.toml")).unwrap();
+        let taxi = TaxiPlan::c12().unwrap();
+        let mut runway = airport.runways[0].clone();
+        let origin = taxi
+            .lineup
+            .as_ref()
+            .unwrap()
+            .sample(taxi.lineup.as_ref().unwrap().duration_seconds())
+            .unwrap()
+            .position;
+        runway.a_lat = origin.latitude_deg;
+        runway.a_lon = origin.longitude_deg;
+        let end = frame(&runway, FINISH_SECONDS);
+        let route: shadow_tower::air_route::AirRouteSpec =
+            serde_json::from_str(include_str!("../config/kpdx-local-circuit.json")).unwrap();
+        let start = route.sample(0.0).unwrap();
+        assert!((start.latitude_deg - end.observation.latitude).abs() < 1e-9);
+        assert!((start.longitude_deg - end.observation.longitude).abs() < 1e-9);
+        assert_eq!(Some(start.altitude_m_msl), end.observation.altitude_m);
+    }
+    #[test]
     fn c12_waits_indefinitely_for_each_ground_permission() {
         let p = TaxiPlan::c12().unwrap();
         let state = crate::ground_control::State::default();

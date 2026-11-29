@@ -114,8 +114,33 @@ review decisions and movement assumptions are retained in recordings. See
 Each new simulated departure has a stored flight plan with a unique ID and revision,
 flight identity and callsign, departure and destination airports, starting stand when
 known, planned runway, ground-route ID, and scheduled release tick. The current
-scenario expresses a fictional PDX local circuit and return; only departure is
-implemented. It does not assign published airborne waypoints or procedures.
+scenario expresses a fictional PDX local circuit and return; departure is
+implemented, with optional circuit movement up to return entry. It does not assign
+published airborne waypoints or procedures.
+
+For the scripted C12 scenario, the plan now includes a six-waypoint fictional
+return route from the departure endpoint toward 10L. Select **View planned
+circuit** below the map to inspect its rounded corners, and **Fit airport** to return
+to the ground view. SIM-prefixed names are invented. The route does not represent
+published fixes, a validated procedure, or an approach clearance.
+The OpenAP and other departure variants do not attach this route because their
+handoff geometry differs.
+
+Circuit movement is optional. To run the C12 departure and return to a point before
+approach with deterministic ground and tower radio:
+
+```sh
+SHADOW_TELEMETRY=departure SHADOW_TAXI_DEMO=c12 SHADOW_CIRCUIT=1 \
+SHADOW_GROUND_CONTROLLER=scripted SHADOW_TOWER_CONTROLLER=scripted cargo run
+```
+
+The baseline uses the existing persisted clearance/readback gates and labels its
+controller source. Takeoff clearance includes the configured circuit. After departure,
+the aircraft follows rounded turns and altitude targets, then the simulation pauses
+at return entry. It does not land. Set `SHADOW_DEPARTURE_STEP_SECONDS=5` to advance
+five simulated seconds per tick. The map clock and milestones use simulation time.
+Without `SHADOW_CIRCUIT=1`, departure still ends at the original completion point.
+Without a tower model or the explicit scripted tower, it still holds at K1.
 
 Ground, tower and pilot model exchanges receive that shared plan alongside the
 current aircraft state. Ground decisions reference its exact ID and revision.
@@ -129,7 +154,8 @@ recordings. Plan creation and flight creation commit together. Reset creates a n
 flight and plan; older stored flights and recordings without plans remain readable.
 
 The flight board below the map shows scheduled release and the first observed
-pushback, taxi, takeoff roll, initial climb, and completion times. Times use the
+pushback, taxi, takeoff roll, initial climb, and departure completion times. Circuit
+runs also show circuit start and return entry. Times use the
 plan's simulation seconds per tick, not wall-clock time. Unobserved phases remain
 blank of timestamps; a clearance alone does not count as movement. Saved recordings
 retain these milestones. `/flights/{id}/progress` reconstructs them from persisted
