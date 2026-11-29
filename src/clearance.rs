@@ -1,4 +1,4 @@
-//! Typed, flight-scoped ground decisions. Radio wording never grants permission.
+//! Typed, flight-scoped movement clearances. Radio wording never grants permission.
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 pub enum Action {
     Pushback,
     Taxi,
+    Land,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -46,6 +47,7 @@ impl State {
         match action {
             Action::Pushback => next.pushback_at = Some(tick),
             Action::Taxi => next.taxi_at = Some(tick),
+            Action::Land => anyhow::bail!("landing is not a ground permission"),
         }
         Ok(next)
     }
@@ -78,7 +80,7 @@ impl Reply {
                 && self.route_id == d.route_id
                 && self.action == d.action
                 && self.callsign == callsign,
-            "ground reply does not match decision, flight, route, action or callsign"
+            "clearance reply does not match decision, flight, route, action or callsign"
         );
         anyhow::ensure!(
             self.reason.len() <= 300 && !self.reason.chars().any(char::is_control),
@@ -90,14 +92,31 @@ impl Reply {
             } else {
                 matches!(self.choice, Choice::Approve | Choice::Hold)
             },
-            "ground reply has wrong role"
+            "clearance reply has wrong role"
         );
         Ok(())
     }
 }
 impl Decision {
+    pub fn hold(&self, callsign: &str) -> String {
+        if self.action == Action::Land {
+            format!("{callsign}, landing clearance not issued. Simulation held at return entry.")
+        } else {
+            format!("{callsign}, hold position, standby.")
+        }
+    }
+    pub fn unable(&self, callsign: &str) -> String {
+        if self.action == Action::Land {
+            format!("Unable to accept landing clearance, {callsign}.")
+        } else {
+            format!("Unable, holding position, {callsign}.")
+        }
+    }
     pub fn request(&self, callsign: &str) -> String {
         match self.action {
+            Action::Land => {
+                format!("Portland tower, {callsign}, returning for runway 10L, request landing.")
+            }
             Action::Pushback => format!("Portland ground, {callsign}, at C12, request pushback."),
             Action::Taxi => format!(
                 "Portland ground, {callsign}, pushback complete, ready to taxi for runway 10L."
@@ -106,12 +125,14 @@ impl Decision {
     }
     pub fn instruction(&self, callsign: &str) -> String {
         match self.action {
+            Action::Land => format!("{callsign}, continue the assigned simulated approach, runway 10L, cleared to land."),
             Action::Pushback => format!("{callsign}, pushback approved on the assigned C12 route. Stop for tug disconnect and request taxi."),
             Action::Taxi => format!("{callsign}, taxi via the assigned apron route, T, K, K1. Hold short of runway 10L."),
         }
     }
     pub fn readback(&self, callsign: &str) -> String {
         match self.action {
+            Action::Land => format!("Assigned simulated approach, runway 10L, cleared to land, {callsign}."),
             Action::Pushback => format!("Pushback approved on the assigned C12 route, will stop and request taxi, {callsign}."),
             Action::Taxi => format!("Assigned apron route, T, K, K1, hold short runway 10L, {callsign}."),
         }

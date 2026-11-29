@@ -120,7 +120,7 @@ impl TaxiPlan {
     }
     pub fn controlled_frame(
         &self,
-        control: crate::ground_control::State,
+        control: crate::clearance::State,
         tick: u64,
         step: u64,
     ) -> Frame {
@@ -525,7 +525,7 @@ mod tests {
     #[test]
     fn c12_waits_indefinitely_for_each_ground_permission() {
         let p = TaxiPlan::c12().unwrap();
-        let state = crate::ground_control::State::default();
+        let state = crate::clearance::State::default();
         let a = p.controlled_frame(state, 1, 1);
         let b = p.controlled_frame(state, 10000, 1);
         assert_eq!(a.phase, "awaiting pushback");
@@ -533,7 +533,7 @@ mod tests {
         assert_eq!(b.observation.velocity_ms, Some(0.0));
         let state = state
             .accept(
-                crate::ground_control::Action::Pushback,
+                crate::clearance::Action::Pushback,
                 10001,
                 p.pushback_ticks(1),
             )
@@ -545,11 +545,7 @@ mod tests {
         assert_eq!(b.observation.velocity_ms, Some(0.0));
         assert!(!b.runway_occupied);
         let state = state
-            .accept(
-                crate::ground_control::Action::Taxi,
-                30001,
-                p.pushback_ticks(1),
-            )
+            .accept(crate::clearance::Action::Taxi, 30001, p.pushback_ticks(1))
             .unwrap();
         let start = p.controlled_frame(state, 30001, 1);
         assert_eq!(start.phase, "taxiing");

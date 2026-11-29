@@ -212,18 +212,26 @@ impl Model {
         );
         validate_cockpit(&reply, &aircraft.observation.callsign)
     }
-    pub async fn ground_reply(
+    pub async fn clearance_reply(
         &self,
-        decision: &crate::ground_control::Decision,
+        decision: &crate::clearance::Decision,
         aircraft: &Aircraft,
         flight_plan: Option<&crate::flight_plan::FlightPlan>,
         pilot: bool,
-    ) -> anyhow::Result<crate::ground_control::Reply> {
-        let input = json!({"flight_plan":flight_plan,"decision":decision,"aircraft":aircraft,"role":if pilot {"pilot_readback"} else {"ground_controller"},"assigned_instruction":decision.instruction(&aircraft.observation.callsign),"scope":"Only the pinned simulated route is available. Taxi must stop at K1 short of 10L. No runway-entry permission.","response_fields":{"decision_id":decision.id,"flight_id":decision.flight_id,"route_id":decision.route_id,"callsign":aircraft.observation.callsign,"action":decision.action,"choice":if pilot {"readback or unable"} else {"approve or hold"},"reason":"brief reason"}});
-        let reply = serde_json::from_value(
-            self.complete_json(include_str!("../prompts/ground-controller.txt"), input)
-                .await?,
-        )?;
+    ) -> anyhow::Result<crate::clearance::Reply> {
+        let landing = decision.action == crate::clearance::Action::Land;
+        let scope = if landing {
+            "Only the pinned simulated approach and rollout on runway 10L are available. Landing clearance reserves the runway. Stops on the runway; no taxi or runway exit permission."
+        } else {
+            "Only the pinned simulated route is available. Taxi must stop at K1 short of 10L. No runway-entry permission."
+        };
+        let prompt = if landing {
+            include_str!("../prompts/landing-controller.txt")
+        } else {
+            include_str!("../prompts/ground-controller.txt")
+        };
+        let input = json!({"flight_plan":flight_plan,"decision":decision,"aircraft":aircraft,"role":if pilot {"pilot_readback"} else if landing {"tower_controller"} else {"ground_controller"},"assigned_instruction":decision.instruction(&aircraft.observation.callsign),"scope":scope,"response_fields":{"decision_id":decision.id,"flight_id":decision.flight_id,"route_id":decision.route_id,"callsign":aircraft.observation.callsign,"action":decision.action,"choice":if pilot {"readback or unable"} else {"approve or hold"},"reason":"brief reason"}});
+        let reply = serde_json::from_value(self.complete_json(prompt, input).await?)?;
         Ok(reply)
     }
     async fn complete(&self, instruction: &str, input: Value) -> anyhow::Result<Reply> {

@@ -54,7 +54,7 @@ try:
     with tempfile.TemporaryDirectory() as tmp:
         port=free_port();base=f'http://127.0.0.1:{port}'
         env=os.environ.copy()
-        for k in ('SHADOW_CIRCUIT','SHADOW_TOWER_CONTROLLER','SHADOW_OPENAP_DATA_DIR','SHADOW_LLM_KEY','SHADOW_GROUND_CONTROLLER','SHADOW_DEPARTURE_RELEASE_TICK'):env.pop(k,None)
+        for k in ('SHADOW_CIRCUIT','SHADOW_TOWER_CONTROLLER','SHADOW_LANDING','SHADOW_OPENAP_DATA_DIR','SHADOW_LLM_KEY','SHADOW_GROUND_CONTROLLER','SHADOW_DEPARTURE_RELEASE_TICK'):env.pop(k,None)
         env.update(SHADOW_TELEMETRY='departure',SHADOW_TAXI_DEMO='c12',SHADOW_LISTEN=f'127.0.0.1:{port}',SHADOW_DATA_DIR=tmp,
                    SHADOW_DEPARTURE_RELEASE_TICK='5',SHADOW_DEPARTURE_STEP_SECONDS='15',SHADOW_ASSESS_SECONDS='1',SHADOW_RADIO_INTERVAL_SECONDS='0',SHADOW_TTS_PROVIDER='none',
                    SHADOW_LLM_MODEL='mock',SHADOW_LLM_ENDPOINT=f'http://127.0.0.1:{model.server_port}/chat')
@@ -91,7 +91,7 @@ try:
             assert not decisions(fid,'accepted','taxi')
             # Force the acceptance transaction to fail after a correct readback.
             db=sqlite3.connect(Path(tmp)/'flights.sqlite3')
-            db.execute("CREATE TRIGGER reject_ground_accept BEFORE UPDATE ON ground_decisions WHEN NEW.status='accepted' BEGIN SELECT RAISE(ABORT,'fixture write failure'); END;");db.commit()
+            db.execute("CREATE TRIGGER reject_ground_accept BEFORE UPDATE ON movement_decisions WHEN NEW.status='accepted' BEGIN SELECT RAISE(ABORT,'fixture write failure'); END;");db.commit()
             Handler.valid_readback=True
             stopped=wait_for(lambda:(s if not (s:=get()['snapshot'])['playing'] else None))
             assert position(stopped)==position(waiting)
@@ -132,7 +132,7 @@ try:
             wait_for(lambda:decisions(new,'held','pushback'))
             assert not decisions(new,'accepted','pushback') and phase('awaiting pushback')
             db=sqlite3.connect(Path(tmp)/'flights.sqlite3')
-            assert db.execute("SELECT COUNT(*) FROM ground_decisions WHERE flight_id=? AND status='accepted'",(fid,)).fetchone()[0]==2
+            assert db.execute("SELECT COUNT(*) FROM movement_decisions WHERE flight_id=? AND status='accepted'",(fid,)).fetchone()[0]==2
             db.close()
         finally:
             Handler.release.set();child.terminate();child.wait(timeout=5)

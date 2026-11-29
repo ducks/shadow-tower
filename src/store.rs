@@ -30,6 +30,7 @@ pub struct FlightEvent {
 }
 #[derive(Clone)]
 pub struct DepartureTiming {
+    pub landing_enabled: bool,
     pub circuit_enabled: bool,
     pub seconds_per_tick: u64,
     pub release_tick: u64,
@@ -44,7 +45,7 @@ impl Store {
             conn.busy_timeout(Duration::from_secs(5))?;
             conn.pragma_update(None, "foreign_keys", "ON")?;
             let version: u32 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-            anyhow::ensure!(version <= 4, "unsupported flight database version {version}");
+            anyhow::ensure!(version <= 5, "unsupported flight database version {version}");
             if version == 0 {
                 conn.execute_batch("BEGIN IMMEDIATE;
                     CREATE TABLE flights (id TEXT PRIMARY KEY, callsign TEXT NOT NULL, source TEXT NOT NULL CHECK(source = 'simulation'), tick INTEGER NOT NULL, observation TEXT NOT NULL, assigned_heading INTEGER);
@@ -63,6 +64,9 @@ impl Store {
             }
             if version <= 3 {
                 conn.execute_batch("BEGIN IMMEDIATE; ALTER TABLE flights ADD COLUMN flight_plan TEXT; PRAGMA user_version = 4; COMMIT;")?;
+            }
+            if version <= 4 {
+                conn.execute_batch("BEGIN IMMEDIATE; ALTER TABLE ground_decisions RENAME TO movement_decisions; PRAGMA user_version = 5; COMMIT;")?;
             }
             Ok(Self(Arc::new(Mutex::new(conn))))
         }).await?
@@ -120,6 +124,13 @@ impl Store {
         );
         if plan.circuit_enabled {
             plan.execution_scope = "Scripted departure and rounded fictional circuit to return entry. Simulation pauses before approach; no approach, landing or arrival taxi authorization.".into();
+        }
+        if timing.landing_enabled {
+            anyhow::ensure!(plan.circuit_enabled, "landing requires circuit execution");
+            plan.landing_plan = Some(crate::landing::Plan::for_route(
+                plan.airborne_route.as_ref().expect("validated circuit"),
+            )?);
+            plan.execution_scope = "Scripted departure, circuit, and separately cleared approach, landing and rollout. Stops on runway 10L; runway exit and arrival taxi are not implemented.".into();
         }
         let id = id.to_owned();
         let obs = observation.clone();
@@ -237,9 +248,9 @@ impl Store {
     }
     /// Update a decision and append its audit event atomically. Movement is
     /// committed by the caller only after this transaction succeeds.
-    pub async fn ground_decision(
+    pub async fn clearance_decision(
         &self,
-        decision: &crate::ground_control::Decision,
+        decision: &crate::clearance::Decision,
         tick: u64,
         status: &str,
         result: serde_json::Value,
@@ -248,7 +259,7 @@ impl Store {
         let status = status.to_owned();
         self.run(move |conn| {
             let tx=conn.transaction()?;
-            let previous:Option<(String,String)>=tx.query_row("SELECT status,details FROM ground_decisions WHERE id=?1",[&decision.id],|r|Ok((r.get(0)?,r.get(1)?))).optional()?;
+            let previous:Option<(String,String)>=tx.query_row("SELECT status,details FROM movement_decisions WHERE id=?1",[&decision.id],|r|Ok((r.get(0)?,r.get(1)?))).optional()?;
             let allowed=match (previous.as_ref().map(|p|p.0.as_str()),status.as_str()) {
                 (None,"requested") => true,
                 (Some("requested"),"issued"|"held"|"rejected"|"cancelled") => true,
@@ -258,8 +269,8 @@ impl Store {
             };
             anyhow::ensure!(allowed && previous.as_ref().is_none_or(|p|serde_json::from_str::<serde_json::Value>(&p.1).is_ok_and(|v|v["decision"]==serde_json::to_value(&decision).expect("serializable decision"))),"invalid or duplicate ground decision transition");
             let details=serde_json::json!({"decision":decision,"status":status,"result":result});
-            tx.execute("INSERT INTO ground_decisions(id,flight_id,route_id,action,status,tick,details) VALUES (?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(id) DO UPDATE SET status=excluded.status,tick=excluded.tick,details=excluded.details",params![decision.id,decision.flight_id,decision.route_id,serde_json::to_string(&decision.action)?,status,tick,details.to_string()])?;
-            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,?2,?3,?4)",params![decision.flight_id,tick,format!("ground_decision_{status}"),details.to_string()])?;
+            tx.execute("INSERT INTO movement_decisions(id,flight_id,route_id,action,status,tick,details) VALUES (?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(id) DO UPDATE SET status=excluded.status,tick=excluded.tick,details=excluded.details",params![decision.id,decision.flight_id,decision.route_id,serde_json::to_string(&decision.action)?,status,tick,details.to_string()])?;
+            tx.execute("INSERT INTO flight_events(flight_id,tick,kind,details) VALUES (?1,?2,?3,?4)",params![decision.flight_id,tick,format!("{}_decision_{status}",if decision.action==crate::clearance::Action::Land {"landing"} else {"ground"}),details.to_string()])?;
             tx.commit()?;Ok(())
         }).await
     }
@@ -323,6 +334,7 @@ mod tests {
                     resolved_aircraft: "a320".into(),
                 },
                 DepartureTiming {
+                    landing_enabled: false,
                     circuit_enabled: false,
                     seconds_per_tick: 15,
                     release_tick: 0,
@@ -339,6 +351,7 @@ mod tests {
                 "pilot-2",
                 TrajectorySource::Scripted,
                 DepartureTiming {
+                    landing_enabled: false,
                     circuit_enabled: false,
                     seconds_per_tick: 1,
                     release_tick: 0,
@@ -477,6 +490,65 @@ mod tests {
 #[cfg(test)]
 mod migration_tests {
     use super::*;
+    #[tokio::test]
+    async fn upgrades_v4_decisions_and_preserves_transition_history() {
+        let path = std::env::temp_dir().join(format!("shadow-v4-{}.sqlite3", uuid::Uuid::new_v4()));
+        let store = Store::open(&path).await.unwrap();
+        store
+            .create("f", crate::simulation::Arrival::new().observation(), None)
+            .await
+            .unwrap();
+        let decision = crate::clearance::Decision {
+            version: 1,
+            id: "d".into(),
+            flight_id: "f".into(),
+            pilot_id: "p".into(),
+            flight_plan_id: "fp".into(),
+            flight_plan_revision: 1,
+            route_id: "r".into(),
+            action: crate::clearance::Action::Pushback,
+            requested_tick: 0,
+            controller: "model".into(),
+        };
+        store
+            .clearance_decision(&decision, 0, "requested", serde_json::json!({}))
+            .await
+            .unwrap();
+        store
+            .clearance_decision(&decision, 1, "issued", serde_json::json!({}))
+            .await
+            .unwrap();
+        drop(store);
+        let conn = Connection::open(&path).unwrap();
+        conn.execute_batch(
+            "ALTER TABLE movement_decisions RENAME TO ground_decisions; PRAGMA user_version=4;",
+        )
+        .unwrap();
+        drop(conn);
+        let store = Store::open(&path).await.unwrap();
+        store
+            .clearance_decision(&decision, 2, "read_back", serde_json::json!({}))
+            .await
+            .unwrap();
+        store
+            .clearance_decision(&decision, 3, "accepted", serde_json::json!({}))
+            .await
+            .unwrap();
+        assert!(store
+            .clearance_decision(&decision, 4, "accepted", serde_json::json!({}))
+            .await
+            .is_err());
+        let events = store.events("f").await.unwrap().unwrap();
+        assert_eq!(
+            events
+                .iter()
+                .filter(|e| e.kind.starts_with("ground_decision_"))
+                .count(),
+            4
+        );
+        drop(store);
+        std::fs::remove_file(path).unwrap();
+    }
     #[tokio::test]
     async fn upgrades_existing_v1_database_without_losing_history() {
         let path = std::env::temp_dir().join(format!("shadow-v1-{}.sqlite3", uuid::Uuid::new_v4()));
