@@ -232,12 +232,12 @@ On the deployed release:
 
 ## Public release materials
 
-- [ ] Add a root license file matching the intended code license (Cargo currently
-      declares MIT, but no root license file is present).
+- [x] Add a root MIT license file matching the code license declared in Cargo.
 - [ ] Retain source provenance and visible OpenStreetMap attribution; review
       redistribution terms for bundled data and any separately shipped imagery,
       voices or OpenAP data.
-- [ ] Include a short round-trip recording and one clear launch command in README.
+- [x] Include screenshots and a complete no-API round-trip launch command in README.
+- [ ] Add a short round-trip video.
 - [ ] State limitations: one aircraft, simplified flight/ground motion, inferred
       graph connections, no collision handling or operational ATC validation.
 - [ ] Publish the chosen release commit/tag and link the demo from the blog post.

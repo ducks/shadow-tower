@@ -1,6 +1,33 @@
 # Shadow Tower
 
-An experimental airport instrument: watch traffic around Portland International Airport and listen to fictional, AI-generated controller and pilot conversations. **This is entertainment, not an aviation tool.** It cannot transmit radio, and its fictional instructions do not affect real aircraft.
+An experimental airport simulation with a shared, continuously running flight: push back from C12, taxi to runway 10L, fly a local circuit, land, exit via A4, and return to the stand. Controllers can use a language model or an explicit scripted baseline; movement requires validated clearances and pilot readbacks recorded in SQLite.
+
+**This is entertainment, not an aviation tool.** Aircraft motion is simplified, routes contain reviewed assumptions, and multi-aircraft conflicts are not modeled. Nothing transmits radio or controls real aircraft.
+
+![PDX airport map with structured buildings and taxiways, simulated radio, and flight status](docs/screenshots/pdx-airport.png)
+
+The same flight can be viewed at airport scale or across its fictional circuit:
+
+![Rounded fictional PDX circuit displayed on the zoomable map](docs/screenshots/pdx-circuit.png)
+
+Screenshots show the scripted-controller demo. Map data includes © OpenStreetMap contributors; source attribution and route provenance are retained in the app and [airport data notes](docs/airport-data.md).
+
+## Run the full round trip
+
+With Rust installed, run this from the repository root and open <http://127.0.0.1:8080>:
+
+```sh
+SHADOW_TELEMETRY=departure SHADOW_TAXI_DEMO=configured \
+SHADOW_CIRCUIT=1 SHADOW_LANDING=1 SHADOW_ARRIVAL_TAXI=1 \
+SHADOW_GROUND_CONTROLLER=scripted SHADOW_TOWER_CONTROLLER=scripted \
+SHADOW_TURNAROUND_SECONDS=30 SHADOW_DEPARTURE_STEP_SECONDS=5 \
+SHADOW_ASSESS_SECONDS=1 SHADOW_RADIO_INTERVAL_SECONDS=0 \
+SHADOW_TTS_PROVIDER=none cargo run --release --locked
+```
+
+No API keys, map service, speech setup, or OpenAP data are required for this demo. After parking, the server waits 30 seconds and starts a fresh flight with new clearances. Everyone connected to that server sees the same state. Flight history and saved recordings use `data/` by default; set `SHADOW_DATA_DIR` to keep them elsewhere.
+
+This runs locally. Before exposing it publicly, see [DEPLOY.md](DEPLOY.md): the current shared controls have no authentication.
 
 ## Project direction
 
@@ -252,3 +279,7 @@ python3 tests/mock_openrouter_tts.py
 ```
 
 The integration fixtures use local loopback HTTP servers, a scripted model, and a mock speech executable; they do not make paid API calls. See [current implementation](docs/current-implementation.md) for data flow and limitations.
+
+## License
+
+Project code is licensed under [MIT](LICENSE). Third-party dependencies and bundled source data retain their own licenses; see the source attribution in [airport data notes](docs/airport-data.md).
