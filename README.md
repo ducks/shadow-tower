@@ -264,6 +264,10 @@ reviewed graph drives the optional C12 departure and A4 return routes.
 
 Positions can be missing or stale, and flight phases are simple inferences. Observed and scripted aircraft do not react to fictional instructions; the separate toy simulation supports heading changes. Runway occupancy is not observed. There is no collision simulation or controller benchmark. Model output and TTS can fail; no speech is substituted when they do.
 
+## Reusable simulation core
+
+The standalone [`shadow-sim-core`](crates/sim-core) crate accepts domain-defined state, actions, and transitions. It provides logical time ordering, exclusive resource ownership, scheduling, and accepted-action replay. Start with the [integration guide](docs/simulation-core.md) or run `cargo run -p shadow-sim-core --example workshop`. The existing departure engine uses this core; multi-aircraft contention currently runs as a headless example.
+
 ## Development
 
 ```sh

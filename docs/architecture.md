@@ -4,6 +4,8 @@
 
 **Draft — architectural baseline.** This is the intended architecture, not a claim that every component is implemented. The [current implementation](current-implementation.md) and source code describe what works today. Reconcile architectural changes with existing functionality and avoid unnecessary rewrites.
 
+The first domain-neutral core now lives in `crates/sim-core`; see the [integration guide](simulation-core.md) for implemented hooks and limits. Aviation is its first application domain. Other simulations can depend on that crate without the airport application.
+
 ## System overview
 
 Seven logical subsystems form a modular monolith, not necessarily separate processes or crates:
