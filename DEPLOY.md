@@ -36,14 +36,12 @@ sharing SQLite would not synchronize them.
 
 ## Launch blockers
 
-- [ ] **Protect every control route.** The app has no authentication.
-      Anyone reaching `POST /control/{command}` can change the shared session,
-      reset flights, overwrite recordings, or request AI replay. Restrict this
-      entire route family at the proxy or add application authorization.
-      Hiding buttons alone is not access control. If browser-based operator
-      login is added, protect its state-changing requests against CSRF.
-- [ ] Add a viewer UI that removes operator controls and explains the shared
-      session. Keep zoom, pan and local audio controls available.
+- [x] **Add server-enforced public viewing.** Set `SHADOW_VIEW_ONLY=1`:
+      every `POST /control/{command}` returns 403 before any action. This is
+      an instance-wide mode, not operator authentication; there is no browser
+      override. Leave it unset only for a private/local development instance.
+- [x] Add a viewer UI without scenario, pause/reset or recording controls.
+      Zoom, pan, circuit preview, history and local audio remain available.
 - [x] Add server-side repeat: set `SHADOW_TURNAROUND_SECONDS=30` for a
       30-second stand wait followed by a fresh flight and fresh clearances.
       Pause freezes the wait. All viewers share the loop; a page refresh
@@ -52,8 +50,8 @@ sharing SQLite would not synchronize them.
 - [ ] Configure HTTPS, streaming proxy behavior, process supervision and backups.
 - [ ] Merge/review the intended release branches and identify a release commit.
       The shared loop and configurable engine build on the arrival/landing/circuit
-      branches; review `refactor/airport-engine` and do not deploy an older main
-      by accident.
+      branches already merged into main. Include the public-view change in
+      the chosen release commit.
 - [ ] Complete the smoke checks below through the actual public proxy.
 
 ## Build and runtime package
@@ -95,6 +93,7 @@ not paths the app creates or configures on the host automatically.
 
 ```sh
 export SHADOW_LISTEN=127.0.0.1:8080
+export SHADOW_VIEW_ONLY=1
 export SHADOW_DATA_DIR=/var/lib/shadow-tower
 export SHADOW_TELEMETRY=departure
 export SHADOW_TAXI_DEMO=c12
@@ -168,6 +167,23 @@ The configured data directory contains `flights.sqlite3`, `session.json`,
       test rollback against a copy before replacing production files.
 - [ ] Rehearse host restart and deployment replacement with persistent data.
 
+## Public-view operating model
+
+`SHADOW_VIEW_ONLY` accepts `1` (enabled) or `0` (disabled); other values
+fail startup. When enabled, controls are absent from the HTML and blocked at the
+server, including save and AI replay. Automatic turnaround uses internal state
+transitions and continues normally.
+
+The existing local operator demo can remain on its private port. The public
+instance has no administrative browser login; change its environment/restart its
+process to change its configuration. Do not disable public-view mode while the
+instance remains exposed. Future authenticated administration is separate work.
+
+History JSON and audio endpoints remain readable. This mode does not provide
+rate limiting, TLS, data retention or user accounts; those deployment tasks
+remain in the checklist. The public page describes one shared airport, and
+refreshing a browser never resets it.
+
 ## Optional AI and audio
 
 These are separate launch choices, not requirements for the baseline.
@@ -206,6 +222,7 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 node tests/map-camera.cjs
 python3 tests/mock_arrival_taxi.py
 python3 tests/mock_turnaround.py
+python3 tests/mock_public_view.py
 TEST_ARRIVAL_TAXI=1 python3 tests/mock_circuit.py
 TEST_ALTERNATE_AIRPORT=1 python3 tests/mock_circuit.py
 TEST_LANDING=1 python3 tests/mock_circuit.py

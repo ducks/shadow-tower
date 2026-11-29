@@ -27,7 +27,11 @@ SHADOW_TTS_PROVIDER=none cargo run --release --locked
 
 No API keys, map service, speech setup, or OpenAP data are required for this demo. After parking, the server waits 30 seconds and starts a fresh flight with new clearances. Everyone connected to that server sees the same state. Flight history and saved recordings use `data/` by default; set `SHADOW_DATA_DIR` to keep them elsewhere.
 
-This runs locally. Before exposing it publicly, see [DEPLOY.md](DEPLOY.md): the current shared controls have no authentication.
+This runs locally. Add `SHADOW_VIEW_ONLY=1` for a shared viewing page: visitors
+can explore the map, read radio/history and control their own audio, but all
+`/control/*` requests return 403. The automatic flight loop continues.
+Without this setting, controls remain unauthenticated for local development.
+See [DEPLOY.md](DEPLOY.md) before exposing the server publicly.
 
 ## Project direction
 

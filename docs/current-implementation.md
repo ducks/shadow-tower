@@ -308,3 +308,12 @@ Validation: `python3 tests/mock_arrival_taxi.py` exercises held permission,
 invalid readback, acceptance-write failure, exit occupancy, taxi, pause,
 parking, replay and reset. `TEST_ARRIVAL_TAXI=1 python3 tests/mock_circuit.py`
 checks the complete scripted round trip.
+
+
+### Public viewing
+
+`SHADOW_VIEW_ONLY=1` removes shared simulation controls from the page and rejects
+all control POSTs with 403. Map, local audio, transcripts, live SSE updates and
+flight history remain available. The server's automatic turnaround still creates
+new flights. This is an instance-wide viewing mode, not an authentication system.
+The default local-development mode retains the existing controls.
