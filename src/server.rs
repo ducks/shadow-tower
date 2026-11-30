@@ -25,10 +25,12 @@ use tower_http::services::ServeDir;
 #[derive(Template)]
 #[template(path = "index.html")]
 struct Page {
+    view_only: bool,
     airport: crate::domain::Airport,
 }
 #[derive(Clone)]
 pub struct App {
+    view_only: bool,
     inner: Arc<Mutex<Sim>>,
     events: broadcast::Sender<String>,
     jobs: mpsc::Sender<Job>,
@@ -225,6 +227,11 @@ impl App {
         package: crate::airport_package::Package,
         data: PathBuf,
     ) -> anyhow::Result<Self> {
+        let view_only = match std::env::var("SHADOW_VIEW_ONLY").as_deref() {
+            Ok("1") => true,
+            Ok("0") | Err(std::env::VarError::NotPresent) => false,
+            _ => anyhow::bail!("SHADOW_VIEW_ONLY must be 0 or 1"),
+        };
         let mut airport = package.airport.clone();
         tokio::fs::create_dir_all(data.join("audio")).await?;
         let source_mode = std::env::var("SHADOW_TELEMETRY").unwrap_or_else(|_| "live".into());
@@ -443,6 +450,7 @@ impl App {
         let (cockpit_jobs, cockpit_rx) = mpsc::channel(4);
         let tracker = Tracker::with_max_age(max_age, &airport);
         let app = Self {
+            view_only,
             inner: Arc::new(Mutex::new(Sim {
                 openap_departure,
                 departure_uses_openap,
@@ -1988,7 +1996,12 @@ async fn flight_events(State(app): State<App>, Path(id): Path<String>) -> impl I
 }
 async fn index(State(app): State<App>) -> impl IntoResponse {
     let airport = app.inner.lock().await.world.airport.clone();
-    match (Page { airport }).render() {
+    match (Page {
+        airport,
+        view_only: app.view_only,
+    })
+    .render()
+    {
         Ok(page) => Html(page).into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
@@ -2148,6 +2161,9 @@ async fn reset_sim(app: &App, s: &mut Sim, command: &str) -> Result<(), axum::re
     Ok(())
 }
 async fn control(State(app): State<App>, Path(command): Path<String>) -> impl IntoResponse {
+    if app.view_only {
+        return (StatusCode::FORBIDDEN, "This airport is view-only.").into_response();
+    }
     match command.as_str() {
         "start" => {
             let mut s = app.inner.lock().await;
