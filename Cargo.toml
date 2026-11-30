@@ -4,7 +4,12 @@ version = "0.1.0"
 edition = "2021"
 license = "MIT"
 
+[workspace]
+members = ["crates/sim-core"]
+resolver = "2"
+
 [dependencies]
+shadow-sim-core = { path = "crates/sim-core" }
 anyhow = "1"
 openap-rs = "20261126.0.0"
 askama = "0.14"

@@ -1,11 +1,11 @@
 //! Deterministic departure timing and action transitions.
 //!
-//! This kernel has no clock, model, storage, or web dependencies. The caller
+//! The domain-neutral simulation core orders these aviation transitions. The caller
 //! supplies simulation ticks and persists accepted transitions before applying
 //! them to the live world.
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct DepartureState {
+struct TimingState {
     release_tick: u64,
     ready_tick: u64,
     cleared_at: Option<u64>,
@@ -49,7 +49,7 @@ pub enum Rejection {
     TimeOverflow,
 }
 
-impl DepartureState {
+impl TimingState {
     /// A flight is eligible to depart at or after this simulation tick.
     pub fn scheduled(release_tick: u64) -> Self {
         Self {
@@ -146,6 +146,92 @@ impl DepartureState {
                 cleared: self.is_cleared(),
             },
         ))
+    }
+}
+
+// The app retains its small Copy value API and persist-before-replace contract.
+// Both clock steps and controller actions go through the shared core.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DepartureState(shadow_sim_core::Simulation<TimingState>);
+
+#[derive(Clone, Debug, PartialEq)]
+enum Action {
+    Clearance(DepartureAction),
+    Step { seconds_per_tick: u64 },
+}
+struct DepartureModel;
+impl shadow_sim_core::Model for DepartureModel {
+    type State = TimingState;
+    type Action = Action;
+    type Event = DepartureEvent;
+    type Error = Rejection;
+    fn transition(
+        state: &TimingState,
+        tick: u64,
+        action: &Action,
+    ) -> Result<(TimingState, Vec<DepartureEvent>), Rejection> {
+        let (next, event) = match action {
+            Action::Clearance(action) => state.propose(tick, *action)?,
+            Action::Step { seconds_per_tick } => state.step(tick, *seconds_per_tick)?,
+        };
+        Ok((next, vec![event]))
+    }
+}
+impl Default for DepartureState {
+    fn default() -> Self {
+        Self::scheduled(0)
+    }
+}
+impl DepartureState {
+    pub fn scheduled(release_tick: u64) -> Self {
+        Self(shadow_sim_core::Simulation::new(TimingState::scheduled(
+            release_tick,
+        )))
+    }
+    pub fn with_ready_tick(release_tick: u64, ready_tick: u64) -> Option<Self> {
+        TimingState::with_ready_tick(release_tick, ready_tick)
+            .map(shadow_sim_core::Simulation::new)
+            .map(Self)
+    }
+    pub fn is_ready(self, tick: u64) -> bool {
+        self.0.state().is_ready(tick)
+    }
+    pub fn is_due(self, tick: u64) -> bool {
+        self.0.state().is_due(tick)
+    }
+    pub fn is_cleared(self) -> bool {
+        self.0.state().is_cleared()
+    }
+    pub fn since_release(self, tick: u64, seconds_per_tick: u64) -> Result<u64, Rejection> {
+        self.0.state().since_release(tick, seconds_per_tick)
+    }
+    fn transition(self, tick: u64, action: Action) -> Result<(Self, DepartureEvent), Rejection> {
+        let (next, record) =
+            self.0
+                .propose::<DepartureModel>(tick, action)
+                .map_err(|err| match err {
+                    shadow_sim_core::Error::Domain(err) => err,
+                    shadow_sim_core::Error::StaleTick => Rejection::StaleTick,
+                    shadow_sim_core::Error::RevisionOverflow => Rejection::TimeOverflow,
+                    shadow_sim_core::Error::ReplayMismatch => {
+                        unreachable!("proposals do not replay")
+                    }
+                })?;
+        Ok((Self(next), record.events[0]))
+    }
+    pub fn propose(
+        self,
+        tick: u64,
+        action: DepartureAction,
+    ) -> Result<(Self, DepartureEvent), Rejection> {
+        self.transition(tick, Action::Clearance(action))
+    }
+    pub fn step(
+        self,
+        tick: u64,
+        seconds_per_tick: u64,
+    ) -> Result<(Self, DepartureEvent), Rejection> {
+        self.transition(tick, Action::Step { seconds_per_tick })
     }
 }
 
