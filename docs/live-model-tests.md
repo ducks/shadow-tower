@@ -1,0 +1,87 @@
+# Live model round-trip checks
+
+These are individual integration runs, not a model benchmark or evidence of
+operational aviation competence. The model approves/holds pinned routes and
+supplies matched pilot acknowledgements; the engine validates permissions and
+executes movement. Ground/landing radio wording is rendered from validated
+structured decisions. Models do not yet choose taxi routes.
+
+## Setup — 2026-11-29
+
+KPDX C12 → K1 → runway 10L → local circuit → landing → A4 → C12.
+One flight, 15 simulated seconds per tick, five-second assessments, three-second
+radio interval, no TTS, no scripted controllers, no automatic turnaround.
+The isolated runner caps calls at 40 and runtime at ten minutes. HTTP errors
+stop the test; three consecutive truncated completions also stop new calls.
+A passing run checks all five clearance stages have model provenance and that
+the flight actually parks. Provider input/output accounting includes repeated
+assessments and cached input; provider routes/pricing can change between calls.
+
+Use `tools/test_live_roundtrip.py`; see the README for environment setup. Private
+run artifacts live outside the checkout under `~/.local/share/shadow-tower/`.
+They include complete model requests/replies, usage, SQLite history and final
+state. Credentials are read by the caller and kept out of logs and the child
+simulation process. The runner performs no automatic provider/model fallback.
+
+## Particle-1
+
+The `particle-ai/particle-1:free` endpoint was listed in the live catalog. A
+minimal request succeeded at zero reported cost, but both flight attempts got
+HTTP 429 (`fleet_capacity_exhausted`, upstream shared pool). This was capacity
+failure, not a removed model or evidence about decision quality.
+
+The paid `particle-ai/particle-1` run initially exposed the old 180-token takeoff
+reply budget: reasoning consumed the budget and JSON was missing or truncated.
+The aircraft correctly remained at the hold point. That interrupted run made
+23 calls and reported $0.01843176; it did not complete.
+
+After introducing `SHADOW_LLM_MAX_TOKENS` with a 1,024 default, Particle completed
+the full round trip in 28 calls for **$0.02243223** reported cost. Every clearance
+was model-sourced, with matched pilot readbacks. No holds/rejections occurred in
+this successful single-aircraft run. Total input was 524,871 tokens (many cached);
+total completion tokens, including reasoning, were 4,171. These totals are not
+unique context size or a per-flight cost guarantee.
+
+| Role | Calls | Total input tokens | Cached input tokens | Mean request seconds |
+| --- | ---: | ---: | ---: | ---: |
+| Ground controller | 3 | 57,219 | 0 | 2.31 |
+| Structured pilot readback | 4 | 76,453 | 75,264 | 1.70 |
+| Tower assessment, including takeoff | 18 | 350,994 | 334,592 | 0.75 |
+| Takeoff pilot | 1 | 19,509 | 0 | 3.22 |
+| Cockpit | 1 | 1,465 | 0 | 0.66 |
+| Landing tower | 1 | 19,231 | 0 | 1.46 |
+
+## Context findings
+
+Main decisions received roughly 19,000 input tokens each. The full serialized
+flight plan alone was 53,965 bytes, including detailed geometry. Repeated tower
+assessments dominate calls even when no new clearance is needed. Next experiments
+should compare role-specific summaries and on-demand route/state tools against
+this baseline, and trigger assessments on meaningful events. Keep authoritative
+state outside the model. Test holds, contention, stale replies, invalid routes,
+and provider failures before treating successful traces as training examples.
+
+## HY4 Flash comparison
+
+`tencent/hy4-flash` failed at the same 1,024-token cap: most replies spent the
+entire allowance on reasoning and did not produce usable JSON. The interrupted
+run made nine calls for $0.011044215. This motivated the runner's three-consecutive-
+truncations stop rule; neither this failed run nor Particle's earlier failed run
+is included in the successful-flight costs below.
+
+A separate 4,096-token run completed with all five stages model-approved. It made
+19 calls for **$0.0229863515**, with 342,610 input tokens and 20,707 completion
+tokens (19,242 reasoning). Mean request latency was 12.07 seconds; maximum was
+38.12 seconds. No successful-run completion was truncated.
+
+| Successful run | Reply cap | Calls | Cost (USD) | Mean request seconds |
+| --- | ---: | ---: | ---: | ---: |
+| Particle-1 | 1,024 | 28 | 0.02243223 | 1.16 |
+| HY4 Flash | 4,096 | 19 | 0.0229863515 | 12.07 |
+
+The slower model changes wall-clock scheduling and assessment count. Cache hits,
+provider selection, and differing completion caps also affect cost. Do not rank
+model quality or forecast production spend from these two single-flight runs.
+User chose **paid Particle-1** as the preferred model for further testing based
+on this result. HY4 Flash remains a tested alternative with a larger output cap.
+Deployment remains on hold; these runs did not change the normal local demo.

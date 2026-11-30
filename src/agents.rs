@@ -9,6 +9,7 @@ pub struct Model {
     endpoint: String,
     model: String,
     key: Option<String>,
+    max_tokens: u32,
 }
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -66,7 +67,15 @@ impl Model {
         );
         let model = std::env::var("SHADOW_LLM_MODEL")?;
         anyhow::ensure!(!model.trim().is_empty(), "model is empty");
+        let max_tokens: u32 = std::env::var("SHADOW_LLM_MAX_TOKENS")
+            .unwrap_or_else(|_| "1024".into())
+            .parse()?;
+        anyhow::ensure!(
+            (128..=4096).contains(&max_tokens),
+            "SHADOW_LLM_MAX_TOKENS must be 128–4096"
+        );
         Ok(Some(Self {
+            max_tokens,
             client: reqwest::Client::builder()
                 .timeout(Duration::from_secs(45))
                 .build()?,
@@ -246,7 +255,7 @@ impl Model {
         )?)
     }
     async fn complete_json(&self, instruction: &str, input: Value) -> anyhow::Result<Value> {
-        let mut request=self.client.post(&self.endpoint).json(&json!({"model":self.model,"temperature":0.7,"max_tokens":if input.get("decision").is_some() {384} else {180},"messages":[{"role":"system","content":instruction},{"role":"user","content":input.to_string()}]}));
+        let mut request=self.client.post(&self.endpoint).json(&json!({"model":self.model,"temperature":0.7,"max_tokens":self.max_tokens,"messages":[{"role":"system","content":instruction},{"role":"user","content":input.to_string()}]}));
         if let Some(key) = &self.key {
             request = request.bearer_auth(key);
         }
@@ -264,11 +273,19 @@ impl Model {
             bytes.extend_from_slice(&chunk);
         }
         let body: Value = serde_json::from_slice(&bytes)?;
-        let content = body["choices"][0]["message"]["content"]
-            .as_str()
-            .ok_or_else(|| anyhow::anyhow!("model response missing content"))?;
-        Ok(serde_json::from_str(content.trim())?)
+        parse_completion(&body)
     }
+}
+
+fn parse_completion(body: &Value) -> anyhow::Result<Value> {
+    anyhow::ensure!(
+        body["choices"][0]["finish_reason"] != "length",
+        "model response truncated; increase SHADOW_LLM_MAX_TOKENS (reasoning also uses this allowance)"
+    );
+    let content = body["choices"][0]["message"]["content"]
+        .as_str()
+        .ok_or_else(|| anyhow::anyhow!("model response missing content"))?;
+    Ok(serde_json::from_str(content.trim())?)
 }
 fn validate_cockpit(reply: &Reply, callsign: &str) -> anyhow::Result<Option<String>> {
     anyhow::ensure!(reply.callsign == callsign, "cockpit reply changed callsign");
@@ -311,6 +328,23 @@ fn validate(reply: &Reply, callsign: &str) -> anyhow::Result<Option<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn truncated_model_responses_are_rejected_with_actionable_diagnostic() {
+        for content in [Value::Null, json!("{\"choice\":\"approve\"}")] {
+            let error = parse_completion(&json!({"choices":[{
+                "finish_reason":"length", "message":{"content":content}
+            }]}))
+            .unwrap_err();
+            assert!(error.to_string().contains("SHADOW_LLM_MAX_TOKENS"));
+        }
+        assert_eq!(
+            parse_completion(&json!({"choices":[{
+                "finish_reason":"stop", "message":{"content":"{\"choice\":\"approve\"}"}
+            }]}))
+            .unwrap(),
+            json!({"choice":"approve"})
+        );
+    }
     #[test]
     fn cockpit_rejects_unmodelled_gear_claims() {
         let mut reply = Reply {
