@@ -202,6 +202,14 @@ aircraft parks at C12. This option uses an earlier rollout stop before A4. Desce
 not validated aircraft performance. Landing geometry, decisions, radio and actual
 milestones remain in the flight history and recording.
 
+For periodic fresh AI flights with replay between runs, set
+`SHADOW_BROADCAST_INTERVAL_SECONDS=3600` (or another 60–86,400 second interval),
+configure your model, and leave both scripted-controller settings and
+`SHADOW_TURNAROUND_SECONDS` unset. The page labels live/replayed flights and shows
+the recording time. The latest completed recording survives restarts; failed
+fresh attempts fall back after a configurable timeout. See
+[scheduled replay](docs/scheduled-replay.md) for configuration and operating details.
+
 For a continuously running shared airport demo, add
 `SHADOW_TURNAROUND_SECONDS=30`. After parking at C12, the server waits 30
 wall-clock seconds, then creates a fresh flight and repeats the route with new

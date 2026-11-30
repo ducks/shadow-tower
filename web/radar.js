@@ -205,6 +205,15 @@
     const openapButton=document.querySelector('[data-scenario="openap"]');if(openapButton){openapButton.disabled=!snapshot.openap_available;openapButton.title=snapshot.openap_available?'Start an OpenAP-backed departure':'Set SHADOW_OPENAP_DATA_DIR and restart the server to enable';}
     const selectedScenario=snapshot.mode==='departure'?(snapshot.flight_plan?.landing_plan?'Simulated departure, circuit and landing: separate clearances release movement along an illustrative path.':snapshot.trajectory?.kind==='openap'?'openap':'scripted'):'original';document.querySelectorAll('[data-scenario]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scenario===selectedScenario)));
     if(document.querySelector('#scenario-hint'))text('#scenario-hint',snapshot.openap_available?'Starting a scenario creates a fresh flight.':'OpenAP departure requires SHADOW_OPENAP_DATA_DIR; restart after configuring it.');
+    const program=snapshot.broadcast_program, banner=document.querySelector('#broadcast-status');
+    if(banner){
+      banner.hidden=!program;
+      if(program){
+        const when=t=>new Date(t*1000).toLocaleString();
+        const label=program.phase==='live'?'LIVE AI FLIGHT':program.phase==='replay'?`REPLAY · recorded ${when(program.recorded_at)}`:'WAITING FOR A FRESH AI FLIGHT';
+        banner.textContent=`${snapshot.playing?'':'PAUSED · '}${label} · Next scheduled run: ${when(program.next_live_at)}${program.last_error?' · '+program.last_error:''}`;
+      }
+    }
     simPlaying=snapshot.playing; if(!simPlaying && playing) audio.pause(); else if(simPlaying && unlocked && playing && audio.paused) audio.play().catch(()=>{});
     lastSnapshot=snapshot;
     currentSchedule=snapshot.schedule || {flights:[],status:'Schedule not configured'};renderSchedule();

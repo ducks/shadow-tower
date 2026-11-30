@@ -84,6 +84,8 @@ pub struct CockpitTransmission {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Snapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub broadcast_program: Option<crate::broadcast_program::View>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub departure_progress: Option<crate::flight_plan::Progress>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flight_plan: Option<crate::flight_plan::FlightPlan>,

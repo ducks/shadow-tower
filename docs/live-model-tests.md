@@ -118,8 +118,8 @@ Individual main decision prompts were roughly 1,500–1,700 tokens instead of
 19,000. The successful run used exactly ten controller/pilot clearance calls and
 one cockpit call. One fresh flight per hour would extrapolate to $0.052/day or
 $1.56 per 30 days in model calls at this sample cost, excluding retries, speech,
-hosting and future scenario complexity. Hourly fresh-flight/replay rotation is a
-user-proposed deployment mode, not implemented here.
+hosting and future scenario complexity. Periodic fresh-flight/replay rotation was subsequently implemented; see
+[scheduled replay](scheduled-replay.md). These cost measurements cover fresh flights only.
 
 `tests/mock_model_economy.py` checks the complete loop offline, compact payloads,
 model provenance for all accepted clearances, and exactly 11 calls. The ground

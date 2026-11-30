@@ -19,3 +19,5 @@
 .departure-progress{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}.milestone-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin:16px 0}.milestone-grid dt{color:var(--muted);font-size:10px}.milestone-grid dd{margin:5px 0 0;color:var(--green);font-size:12px}
 
 #map-circuit{margin-top:16px;border:1px solid var(--line);background:#14231b;color:var(--white);font-size:10px;padding:10px 14px;cursor:pointer}#map-circuit[aria-pressed="true"]{border-color:#a9b9ff;color:#c1ceff}#circuit-note{padding:0 24px;color:#a9b9ff}
+
+#broadcast-status{max-width:none;margin-bottom:20px;padding:12px 16px;border:1px solid var(--line);border-left:3px solid var(--orange);font-size:12px;color:var(--white)}
