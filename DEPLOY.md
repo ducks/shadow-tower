@@ -1,17 +1,19 @@
 # Deploying Shadow Tower
 
-Working launch plan, based on the repository as of 2026-11-28.
+Working launch plan, updated 2026-11-30. Pond and shadowtower.dev are selected;
+deployment remains paused.
 This describes work to do; it does not mean a public deployment exists.
 
-**Proposed first release:** one shared, watch-only C12 round-trip demo, with
-operator-only controls. Start with scripted controllers and transcripts so the
-demo needs no paid API or live traffic feed. Add AI radio/audio once the public
-view and operating costs are understood. Keep the experimental/simulated labels
-visible and describe scripted controllers honestly.
+**Launch target:** shared, view-only AI-controlled C12 round trips. Paid
+Particle-1 is the tested preferred model. Optional scheduled replay runs a fresh
+flight at a configurable interval and repeats the last completed recording between
+runs, with explicit live/replay labels. See [scheduled replay](docs/scheduled-replay.md)
+and [measured model usage](docs/live-model-tests.md). Scripted controllers remain
+useful for local tests, but are not the requested public launch behavior.
 
 ## Decisions to make
 
-- [ ] Choose the host, domain, and deployment owner.
+- [x] Choose Pond and shadowtower.dev (domain registered; no service or DNS deployed).
 - [x] Use one shared airport state that everyone can view. Visitor-specific
       simulations are outside this release.
 - [ ] Confirm the repeating shared airport demo for launch; curated replay
@@ -45,7 +47,7 @@ sharing SQLite would not synchronize them.
 - [x] Add server-side repeat: set `SHADOW_TURNAROUND_SECONDS=30` for a
       30-second stand wait followed by a fresh flight and fresh clearances.
       Pause freezes the wait. All viewers share the loop; a page refresh
-      does not restart it. Startup replay is still not implemented.
+      does not restart it. Scheduled broadcast mode can instead resume its dedicated last-good recording after restart.
 - [ ] Package and test the runtime assets and a persistent data directory.
 - [ ] Configure HTTPS, streaming proxy behavior, process supervision and backups.
 - [ ] Merge/review the intended release branches and identify a release commit.
@@ -96,29 +98,33 @@ export SHADOW_LISTEN=127.0.0.1:8080
 export SHADOW_VIEW_ONLY=1
 export SHADOW_DATA_DIR=/var/lib/shadow-tower
 export SHADOW_TELEMETRY=departure
-export SHADOW_TAXI_DEMO=c12
+export SHADOW_TAXI_DEMO=configured
 export SHADOW_CIRCUIT=1
 export SHADOW_LANDING=1
 export SHADOW_ARRIVAL_TAXI=1
-export SHADOW_TURNAROUND_SECONDS=30
-export SHADOW_GROUND_CONTROLLER=scripted
-export SHADOW_TOWER_CONTROLLER=scripted
+export SHADOW_BROADCAST_INTERVAL_SECONDS=3600
+export SHADOW_BROADCAST_LIVE_TIMEOUT_SECONDS=900
+export SHADOW_LLM_ENDPOINT=https://openrouter.ai/api/v1/chat/completions
+export SHADOW_LLM_MODEL=particle-ai/particle-1
+export SHADOW_LLM_MAX_TOKENS=1024
+# Load SHADOW_LLM_KEY from the private service credential/environment file.
 export SHADOW_DEPARTURE_STEP_SECONDS=5
-export SHADOW_ASSESS_SECONDS=1
-export SHADOW_RADIO_INTERVAL_SECONDS=0
+export SHADOW_ASSESS_SECONDS=5
+export SHADOW_RADIO_INTERVAL_SECONDS=3
 export SHADOW_TTS_PROVIDER=none
 export RUST_LOG=info
 exec ./shadow-tower
 ```
 
-Use a clean service environment. Leave `SHADOW_LLM_*`,
-`SHADOW_AERODATABOX_KEY`, OpenSky credentials and `SHADOW_OPENAP_DATA_DIR`
-unset for this baseline. A configured model can still produce optional cockpit
-dialogue even with scripted controllers. The short assessment/radio intervals
-above are for this deterministic demo, not a hosted-model spending policy.
+Use a dedicated budget-limited OpenRouter application key in a private service
+environment file. Keep management credentials on the operator's workstation.
+Never place keys in the repository or a Nix derivation/store path. Leave
+`SHADOW_GROUND_CONTROLLER`, `SHADOW_TOWER_CONTROLLER`,
+`SHADOW_TURNAROUND_SECONDS`, `SHADOW_AERODATABOX_KEY`, OpenSky credentials and
+`SHADOW_OPENAP_DATA_DIR` unset for this baseline. No speech provider is required.
 
 Without explicit telemetry configuration the app defaults to live OpenSky.
-The round trip starts automatically at process startup, not when a viewer joins.
+A fresh round trip starts on first startup; with a broadcast archive, startup resumes playback or begins a due fresh run. Viewers do not trigger flights.
 The five-second simulation step produces roughly a five-minute wall-clock demo,
 plus dialogue delays.
 
@@ -147,7 +153,8 @@ A successful HTTP response alone does not prove the demo is moving.
 
 ## Persistence and operations
 
-The configured data directory contains `flights.sqlite3`, `session.json`,
+The configured data directory contains `flights.sqlite3`, `broadcast-session.json`
+when scheduled replay is enabled, `session.json`,
 `derived-session.json` and `audio/` when those features are used.
 
 - [ ] Put it on persistent storage outside the versioned release directory.
@@ -161,7 +168,7 @@ The configured data directory contains `flights.sqlite3`, `session.json`,
       at most 3,600 frames, version 1 and airport KPDX. Include its audio files
       if audible replay is intended.
 - [ ] Add service restart policy, logs and a startup check.
-      Restarts create a new flight; SQLite history does not resume live motion.
+      SQLite history does not resume live motion. Scheduled mode can restart into the dedicated broadcast recording; other modes create a new flight.
 - [ ] Keep the previous binary/assets and a database backup for rollback.
       Database migrations may prevent an older binary reading newer data;
       test rollback against a copy before replacing production files.
@@ -184,9 +191,9 @@ rate limiting, TLS, data retention or user accounts; those deployment tasks
 remain in the checklist. The public page describes one shared airport, and
 refreshing a browser never resets it.
 
-## Optional AI and audio
+## Model configuration and optional audio
 
-These are separate launch choices, not requirements for the baseline.
+The model is required for the requested launch; speech is optional.
 
 - **AI controllers:** configure `SHADOW_LLM_ENDPOINT`, `SHADOW_LLM_MODEL` and
   optionally `SHADOW_LLM_KEY`; remove the corresponding scripted-controller
@@ -223,6 +230,7 @@ node tests/map-camera.cjs
 python3 tests/mock_arrival_taxi.py
 python3 tests/mock_turnaround.py
 python3 tests/mock_public_view.py
+python3 tests/mock_broadcast.py
 TEST_ARRIVAL_TAXI=1 python3 tests/mock_circuit.py
 TEST_ALTERNATE_AIRPORT=1 python3 tests/mock_circuit.py
 TEST_LANDING=1 python3 tests/mock_circuit.py
@@ -259,6 +267,6 @@ On the deployed release:
       graph connections, no collision handling or operational ATC validation.
 - [ ] Publish the chosen release commit/tag and link the demo from the blog post.
 
-The smallest launch is the shared scripted round trip with transcripts,
-restricted controls and a deliberate repeat/end screen. Multi-aircraft traffic,
+The requested launch is a shared AI-controlled round trip with transcripts,
+restricted controls and optional scheduled replay between fresh runs. Multi-aircraft traffic,
 Seattle, MCP access and autonomous route planning can follow independently.

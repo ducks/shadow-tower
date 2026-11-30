@@ -60,6 +60,7 @@ struct CockpitJob {
     cockpit: Vec<CockpitTransmission>,
 }
 struct Sim {
+    broadcast_program: Option<crate::broadcast_program::Program>,
     package: crate::airport_package::Package,
     world: crate::world::World,
     openap_departure: Option<crate::departure::OpenApDeparture>,
@@ -142,10 +143,12 @@ impl Sim {
                 frame.generation = self.generation;
                 frame.openap_available = self.openap_departure.is_some();
                 frame.status = self.status.clone();
+                frame.broadcast_program = self.broadcast_program.as_ref().map(|p| p.view());
                 return frame;
             }
         }
         Snapshot {
+            broadcast_program: self.broadcast_program.as_ref().map(|p| p.view()),
             departure_progress: (self.mode == "departure")
                 .then(|| self.world.departure_progress.clone()),
             flight_plan: if self.mode == "departure" {
@@ -346,6 +349,50 @@ impl App {
                 .checked_add(taxi_ticks)
                 .ok_or_else(|| anyhow::anyhow!("departure release tick overflows taxi duration"))?
         };
+        let mut broadcast_program = crate::broadcast_program::Schedule::from_env()?
+            .map(|schedule| crate::broadcast_program::Program::new(schedule, unix_now()));
+        if broadcast_program.is_some() {
+            anyhow::ensure!(
+                source_mode == "departure"
+                    && circuit_enabled
+                    && landing_enabled
+                    && arrival_taxi_enabled
+                    && taxi_plan
+                        .as_ref()
+                        .is_some_and(|p| p.requires_ground_clearance()),
+                "scheduled replay requires a complete clearance-gated round-trip scenario"
+            );
+            anyhow::ensure!(
+                turnaround_seconds.is_none(),
+                "scheduled replay and turnaround are mutually exclusive"
+            );
+            anyhow::ensure!(
+                std::env::var("SHADOW_GROUND_CONTROLLER").as_deref() != Ok("scripted")
+                    && std::env::var("SHADOW_TOWER_CONTROLLER").as_deref() != Ok("scripted"),
+                "scheduled replay requires AI controllers, not scripted policies"
+            );
+        }
+        let cached = if broadcast_program.is_some() {
+            crate::broadcast_program::Archive::load(&data, &airport.icao, &package.manifest.id)
+                .await?
+        } else {
+            None
+        };
+        let mut initial_replay = vec![];
+        if let (Some(program), Some(archive)) = (&mut broadcast_program, cached) {
+            program.recorded_at = Some(archive.recorded_at);
+            if archive.next_live_at > unix_now() {
+                program.live_started_at = None;
+                program.next_live_at = archive
+                    .next_live_at
+                    .min(program.schedule.next_slot(unix_now()));
+                airport = archive.recording.airport;
+            }
+            initial_replay = archive.recording.frames;
+        }
+        let start_in_replay = broadcast_program
+            .as_ref()
+            .is_some_and(|p| p.live_started_at.is_none());
         let store = crate::store::Store::open(&data.join("flights.sqlite3")).await?;
         let arrival = crate::simulation::Arrival::new();
         let flight_id = if source_mode == "simulation" {
@@ -361,7 +408,7 @@ impl App {
         } else {
             None
         };
-        let (departure_id, pilot, flight_plan) = if source_mode == "departure" {
+        let (departure_id, pilot, flight_plan) = if source_mode == "departure" && !start_in_replay {
             let id = uuid::Uuid::new_v4().to_string();
             let mut frame = taxi_plan.as_ref().map_or_else(
                 || crate::departure::frame(&package.runway, 0),
@@ -399,6 +446,10 @@ impl App {
             (None, None, None)
         };
         let model = Model::from_env()?;
+        anyhow::ensure!(
+            broadcast_program.is_none() || model.is_some(),
+            "scheduled replay requires a configured model"
+        );
         let speech = Speech::from_env(&data.join("audio"))?;
         let status = if std::env::var("SHADOW_TOWER_CONTROLLER").as_deref() == Ok("scripted") {
             if std::env::var("SHADOW_GROUND_CONTROLLER").as_deref() == Ok("scripted") {
@@ -452,6 +503,7 @@ impl App {
         let app = Self {
             view_only,
             inner: Arc::new(Mutex::new(Sim {
+                broadcast_program,
                 openap_departure,
                 departure_uses_openap,
                 circuit_enabled,
@@ -503,14 +555,22 @@ impl App {
                 tick: 0,
                 playing: true,
                 generation: 0,
-                mode: source_mode.clone(),
+                mode: if start_in_replay {
+                    "replay".into()
+                } else {
+                    source_mode.clone()
+                },
                 source_mode: source_mode.clone(),
                 live_max_age: max_age,
-                status: status.into(),
+                status: if start_in_replay {
+                    "Recorded flight replay · no model calls".into()
+                } else {
+                    status.into()
+                },
                 configured_status: status.into(),
                 transmissions: vec![],
                 frames: vec![],
-                replay: vec![],
+                replay: initial_replay,
                 replay_index: 0,
             })),
             events,
@@ -519,6 +579,17 @@ impl App {
             data,
             store,
         };
+        {
+            let s = app.inner.lock().await;
+            if s.broadcast_program
+                .as_ref()
+                .is_some_and(|p| p.live_started_at.is_some() && p.recorded_at.is_some())
+            {
+                // Startup can itself consume a due slot. Persist it before any
+                // workers start, just as for a scheduled start during playback.
+                save_broadcast_schedule(&app, &s).await?;
+            }
+        }
         tokio::spawn(clock(app.clone()));
         if let Some(provider) = live {
             tokio::spawn(live_feed(app.clone(), provider));
@@ -541,12 +612,138 @@ impl App {
         }
     }
 }
+fn play_broadcast(s: &mut Sim) {
+    s.generation += 1;
+    s.replay_index = 0;
+    s.frames.clear();
+    s.playing = true;
+    s.mode = if s.replay.is_empty() {
+        "broadcast_wait"
+    } else {
+        "replay"
+    }
+    .into();
+    s.status = if s.replay.is_empty() {
+        "No completed recording yet · waiting for the next scheduled AI flight"
+    } else {
+        "Recorded flight replay · no model calls"
+    }
+    .into();
+}
+
+async fn save_broadcast_schedule(app: &App, s: &Sim) -> anyhow::Result<()> {
+    let program = s.broadcast_program.as_ref().expect("broadcast enabled");
+    if let Some(recorded_at) = program.recorded_at {
+        crate::broadcast_program::Archive {
+            version: 1,
+            scenario_id: s.package.manifest.id.clone(),
+            recorded_at,
+            next_live_at: program.next_live_at,
+            recording: Recording {
+                version: 1,
+                airport: s.world.airport.clone(),
+                frames: s.replay.clone(),
+            },
+        }
+        .save(&app.data)
+        .await?;
+    }
+    Ok(())
+}
+
+async fn advance_broadcast(app: &App, s: &mut Sim) -> bool {
+    let now = unix_now();
+    let Some(program) = s.broadcast_program.as_mut() else {
+        return false;
+    };
+    if program.live_started_at.is_some() && now >= program.next_live_at {
+        program.next_live_at = program.schedule.next_slot(now);
+    }
+    if program.timed_out(now) {
+        s.broadcast_program.as_mut().unwrap().finish(
+            now,
+            Some("Fresh AI flight timed out; keeping the last completed recording".into()),
+        );
+        play_broadcast(s);
+        if let Err(error) = save_broadcast_schedule(app, s).await {
+            tracing::error!(%error, "could not persist broadcast retry schedule");
+            s.playing = false;
+            s.status = "Broadcast storage unavailable · paused".into();
+        }
+        return true;
+    }
+    if program.due(now) {
+        if reset_sim(app, s, "reset").await.is_err() {
+            s.broadcast_program
+                .as_mut()
+                .unwrap()
+                .finish(now, Some("Could not create the next AI flight".into()));
+            play_broadcast(s);
+        } else {
+            s.broadcast_program.as_mut().unwrap().start(now);
+        }
+        // With an existing replay, remember this slot before making model calls.
+        if let Err(error) = save_broadcast_schedule(app, s).await {
+            tracing::error!(%error, "could not persist broadcast start schedule");
+            s.playing = false;
+            s.status = "Broadcast storage unavailable · paused".into();
+        }
+        return true;
+    }
+    false
+}
+
+async fn complete_broadcast(app: &App, s: &mut Sim) {
+    let now = unix_now();
+    let next_live_at = s
+        .broadcast_program
+        .as_ref()
+        .unwrap()
+        .schedule
+        .next_slot(now);
+    let archive = crate::broadcast_program::Archive {
+        version: 1,
+        scenario_id: s.package.manifest.id.clone(),
+        recorded_at: now,
+        next_live_at,
+        recording: Recording {
+            version: 1,
+            airport: s.world.airport.clone(),
+            frames: s.frames.clone(),
+        },
+    };
+    match archive.save(&app.data).await {
+        Ok(()) => {
+            s.replay = std::mem::take(&mut s.frames);
+            let program = s.broadcast_program.as_mut().unwrap();
+            program.recorded_at = Some(now);
+            program.finish(now, None);
+        }
+        Err(error) => {
+            tracing::error!(%error, "could not save completed broadcast flight");
+            s.broadcast_program.as_mut().unwrap().finish(
+                now,
+                Some("Could not save fresh flight; keeping the last completed recording".into()),
+            );
+        }
+    }
+    play_broadcast(s);
+}
+
 async fn clock(app: App) {
     let mut timer = tokio::time::interval(Duration::from_secs(1));
     loop {
         timer.tick().await;
         let mut s = app.inner.lock().await;
         if !s.playing {
+            continue;
+        }
+        if advance_broadcast(&app, &mut s).await {
+            app.emit(&s.snapshot());
+            continue;
+        }
+        if s.mode == "broadcast_wait" {
+            app.emit(&s.snapshot());
             continue;
         }
         if let Some(remaining) = s.turnaround_remaining {
@@ -577,6 +774,10 @@ async fn clock(app: App) {
                     s.frames.push(snapshot.clone());
                 }
                 app.emit(&snapshot);
+            } else if s.broadcast_program.is_some() && s.mode == "replay" {
+                s.replay_index = 0;
+                s.generation += 1;
+                app.emit(&s.snapshot());
             } else {
                 s.playing = false;
                 s.status = "Replay complete".into();
@@ -798,7 +999,7 @@ async fn clock(app: App) {
                 }
                 .into();
                 let snapshot = s.snapshot();
-                if phase_changed {
+                if (phase_changed || s.broadcast_program.is_some()) && s.frames.len() < 3600 {
                     s.frames.push(snapshot.clone());
                 }
                 enqueue(&app, &s);
@@ -852,6 +1053,9 @@ async fn clock(app: App) {
                 let snapshot = s.snapshot();
                 s.frames.push(snapshot.clone());
                 app.emit(&snapshot);
+                if parked && s.broadcast_program.is_some() {
+                    complete_broadcast(&app, &mut s).await;
+                }
                 continue;
             }
         } else if s.mode == "simulation" {
@@ -1893,6 +2097,7 @@ async fn cockpit_loop(
 async fn active(app: &App, job: &Job) -> bool {
     let s = app.inner.lock().await;
     s.mode != "replay"
+        && s.mode != "broadcast_wait"
         && s.generation == job.generation
         && s.playing
         && (if s.mode == "replay_ai" {
@@ -2178,6 +2383,11 @@ async fn reset_sim(app: &App, s: &mut Sim, command: &str) -> Result<(), axum::re
 async fn control(State(app): State<App>, Path(command): Path<String>) -> impl IntoResponse {
     if app.view_only {
         return (StatusCode::FORBIDDEN, "This airport is view-only.").into_response();
+    }
+    if app.inner.lock().await.broadcast_program.is_some()
+        && !matches!(command.as_str(), "start" | "pause")
+    {
+        return (StatusCode::CONFLICT, "Scheduled replay owns this session; disable it before changing scenarios or recordings.").into_response();
     }
     match command.as_str() {
         "start" => {
