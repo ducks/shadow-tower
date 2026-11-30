@@ -758,6 +758,9 @@ async fn clock(app: App) {
             );
             let cockpit_trigger = phase_changed && frame.phase == "initial climb";
             s.world.departure_frame = Some(frame);
+            if phase_changed && !tick.is_multiple_of(s.assessment_interval) {
+                enqueue(&app, &s);
+            }
             if cockpit_trigger {
                 if let (Some(flight_id), Some(pilot), Some(aircraft)) = (
                     s.world.departure_id.clone(),
@@ -958,6 +961,16 @@ fn unix_now() -> u64 {
         .unwrap_or_default()
         .as_secs()
 }
+fn takeoff_decision_needed(s: &Sim) -> bool {
+    s.world.departure_state.is_due(s.tick)
+        && s.world.departure_state.is_ready(s.tick)
+        && !s.world.departure_state.is_cleared()
+        && s.world
+            .departure_frame
+            .as_ref()
+            .is_some_and(|frame| matches!(frame.phase, "holding short" | "on runway"))
+}
+
 fn enqueue(app: &App, s: &Sim) {
     let mut clearance_action = if s.mode == "departure" && s.world.departure_state.is_due(s.tick) {
         s.taxi_plan
@@ -997,10 +1010,7 @@ fn enqueue(app: &App, s: &Sim) {
     {
         clearance_action = Some(crate::clearance::Action::TaxiIn);
     }
-    if s.mode == "departure"
-        && !s.world.departure_state.is_ready(s.tick)
-        && clearance_action.is_none()
-    {
+    if s.mode == "departure" && !takeoff_decision_needed(s) && clearance_action.is_none() {
         return;
     }
     let mut aircraft = if s.mode == "replay_ai" {
@@ -1544,6 +1554,11 @@ async fn radio_loop(
                 .await;
             }
             next_exchange = Instant::now() + spacing;
+            continue;
+        }
+        if matches!(job.agent_mode, crate::agents::AgentMode::Departure)
+            && !takeoff_decision_needed(&*app.inner.lock().await)
+        {
             continue;
         }
         let airport_id = { app.inner.lock().await.world.airport.icao.clone() };

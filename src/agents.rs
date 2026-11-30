@@ -104,7 +104,7 @@ impl Model {
         } else {
             include_str!("../prompts/controller.txt")
         };
-        let input = json!({"airport":context.airport,"flight_plan":context.flight_plan,"aircraft":if pilot { Some(aircraft) } else { None },"traffic":if pilot { &[][..] } else { traffic },"recent_simulated_transmissions":context.recent,"pilot_identity":if pilot { context.pilot } else { None },"runway_occupancy":context.runway_occupancy,"event":"Periodic traffic assessment","controller_transmission":previous});
+        let input = json!({"airport":context.airport,"flight_plan":context.flight_plan.map(plan_context),"aircraft":if pilot { Some(aircraft_context(aircraft)) } else { None },"traffic":if pilot { vec![] } else { traffic.iter().map(aircraft_context).collect::<Vec<_>>() },"recent_simulated_transmissions":context.recent,"pilot_identity":if pilot { context.pilot } else { None },"runway_occupancy":context.runway_occupancy,"event":if matches!(mode, AgentMode::Departure) { "Takeoff clearance required" } else { "Periodic traffic assessment" },"controller_transmission":previous});
         let reply = self.complete(instruction, input).await?;
         if matches!(mode, AgentMode::Departure)
             && context.flight_plan.is_some_and(|p| p.circuit_enabled)
@@ -209,7 +209,7 @@ impl Model {
         recent_radio: &[Transmission],
         recent_cockpit: &[crate::domain::CockpitTransmission],
     ) -> anyhow::Result<Option<String>> {
-        let input = json!({"aircraft":aircraft,"pilot_identity":pilot,"event":"initial climb","recent_radio":recent_radio,"recent_cockpit":recent_cockpit});
+        let input = json!({"aircraft":aircraft_context(aircraft),"pilot_identity":pilot,"event":"initial climb","recent_radio":recent_radio,"recent_cockpit":recent_cockpit});
         let reply = self
             .complete(include_str!("../prompts/cockpit-pilot.txt"), input)
             .await?;
@@ -245,7 +245,7 @@ impl Model {
         } else {
             include_str!("../prompts/ground-controller.txt")
         };
-        let input = json!({"flight_plan":flight_plan,"decision":decision,"aircraft":aircraft,"role":if pilot {"pilot_readback"} else if landing {"tower_controller"} else {"ground_controller"},"assigned_instruction":decision.instruction(&aircraft.observation.callsign),"scope":scope,"response_fields":{"decision_id":decision.id,"flight_id":decision.flight_id,"route_id":decision.route_id,"callsign":aircraft.observation.callsign,"action":decision.action,"choice":if pilot {"readback or unable"} else {"approve or hold"},"reason":"brief reason"}});
+        let input = json!({"flight_plan":flight_plan.map(plan_context),"decision":decision,"aircraft":aircraft_context(aircraft),"role":if pilot {"pilot_readback"} else if landing {"tower_controller"} else {"ground_controller"},"assigned_instruction":decision.instruction(&aircraft.observation.callsign),"scope":scope,"response_fields":{"decision_id":decision.id,"flight_id":decision.flight_id,"route_id":decision.route_id,"callsign":aircraft.observation.callsign,"action":decision.action,"choice":if pilot {"readback or unable"} else {"approve or hold"},"reason":"brief reason"}});
         let reply = serde_json::from_value(self.complete_json(prompt, input).await?)?;
         Ok(reply)
     }
@@ -275,6 +275,54 @@ impl Model {
         let body: Value = serde_json::from_slice(&bytes)?;
         parse_completion(&body)
     }
+}
+
+// This is an observation projection, never the authoritative movement plan.
+// Keep identity, intent and permission boundaries; geometry stays in the engine.
+fn plan_context(plan: &crate::flight_plan::FlightPlan) -> Value {
+    json!({
+        "context_version": 1,
+        "id": plan.id, "revision": plan.revision, "flight_id": plan.flight_id,
+        "callsign": plan.callsign, "scenario_id": plan.scenario_id,
+        "departure_airport": plan.departure_airport,
+        "destination_airport": plan.destination_airport,
+        "departure_stand": plan.departure_stand,
+        "planned_departure_runway": plan.planned_departure_runway,
+        "ground_route_id": plan.ground_route_id,
+        "intent": plan.intent, "execution_scope": plan.execution_scope,
+        "scheduled_release_tick": plan.scheduled_release_tick,
+        "seconds_per_tick": plan.seconds_per_tick, "source": plan.source,
+        "radio": plan.radio, "circuit_enabled": plan.circuit_enabled,
+        "airborne_route": plan.airborne_route.as_ref().map(|route| json!({
+            "id": route.id, "airport_id": route.airport_id,
+            "limitations": route.limitations,
+            "waypoint_count": route.waypoints.len(),
+            "permission": "Takeoff clearance includes this configured circuit only when circuit_enabled; landing requires separate clearance."
+        })),
+        "landing_plan": plan.landing_plan.as_ref().map(|landing| json!({
+            "id": landing.id, "runway": landing.runway,
+            "circuit_route_id": landing.circuit_route_id,
+            "permission": "Separate clearance reserves the runway for approach and rollout; no exit or taxi permission."
+        })),
+        "arrival_taxi": plan.arrival_taxi.as_ref().map(|arrival| json!({
+            "id": arrival.id, "runway": arrival.runway, "stand": arrival.stand,
+            "exit": plan.radio.exit, "route": plan.radio.arrival_route,
+            "permission": "Separate clearance required; runway occupied until the configured exit release marker; no runway crossings."
+        })),
+        "geometry_scope": "Pinned routes validated by the simulation engine. Detailed coordinates and source provenance omitted; this observation does not authorize route changes or validate aircraft clearance."
+    })
+}
+
+fn aircraft_context(aircraft: &Aircraft) -> Value {
+    json!({
+        "observation": aircraft.observation,
+        "inferred_phase": aircraft.inferred_phase,
+        "schedule_match": aircraft.schedule_match,
+        "assigned_heading_deg": aircraft.assigned_heading_deg,
+        "assigned_altitude_ft": aircraft.assigned_altitude_ft,
+        "takeoff_cleared": aircraft.takeoff_cleared,
+        "flight_id": aircraft.flight_id
+    })
 }
 
 fn parse_completion(body: &Value) -> anyhow::Result<Value> {
@@ -328,6 +376,53 @@ fn validate(reply: &Reply, callsign: &str) -> anyhow::Result<Option<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn compact_context_preserves_identity_and_permissions_without_dense_geometry() {
+        let package = crate::airport_package::Package::bundled().unwrap();
+        let timing = crate::flight_plan::DepartureTiming {
+            ground_route: Some(package.departure_taxi.clone()),
+            package,
+            arrival_taxi_enabled: true,
+            landing_enabled: true,
+            circuit_enabled: true,
+            seconds_per_tick: 15,
+            release_tick: 5,
+            ready_tick: u64::MAX,
+        };
+        let plan = crate::flight_plan::FlightPlan::build(
+            "test-flight",
+            "CASCADE21",
+            &crate::departure::TrajectorySource::Scripted,
+            &timing,
+        )
+        .unwrap();
+        let full = serde_json::to_string(&plan).unwrap();
+        let compact = plan_context(&plan);
+        assert_eq!(compact["id"], plan.id);
+        assert_eq!(compact["revision"], plan.revision);
+        assert_eq!(compact["flight_id"], plan.flight_id);
+        assert_eq!(compact["radio"], serde_json::to_value(&plan.radio).unwrap());
+        assert_eq!(
+            compact["ground_route_id"],
+            plan.ground_route_id.clone().unwrap()
+        );
+        assert_eq!(
+            compact["landing_plan"]["id"],
+            plan.landing_plan.as_ref().unwrap().id
+        );
+        assert_eq!(
+            compact["arrival_taxi"]["id"],
+            plan.arrival_taxi.as_ref().unwrap().id
+        );
+        assert!(compact["arrival_taxi"]["permission"]
+            .as_str()
+            .unwrap()
+            .contains("occupied"));
+        assert!(compact["airborne_route"].get("waypoints").is_none());
+        assert!(compact["arrival_taxi"].get("provenance").is_none());
+        assert!(compact.to_string().len() < full.len() / 5);
+        assert_eq!(serde_json::to_string(&plan).unwrap(), full);
+    }
     #[test]
     fn truncated_model_responses_are_rejected_with_actionable_diagnostic() {
         for content in [Value::Null, json!("{\"choice\":\"approve\"}")] {
