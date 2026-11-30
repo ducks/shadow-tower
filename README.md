@@ -322,3 +322,11 @@ clearances and an actual return to the stand. It does not establish general
 model reliability or independent route planning.
 
 Results and context measurements: [live model checks](docs/live-model-tests.md).
+
+Departure agents receive compact flight intent, route IDs/names, current aircraft
+state and permission boundaries. Dense movement geometry and rendering trails
+remain in the simulator. Controller calls occur only while a modeled permission
+is needed; held/invalid requests can retry, and initial climb triggers one cockpit
+reaction. The fixed-route flight does not query the tower repeatedly after
+clearance. Run `python3 tests/mock_model_economy.py` for the offline full-loop
+call-count regression. See the live model checks above for measured savings.

@@ -85,3 +85,45 @@ model quality or forecast production spend from these two single-flight runs.
 User chose **paid Particle-1** as the preferred model for further testing based
 on this result. HY4 Flash remains a tested alternative with a larger output cap.
 Deployment remains on hold; these runs did not change the normal local demo.
+
+## Compact observations and decision-triggered calls
+
+The next Particle-1 run used the same 1,024-token reply cap and movement settings,
+but sent a compact flight-plan projection instead of dense geometry/provenance.
+Aircraft observations retain position, speed, altitude, identity, phase and
+permissions; rendering trails are omitted. Plan/flight/revision IDs, radio route
+names, intent, execution scope, route IDs and separate permission boundaries
+remain. Full plans are still authoritative in the engine and stored history.
+The model is approving pinned movements, not evaluating geometry or selecting
+new routes from this summary.
+
+Departure jobs are eligible only for a pending ground/landing/arrival permission
+or an uncleared aircraft ready for takeoff. Phase changes wake eligible jobs;
+periodic checks remain for retries when a decision is held, invalid, silent, or
+unavailable. The worker rechecks live takeoff eligibility before querying, so
+queued stale observations cannot cause redundant tower calls after acceptance.
+Once cleared, movement along the fixed route generates no periodic tower
+assessments. The initial-climb cockpit reaction remains one event-triggered call.
+Other simulation/live-observation modes retain their periodic assessment policy.
+
+The optimized flight **passed all five model-clearance stages and parked**:
+
+| Particle run | Calls | Total input tokens | Total completion tokens | Cost (USD) |
+| --- | ---: | ---: | ---: | ---: |
+| Full-context baseline | 28 | 524,871 | 4,171 | 0.02243223 |
+| Compact, pending decisions only | 11 | 16,316 | 2,470 | 0.00217232 |
+
+Reported cost fell **90.3%** in this sample; total input tokens fell **96.9%**.
+Individual main decision prompts were roughly 1,500–1,700 tokens instead of
+19,000. The successful run used exactly ten controller/pilot clearance calls and
+one cockpit call. One fresh flight per hour would extrapolate to $0.052/day or
+$1.56 per 30 days in model calls at this sample cost, excluding retries, speech,
+hosting and future scenario complexity. Hourly fresh-flight/replay rotation is a
+user-proposed deployment mode, not implemented here.
+
+`tests/mock_model_economy.py` checks the complete loop offline, compact payloads,
+model provenance for all accepted clearances, and exactly 11 calls. The ground
+control regression also exercises model holds, invalid readbacks, failed storage
+and stale responses across reset. This is still a single-aircraft case; suppressing
+routine assessments is valid for its fixed permission-gated movement, not a
+substitute for future conflict monitoring or event-driven multi-flight control.
