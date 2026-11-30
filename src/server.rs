@@ -378,6 +378,24 @@ impl App {
         } else {
             None
         };
+        // An archive takes precedence once the first flight completes. Until
+        // then, reserve each attempt durably so restarts cannot repeat it.
+        if cached.is_none() {
+            if let Some(program) = &mut broadcast_program {
+                if let Some(saved) = crate::broadcast_program::BootstrapSchedule::load(
+                    &data,
+                    &airport.icao,
+                    &package.manifest.id,
+                )
+                .await?
+                {
+                    if saved.next_live_at > unix_now() {
+                        program.live_started_at = None;
+                        program.next_live_at = saved.next_live_at;
+                    }
+                }
+            }
+        }
         let mut initial_replay = vec![];
         if let (Some(program), Some(archive)) = (&mut broadcast_program, cached) {
             program.recorded_at = Some(archive.recorded_at);
@@ -580,10 +598,13 @@ impl App {
             store,
         };
         {
-            let s = app.inner.lock().await;
+            let mut s = app.inner.lock().await;
+            if start_in_replay {
+                play_broadcast(&mut s);
+            }
             if s.broadcast_program
                 .as_ref()
-                .is_some_and(|p| p.live_started_at.is_some() && p.recorded_at.is_some())
+                .is_some_and(|p| p.live_started_at.is_some())
             {
                 // Startup can itself consume a due slot. Persist it before any
                 // workers start, just as for a scheduled start during playback.
@@ -647,6 +668,15 @@ async fn save_broadcast_schedule(app: &App, s: &Sim) -> anyhow::Result<()> {
         }
         .save(&app.data)
         .await?;
+    } else {
+        crate::broadcast_program::BootstrapSchedule {
+            version: 1,
+            airport: s.world.airport.icao.clone(),
+            scenario_id: s.package.manifest.id.clone(),
+            next_live_at: program.next_live_at,
+        }
+        .save(&app.data)
+        .await?;
     }
     Ok(())
 }
@@ -682,7 +712,7 @@ async fn advance_broadcast(app: &App, s: &mut Sim) -> bool {
         } else {
             s.broadcast_program.as_mut().unwrap().start(now);
         }
-        // With an existing replay, remember this slot before making model calls.
+        // Remember this slot before making model calls, including bootstrap.
         if let Err(error) = save_broadcast_schedule(app, s).await {
             tracing::error!(%error, "could not persist broadcast start schedule");
             s.playing = false;

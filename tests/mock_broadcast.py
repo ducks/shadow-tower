@@ -54,6 +54,48 @@ try:
         def stop():
             child.terminate();child.wait(timeout=5)
         try:
+            # Bootstrap has no recording yet: interruptions must reserve the slot
+            # without creating new flight rows or model calls on restart.
+            bootstrap=data/'bootstrap-test';bootstrap.mkdir()
+            env['SHADOW_DATA_DIR']=str(bootstrap)
+            env['SHADOW_BROADCAST_LIVE_TIMEOUT_SECONDS']='15'
+            allow=False
+            child=start();wait_for(state)
+            checkpoint=bootstrap/'broadcast-bootstrap.json'
+            reserved=json.loads(checkpoint.read_text())
+            assert reserved['next_live_at']>time.time()
+            boot_rows=len(get('/flights'));assert boot_rows==1
+            stop();before=len(calls)
+            child=start();waiting=wait_for(state)
+            assert waiting['mode']=='broadcast_wait'
+            assert waiting['broadcast_program']['phase']=='waiting'
+            assert len(get('/flights'))==boot_rows
+            time.sleep(2);assert len(calls)==before
+            stop()
+            # A due bootstrap slot gets one attempt; timeout retains a durable
+            # future slot even though there is still nothing to replay.
+            reserved['next_live_at']=int(time.time())-1
+            checkpoint.write_text(json.dumps(reserved))
+            child=start();wait_for(state)
+            assert json.loads(checkpoint.read_text())['next_live_at']>time.time()
+            wait_for(lambda:state()['mode']=='broadcast_wait',seconds=25)
+            assert len(get('/flights'))==boot_rows+1
+            stop();before=len(calls)
+            child=start();assert wait_for(state)['mode']=='broadcast_wait'
+            time.sleep(2);assert len(calls)==before
+            stop();child=None
+            for invalid in ['{', json.dumps(dict(reserved,scenario_id='wrong'))]:
+                checkpoint.write_text(invalid)
+                bad=subprocess.run([str(root/'target/debug/shadow-tower')],cwd=root,env=env,capture_output=True,timeout=10)
+                assert bad.returncode!=0
+                assert len(calls)==before
+            # Failure to reserve the first slot must fail before calling a model.
+            checkpoint.unlink();(bootstrap/'broadcast-bootstrap.json.tmp').mkdir()
+            bad=subprocess.run([str(root/'target/debug/shadow-tower')],cwd=root,env=env,capture_output=True,timeout=10)
+            assert bad.returncode!=0 and len(calls)==before
+            calls.clear();allow=True
+            env['SHADOW_DATA_DIR']=tmp
+            env['SHADOW_BROADCAST_LIVE_TIMEOUT_SECONDS']='300'
             child=start();initial=wait_for(state);assert initial['broadcast_program']['phase']=='live'
             replay=wait_for(lambda:(s if (s:=state())['mode']=='replay' else None),seconds=160)
             assert replay['broadcast_program']['phase']=='replay' and replay['broadcast_program']['recorded_at']
@@ -119,4 +161,4 @@ try:
             if child is not None and child.poll() is None:stop()
 finally:
     model.shutdown();model.server_close();thread.join()
-print('PASS: live completion, repeated no-call replay, restart recovery, scheduled fresh flight, timeout fallback, immutable last-good recording, invalid-cache rejection')
+print('PASS: bootstrap interruption/timeout recovery, invalid/unwritable checkpoint rejection, live completion, repeated no-call replay, restart recovery, scheduled fresh flight, timeout fallback, immutable last-good recording, invalid-cache rejection')

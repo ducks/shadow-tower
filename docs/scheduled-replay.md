@@ -36,7 +36,9 @@ unexpected continuous model spending. Public deployments should also set
 
 ## Lifecycle and failure behavior
 
-- With no saved broadcast, the first flight starts immediately to create one.
+- With no saved broadcast or bootstrap schedule, the first flight starts immediately
+  to create one. Its next slot is saved to `broadcast-bootstrap.json` before model
+  workers start. Restarting before that slot waits without another paid attempt.
 - A completed, parked flight is saved to `SHADOW_DATA_DIR/broadcast-session.json`
   using a temporary file, file sync, and atomic rename. The previous recording is
   retained if the new recording cannot be saved. The manual `session.json` is
@@ -62,8 +64,10 @@ unexpected continuous model spending. Public deployments should also set
   program. Flight-history storage failures also retain the existing pause-on-error
   behavior. Inspect the service log before resuming.
 
-Before the first successful recording exists, there is no durable replay/schedule
-checkpoint; restarting during that bootstrap starts another attempt. Archive
+Before the first successful recording exists, the bootstrap schedule also persists
+timeout/retry slots. Invalid or unwritable checkpoints fail closed. Once a completed
+archive exists, its schedule takes precedence over the bootstrap file. This assumes
+one server process owns the data directory; it is not a distributed lock. Archive
 compatibility checks use scenario ID and airport identity, not a hash of every
 asset. Give materially changed scenarios new IDs, and deliberately archive/remove
 an incompatible recording before starting them.
@@ -96,6 +100,7 @@ or public deployment is provisioned by enabling this feature.
 
 `cargo test --workspace --all-targets` checks configurable slot scheduling,
 missed-slot behavior and non-overlap. `python3 tests/mock_broadcast.py` exercises
+interrupted bootstrap and timeout recovery, checkpoint failures,
 an actual complete model-controlled flight with a local mock provider, repeated
 zero-call replay, restart recovery, a scheduled fresh attempt, timeout fallback,
 last-good archive preservation and corrupt-cache rejection. No paid provider calls

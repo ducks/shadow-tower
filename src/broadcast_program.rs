@@ -99,6 +99,45 @@ impl Program {
     }
 }
 
+/// Used only until a completed archive becomes the authoritative schedule.
+#[derive(Serialize, Deserialize)]
+pub struct BootstrapSchedule {
+    pub version: u32,
+    pub airport: String,
+    pub scenario_id: String,
+    pub next_live_at: u64,
+}
+impl BootstrapSchedule {
+    pub async fn load(data: &Path, airport: &str, scenario: &str) -> anyhow::Result<Option<Self>> {
+        let path = data.join("broadcast-bootstrap.json");
+        let metadata = match tokio::fs::metadata(&path).await {
+            Ok(m) => m,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e.into()),
+        };
+        anyhow::ensure!(metadata.len() <= 4096, "bootstrap schedule too large");
+        let bytes = tokio::fs::read(path).await?;
+        anyhow::ensure!(bytes.len() <= 4096, "bootstrap schedule too large");
+        let schedule: Self = serde_json::from_slice(&bytes)?;
+        anyhow::ensure!(
+            schedule.version == 1
+                && schedule.airport == airport
+                && schedule.scenario_id == scenario,
+            "incompatible bootstrap schedule"
+        );
+        Ok(Some(schedule))
+    }
+    pub async fn save(&self, data: &Path) -> anyhow::Result<()> {
+        let temp = data.join("broadcast-bootstrap.json.tmp");
+        let mut file = tokio::fs::File::create(&temp).await?;
+        file.write_all(&serde_json::to_vec(self)?).await?;
+        file.sync_all().await?;
+        drop(file);
+        tokio::fs::rename(temp, data.join("broadcast-bootstrap.json")).await?;
+        Ok(())
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct Archive {
     pub version: u32,
