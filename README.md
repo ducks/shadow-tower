@@ -282,6 +282,15 @@ Positions can be missing or stale, and flight phases are simple inferences. Obse
 
 The standalone [`shadow-sim-core`](crates/sim-core) crate accepts domain-defined state, actions, and transitions. It provides logical time ordering, exclusive resource ownership, scheduling, and accepted-action replay. Start with the [integration guide](docs/simulation-core.md) or run `cargo run -p shadow-sim-core --example workshop`. The existing departure engine uses this core; multi-aircraft contention currently runs as a headless example.
 
+## Two-flight coordination experiment
+
+Run `cargo run --example airport_schedule -- --output /tmp/two-flight-run.json`
+for a synthetic two-flight schedule with stand and runway contention, timed
+movement, explicit clearance waits and a replayable action journal. Replay it
+with `cargo run --example airport_schedule -- --replay /tmp/two-flight-run.json`.
+Both flights park after waiting for shared resources. This is a headless baseline;
+the public map still runs one aircraft. See [the experiment guide](docs/two-flight-schedule.md).
+
 ## Development
 
 ```sh

@@ -317,3 +317,16 @@ all control POSTs with 403. Map, local audio, transcripts, live SSE updates and
 flight history remain available. The server's automatic turnaround still creates
 new flights. This is an instance-wide viewing mode, not an authentication system.
 The default local-development mode retains the existing controls.
+
+### Headless multi-flight resource coordination
+
+`operations::AirportModel` now supports synthetic multi-flight schedules with
+five permission stages per flight, timed movement, shared runway/surface
+ownership and stand occupancy/reservation. Its scripted policy completes the
+bundled two-flight fixture with explicit stand and runway waits. Journals retain
+both accepted actions and resource-blocked requests; replay verifies both.
+Incomplete schedules remain incomplete. This model runs through the existing
+simulation core and is tested independently of model providers or the web server.
+See [two-flight scheduling](two-flight-schedule.md) for commands and constraints.
+The live PDX world still has one departure flight; geometric movement, model
+jobs and SQLite integration for multiple flights remain future work.

@@ -1,9 +1,10 @@
 //! Reusable simulation components for Shadow Tower.
 //!
 //! The airport application and its API remain in the binary; this library
-//! currently exposes the independent ground-route building block.
+//! exposes geometry and a headless, deterministic airport-operations model.
 pub mod faa;
 pub mod ground;
+pub mod operations;
 pub mod osm;
 pub mod topology;
 

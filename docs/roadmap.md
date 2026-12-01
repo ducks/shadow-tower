@@ -180,3 +180,13 @@ A milestone is done when its acceptance criteria are met, critical behavior has 
 Keep airport queries and routing separate from model dialogue. Shared inspection
 and route-validation functions can serve the app first and an MCP interface later.
 A model selects or requests actions; simulation code validates and applies them.
+
+### Progress after the public launch — 2026-12-01
+
+The complete single-flight PDX round trip is now deployed with hourly Particle-1
+decisions and replay between flights. The next increment has a headless
+[two-flight baseline](two-flight-schedule.md): synthetic stands, timed lifecycle
+stages, runway/surface ownership, explicit waits and reproducible decision replay.
+Both flights finish; tests also retain blocked schedules as incomplete. The live
+multi-flight world, second-stand geometry, map and scoped model integration remain
+the next work. This does not complete the broader M2 acceptance criteria.

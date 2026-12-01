@@ -24,6 +24,7 @@ Snapshots are serializable, but the core is not a journal or recovery service. I
 
 - `src/kernel.rs` adapts the existing departure timing and takeoff-clearance transitions to this core. The web application's existing save-before-replace behavior and legacy recording format remain in place; generic records are not yet its durable journal.
 - `cargo run --example runway_contention` runs two headless aircraft competing for one runway. One is rejected, the first vacates, then the second departs. It verifies replay equality. Clearance holds exclusive ownership until a modeled vacate action; vacate timing is scripted.
+- `operations::AirportModel` adds a reusable multi-flight lifecycle with timed movement, stand/runway/surface ownership, atomic clearances, and journals of accepted and held decisions. Run `cargo run --example airport_schedule`; see [two-flight scheduling](two-flight-schedule.md). This synthetic baseline is separate from the live PDX world.
 - `cargo run -p shadow-sim-core --example workshop` runs two jobs competing for a lathe through the same core, with no aviation dependencies.
 
 This is the first reusable framework slice. The live airport still runs one looping flight. Ground permissions, circuit/landing logic, and the application clock have not all migrated into one generic world model. Multi-aircraft movement, separation rules, wake turbulence, collision detection, numerical integration, reservation intervals, MCP/HTTP adapters, and certified operational fidelity are not implemented by this crate.

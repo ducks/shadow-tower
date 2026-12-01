@@ -1,0 +1,580 @@
+//! Headless airport resource coordination with explicit, illustrative stage durations.
+//! This models permissions and ownership, not aircraft geometry or separation.
+use serde::{Deserialize, Serialize};
+use shadow_sim_core::{Model, Record, ResourceError, Resources, Simulation, Tick};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Durations {
+    pub pushback: Tick,
+    pub taxi_out: Tick,
+    pub takeoff: Tick,
+    pub circuit: Tick,
+    pub landing: Tick,
+    pub runway_exit: Tick,
+    pub taxi_in: Tick,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FlightPlan {
+    pub id: String,
+    pub origin_stand: String,
+    pub destination_stand: String,
+    pub release_tick: Tick,
+    pub durations: Durations,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Scenario {
+    pub version: u8,
+    pub runway: String,
+    pub stands: Vec<String>,
+    pub flights: Vec<FlightPlan>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Phase {
+    AtStand,
+    PushingBack,
+    AwaitingTaxi,
+    TaxiingOut,
+    HoldingShort,
+    TakingOff,
+    Circuit,
+    AwaitingLanding,
+    Landing,
+    AwaitingTaxiIn,
+    ExitingRunway,
+    TaxiingIn,
+    Parked,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Permission {
+    Pushback,
+    TaxiOut,
+    Takeoff,
+    Land,
+    TaxiIn,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Flight {
+    plan: FlightPlan,
+    phase: Phase,
+    phase_started_tick: Tick,
+    due_tick: Option<Tick>,
+}
+impl Flight {
+    pub fn plan(&self) -> &FlightPlan {
+        &self.plan
+    }
+    pub fn phase(&self) -> Phase {
+        self.phase
+    }
+    pub fn pending_permission(&self, tick: Tick) -> Option<Permission> {
+        match self.phase {
+            Phase::AtStand if tick >= self.plan.release_tick => Some(Permission::Pushback),
+            Phase::AwaitingTaxi => Some(Permission::TaxiOut),
+            Phase::HoldingShort => Some(Permission::Takeoff),
+            Phase::AwaitingLanding => Some(Permission::Land),
+            Phase::AwaitingTaxiIn => Some(Permission::TaxiIn),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct State {
+    runway: String,
+    resources: Resources,
+    flights: BTreeMap<String, Flight>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Rejection {
+    InvalidScenario {
+        reason: String,
+    },
+    UnknownFlight {
+        flight_id: String,
+    },
+    NotReleased {
+        release_tick: Tick,
+    },
+    WrongPhase {
+        phase: Phase,
+        permission: Permission,
+    },
+    ResourceBusy {
+        resource: String,
+        owner: String,
+    },
+    InvalidOwnership {
+        resource: String,
+    },
+    AdvanceRequired {
+        tick: Tick,
+    },
+    TimeOverflow,
+}
+impl From<ResourceError> for Rejection {
+    fn from(value: ResourceError) -> Self {
+        match value {
+            ResourceError::Busy { resource, owner } => Self::ResourceBusy { resource, owner },
+            ResourceError::Unknown(resource) | ResourceError::NotOwner(resource) => {
+                Self::InvalidOwnership { resource }
+            }
+        }
+    }
+}
+
+fn stand_key(stand: &str) -> String {
+    format!("stand/{stand}")
+}
+impl State {
+    pub fn from_scenario(scenario: &Scenario) -> Result<Self, Rejection> {
+        let invalid = |reason: &str| Rejection::InvalidScenario {
+            reason: reason.into(),
+        };
+        let valid_id = |id: &str| {
+            !id.is_empty()
+                && id.len() <= 64
+                && id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        };
+        if scenario.version != 1
+            || !valid_id(&scenario.runway)
+            || scenario.stands.is_empty()
+            || scenario.flights.is_empty()
+        {
+            return Err(invalid("expected version 1, a runway, stands and flights"));
+        }
+        let stands: BTreeSet<_> = scenario.stands.iter().collect();
+        if stands.len() != scenario.stands.len() || !stands.iter().all(|s| valid_id(s)) {
+            return Err(invalid("stand IDs must be valid and unique"));
+        }
+        let runway = format!("runway/{}", scenario.runway);
+        let mut resources = Resources::new(
+            [runway.clone(), "surface".into()]
+                .into_iter()
+                .chain(scenario.stands.iter().map(|s| stand_key(s))),
+        );
+        let mut flights = BTreeMap::new();
+        for plan in &scenario.flights {
+            let d = &plan.durations;
+            if !valid_id(&plan.id)
+                || flights.contains_key(&plan.id)
+                || !stands.contains(&plan.origin_stand)
+                || !stands.contains(&plan.destination_stand)
+                || [
+                    d.pushback,
+                    d.taxi_out,
+                    d.takeoff,
+                    d.circuit,
+                    d.landing,
+                    d.runway_exit,
+                    d.taxi_in,
+                ]
+                .contains(&0)
+            {
+                return Err(invalid(
+                    "invalid flight ID, stand reference, or zero movement duration",
+                ));
+            }
+            // Scheduled aircraft physically occupy their origin stands from tick zero.
+            resources.acquire(&stand_key(&plan.origin_stand), &plan.id)?;
+            flights.insert(
+                plan.id.clone(),
+                Flight {
+                    plan: plan.clone(),
+                    phase: Phase::AtStand,
+                    phase_started_tick: 0,
+                    due_tick: None,
+                },
+            );
+        }
+        Ok(Self {
+            runway,
+            resources,
+            flights,
+        })
+    }
+    pub fn flights(&self) -> &BTreeMap<String, Flight> {
+        &self.flights
+    }
+    pub fn runway_owner(&self) -> Option<&str> {
+        self.resources
+            .owner(&self.runway)
+            .expect("registered runway")
+    }
+    pub fn surface_owner(&self) -> Option<&str> {
+        self.resources.owner("surface").expect("registered surface")
+    }
+    pub fn stand_owner(&self, stand: &str) -> Result<Option<&str>, ResourceError> {
+        self.resources.owner(&stand_key(stand))
+    }
+    pub fn complete(&self) -> bool {
+        self.flights.values().all(|f| f.phase == Phase::Parked)
+    }
+    fn next_due(&self) -> Option<(Tick, String)> {
+        self.flights
+            .iter()
+            .filter_map(|(id, f)| f.due_tick.map(|tick| (tick, id.clone())))
+            .min()
+    }
+    fn resource(
+        &mut self,
+        tick: Tick,
+        id: &str,
+        resource: &str,
+        acquire: bool,
+        events: &mut Vec<Event>,
+    ) -> Result<(), Rejection> {
+        if acquire {
+            self.resources.acquire(resource, id)?;
+        } else {
+            self.resources.release(resource, id)?;
+        }
+        events.push(Event {
+            tick,
+            flight_id: id.into(),
+            kind: if acquire {
+                EventKind::ResourceAcquired {
+                    resource: resource.into(),
+                }
+            } else {
+                EventKind::ResourceReleased {
+                    resource: resource.into(),
+                }
+            },
+        });
+        Ok(())
+    }
+    fn phase(
+        &mut self,
+        tick: Tick,
+        id: &str,
+        phase: Phase,
+        duration: Option<Tick>,
+        events: &mut Vec<Event>,
+    ) -> Result<(), Rejection> {
+        let due_tick = duration
+            .map(|d| tick.checked_add(d).ok_or(Rejection::TimeOverflow))
+            .transpose()?;
+        let flight = self.flights.get_mut(id).expect("known flight");
+        events.push(Event {
+            tick,
+            flight_id: id.into(),
+            kind: EventKind::PhaseChanged {
+                from: flight.phase,
+                to: phase,
+            },
+        });
+        flight.phase = phase;
+        flight.phase_started_tick = tick;
+        flight.due_tick = due_tick;
+        Ok(())
+    }
+    fn advance(&mut self, tick: Tick, events: &mut Vec<Event>) -> Result<(), Rejection> {
+        while let Some((due, id)) = self.next_due().filter(|(due, _)| *due <= tick) {
+            let f = self.flights[&id].clone();
+            let runway = self.runway.clone();
+            let (phase, duration) = match f.phase {
+                Phase::PushingBack => {
+                    self.resource(due, &id, &stand_key(&f.plan.origin_stand), false, events)?;
+                    // The surface remains reserved while waiting for taxi permission.
+                    (Phase::AwaitingTaxi, None)
+                }
+                Phase::TaxiingOut => {
+                    self.resource(due, &id, "surface", false, events)?;
+                    (Phase::HoldingShort, None)
+                }
+                Phase::TakingOff => {
+                    self.resource(due, &id, &runway, false, events)?;
+                    (Phase::Circuit, Some(f.plan.durations.circuit))
+                }
+                Phase::Circuit => (Phase::AwaitingLanding, None),
+                Phase::Landing => (Phase::AwaitingTaxiIn, None),
+                Phase::ExitingRunway => {
+                    self.resource(due, &id, &runway, false, events)?;
+                    (Phase::TaxiingIn, Some(f.plan.durations.taxi_in))
+                }
+                Phase::TaxiingIn => {
+                    self.resource(due, &id, "surface", false, events)?;
+                    (Phase::Parked, None)
+                }
+                _ => unreachable!("only movement stages have deadlines"),
+            };
+            self.phase(due, &id, phase, duration, events)?;
+        }
+        Ok(())
+    }
+    fn clear(
+        &mut self,
+        tick: Tick,
+        id: &str,
+        permission: Permission,
+        events: &mut Vec<Event>,
+    ) -> Result<(), Rejection> {
+        let flight = self
+            .flights
+            .get(id)
+            .ok_or_else(|| Rejection::UnknownFlight {
+                flight_id: id.into(),
+            })?
+            .clone();
+        if flight.phase == Phase::AtStand && tick < flight.plan.release_tick {
+            return Err(Rejection::NotReleased {
+                release_tick: flight.plan.release_tick,
+            });
+        }
+        if flight.pending_permission(tick) != Some(permission) {
+            return Err(Rejection::WrongPhase {
+                phase: flight.phase,
+                permission,
+            });
+        }
+        let d = &flight.plan.durations;
+        let runway = self.runway.clone();
+        let (phase, duration) = match permission {
+            Permission::Pushback => {
+                self.resource(tick, id, "surface", true, events)?;
+                (Phase::PushingBack, d.pushback)
+            }
+            Permission::TaxiOut => (Phase::TaxiingOut, d.taxi_out),
+            Permission::Takeoff => {
+                self.resource(tick, id, &runway, true, events)?;
+                (Phase::TakingOff, d.takeoff)
+            }
+            Permission::Land => {
+                // Reserve a destination before entering the runway. Both acquisitions
+                // are atomic because the model works on a private cloned proposal.
+                self.resource(
+                    tick,
+                    id,
+                    &stand_key(&flight.plan.destination_stand),
+                    true,
+                    events,
+                )?;
+                self.resource(tick, id, &runway, true, events)?;
+                (Phase::Landing, d.landing)
+            }
+            Permission::TaxiIn => {
+                self.resource(tick, id, "surface", true, events)?;
+                (Phase::ExitingRunway, d.runway_exit)
+            }
+        };
+        events.push(Event {
+            tick,
+            flight_id: id.into(),
+            kind: EventKind::ClearanceAccepted {
+                permission,
+                wait_ticks: tick - flight.phase_started_tick.max(flight.plan.release_tick),
+            },
+        });
+        self.phase(tick, id, phase, Some(duration), events)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Action {
+    Advance,
+    Clear {
+        flight_id: String,
+        permission: Permission,
+    },
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Event {
+    pub tick: Tick,
+    pub flight_id: String,
+    pub kind: EventKind,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum EventKind {
+    ResourceAcquired {
+        resource: String,
+    },
+    ResourceReleased {
+        resource: String,
+    },
+    ClearanceAccepted {
+        permission: Permission,
+        wait_ticks: Tick,
+    },
+    PhaseChanged {
+        from: Phase,
+        to: Phase,
+    },
+}
+
+pub struct AirportModel;
+impl Model for AirportModel {
+    type State = State;
+    type Action = Action;
+    type Event = Event;
+    type Error = Rejection;
+    fn transition(
+        state: &State,
+        tick: Tick,
+        action: &Action,
+    ) -> Result<(State, Vec<Event>), Rejection> {
+        let mut next = state.clone();
+        let mut events = Vec::new();
+        match action {
+            Action::Advance => next.advance(tick, &mut events)?,
+            Action::Clear {
+                flight_id,
+                permission,
+            } => {
+                if let Some((due, _)) = state.next_due().filter(|(due, _)| *due <= tick) {
+                    return Err(Rejection::AdvanceRequired { tick: due });
+                }
+                next.clear(tick, flight_id, *permission, &mut events)?;
+            }
+        }
+        Ok((next, events))
+    }
+}
+
+/// Both accepted and held requests are retained, so replay checks the waiting
+/// decisions as well as movements. No model calls or wall clock are involved.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "outcome", rename_all = "snake_case")]
+pub enum Attempt {
+    Accepted {
+        record: Record<Action, Event>,
+    },
+    Held {
+        tick: Tick,
+        action: Action,
+        reason: Rejection,
+    },
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Journal {
+    pub version: u8,
+    pub scenario: Scenario,
+    pub attempts: Vec<Attempt>,
+}
+impl Journal {
+    pub fn replay(&self) -> anyhow::Result<Simulation<State>> {
+        anyhow::ensure!(self.version == 1, "unsupported airport journal version");
+        let mut sim = Simulation::new(
+            State::from_scenario(&self.scenario)
+                .map_err(|e| anyhow::anyhow!("invalid scenario: {e:?}"))?,
+        );
+        let mut last_tick = 0;
+        for attempt in &self.attempts {
+            let tick = match attempt {
+                Attempt::Accepted { record } => record.tick,
+                Attempt::Held { tick, .. } => *tick,
+            };
+            anyhow::ensure!(tick >= last_tick, "journal attempts are out of order");
+            last_tick = tick;
+            match attempt {
+                Attempt::Accepted { record } => {
+                    sim = sim
+                        .replay::<AirportModel>(record)
+                        .map_err(|e| anyhow::anyhow!("replay mismatch: {e:?}"))?
+                }
+                Attempt::Held {
+                    tick,
+                    action,
+                    reason,
+                } => {
+                    anyhow::ensure!(
+                        matches!(reason, Rejection::ResourceBusy { .. }),
+                        "invalid held reason"
+                    );
+                    anyhow::ensure!(
+                        sim.propose::<AirportModel>(*tick, action.clone())
+                            == Err(shadow_sim_core::Error::Domain(reason.clone())),
+                        "held decision mismatch"
+                    );
+                }
+            }
+        }
+        Ok(sim)
+    }
+}
+
+/// Earliest event/release first, with stable flight-ID order at each tick.
+/// This is a transparent baseline, not an optimizer or a fairness guarantee.
+pub fn run_scripted(
+    scenario: Scenario,
+    until: Tick,
+) -> anyhow::Result<(Simulation<State>, Journal)> {
+    let mut sim = Simulation::new(
+        State::from_scenario(&scenario).map_err(|e| anyhow::anyhow!("invalid scenario: {e:?}"))?,
+    );
+    let mut journal = Journal {
+        version: 1,
+        scenario,
+        attempts: vec![],
+    };
+    let mut tick = 0;
+    loop {
+        let (next, record) = sim
+            .propose::<AirportModel>(tick, Action::Advance)
+            .map_err(|e| anyhow::anyhow!("advance failed: {e:?}"))?;
+        journal.attempts.push(Attempt::Accepted { record });
+        sim = next;
+        let requests: Vec<_> = sim
+            .state()
+            .flights
+            .iter()
+            .filter_map(|(id, f)| {
+                f.pending_permission(tick).map(|permission| Action::Clear {
+                    flight_id: id.clone(),
+                    permission,
+                })
+            })
+            .collect();
+        for action in requests {
+            match sim.propose::<AirportModel>(tick, action.clone()) {
+                Ok((next, record)) => {
+                    journal.attempts.push(Attempt::Accepted { record });
+                    sim = next;
+                }
+                Err(shadow_sim_core::Error::Domain(reason @ Rejection::ResourceBusy { .. })) => {
+                    journal.attempts.push(Attempt::Held {
+                        tick,
+                        action,
+                        reason,
+                    });
+                }
+                Err(error) => anyhow::bail!("baseline decision failed: {error:?}"),
+            }
+        }
+        if sim.state().complete() || tick == until {
+            break;
+        }
+        let next_release = sim
+            .state()
+            .flights
+            .values()
+            .filter(|f| f.phase == Phase::AtStand && f.plan.release_tick > tick)
+            .map(|f| f.plan.release_tick)
+            .min();
+        let next_event = sim.state().next_due().map(|(due, _)| due);
+        // No future release or movement means unresolved contention. Retain the
+        // blocked state and held decisions rather than claiming completion.
+        let Some(next_tick) = next_release.into_iter().chain(next_event).min() else {
+            break;
+        };
+        tick = next_tick.min(until);
+    }
+    Ok((sim, journal))
+}
