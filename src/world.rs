@@ -35,17 +35,28 @@ pub struct World {
     pub pilot_conversation: Vec<Transmission>,
     pub cockpit_conversation: Vec<CockpitTransmission>,
 }
+pub struct WorldInit {
+    pub airport: Airport,
+    pub departure_id: Option<String>,
+    pub pilot: Option<PilotIdentity>,
+    pub flight_plan: Option<crate::flight_plan::FlightPlan>,
+    pub tracker: crate::traffic::Tracker,
+    pub schedule: crate::schedule::Board,
+    pub active_flights: Vec<ActiveFlight>,
+    pub departure_state: crate::kernel::DepartureState,
+}
 impl World {
-    pub fn new(
-        airport: Airport,
-        departure_id: Option<String>,
-        pilot: Option<PilotIdentity>,
-        flight_plan: Option<crate::flight_plan::FlightPlan>,
-        tracker: crate::traffic::Tracker,
-        schedule: crate::schedule::Board,
-        active_flights: Vec<ActiveFlight>,
-        departure_state: crate::kernel::DepartureState,
-    ) -> Self {
+    pub fn new(init: WorldInit) -> Self {
+        let WorldInit {
+            airport,
+            departure_id,
+            pilot,
+            flight_plan,
+            tracker,
+            schedule,
+            active_flights,
+            departure_state,
+        } = init;
         Self {
             airport,
             active_flights,

@@ -230,13 +230,12 @@ impl Store {
         self.run(move |conn| {
             let tx=conn.transaction()?;
             let previous:Option<(String,String)>=tx.query_row("SELECT status,details FROM movement_decisions WHERE id=?1",[&decision.id],|r|Ok((r.get(0)?,r.get(1)?))).optional()?;
-            let allowed=match (previous.as_ref().map(|p|p.0.as_str()),status.as_str()) {
-                (None,"requested") => true,
-                (Some("requested"),"issued"|"held"|"rejected"|"cancelled") => true,
-                (Some("issued"),"read_back"|"rejected"|"cancelled") => true,
-                (Some("read_back"),"accepted"|"rejected"|"cancelled") => true,
-                _ => false,
-            };
+            let allowed=matches!((previous.as_ref().map(|p|p.0.as_str()),status.as_str()),
+                (None,"requested")
+                | (Some("requested"),"issued"|"held"|"rejected"|"cancelled")
+                | (Some("issued"),"read_back"|"rejected"|"cancelled")
+                | (Some("read_back"),"accepted"|"rejected"|"cancelled")
+            );
             anyhow::ensure!(allowed && previous.as_ref().is_none_or(|p|serde_json::from_str::<serde_json::Value>(&p.1).is_ok_and(|v|v["decision"]==serde_json::to_value(&decision).expect("serializable decision"))),"invalid or duplicate ground decision transition");
             let details=serde_json::json!({"decision":decision,"status":status,"result":result});
             tx.execute("INSERT INTO movement_decisions(id,flight_id,route_id,action,status,tick,details) VALUES (?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(id) DO UPDATE SET status=excluded.status,tick=excluded.tick,details=excluded.details",params![decision.id,decision.flight_id,decision.route_id,serde_json::to_string(&decision.action)?,status,tick,details.to_string()])?;

@@ -1,8 +1,8 @@
 # Deploying Shadow Tower
 
-Working launch plan, updated 2026-11-30. Pond and shadowtower.dev are selected;
-deployment remains paused.
-This describes work to do; it does not mean a public deployment exists.
+Launch configuration, updated 2026-11-30. Deployment to Pond and shadowtower.dev
+is authorized: hourly Particle-1 flights, replay between runs, public viewing
+and transcripts without speech. Host verification is recorded below after activation.
 
 **Launch target:** shared, view-only AI-controlled C12 round trips. Paid
 Particle-1 is the tested preferred model. Optional scheduled replay runs a fresh
@@ -16,9 +16,8 @@ useful for local tests, but are not the requested public launch behavior.
 - [x] Choose Pond and shadowtower.dev (domain registered; no service or DNS deployed).
 - [x] Use one shared airport state that everyone can view. Visitor-specific
       simulations are outside this release.
-- [ ] Confirm the repeating shared airport demo for launch; curated replay
-      remains an alternative.
-- [ ] Choose transcripts only, prerecorded audio, local Piper, or hosted speech.
+- [x] Use hourly fresh AI flights with shared replay between runs.
+- [x] Launch with transcripts only (`SHADOW_TTS_PROVIDER=none`).
 - [ ] Decide whether to publish the repository with the demo and coordinate the
       launch with Advent of Jake.
 
@@ -83,9 +82,43 @@ Changing them requires rebuilding. Static assets are served relative to the
 Keep binary and assets from the same commit. Build tools under `tools/airports/`
 are for regenerating data, not a server startup requirement.
 
-- [ ] Add the chosen packaging/deployment definition (none is checked in yet).
+- [x] Add the Docker runtime package and Pond NixOS service definition.
 - [ ] Run as a dedicated unprivileged user with write access to the data directory.
 - [ ] Verify the release artifact starts on the host without the source checkout.
+
+### Pond package and service
+
+`Dockerfile` builds the locked Rust workspace with pinned base images and ships
+only the binary, static assets and CA certificates. The process runs as UID/GID
+10002, with its writable data at `/app/data`. Build and export a release with:
+
+```sh
+docker build -t shadow-tower:20261130.0.0 .
+docker save shadow-tower:20261130.0.0 | gzip -n > shadow-tower-20261130.0.0.tar.gz
+```
+
+Publish the archive with the matching GitHub release. Pond's
+`services/shadow-tower.nix` pins both its SHA-256 and Docker image ID. Deploy that
+configuration through the `pond-nix` repository's `make deploy` workflow, not
+by copying application source to the server.
+
+The container binds to host loopback port 3068; Caddy serves `shadowtower.dev`
+with streaming responses and blocks control routes. State lives outside the
+release at `/var/lib/shadow-tower`. The private, root-owned mode-0600 file
+`/var/lib/shadow-tower-secrets/environment` contains only `SHADOW_LLM_KEY=...`;
+it is provisioned separately and is never included in an image or Nix store path.
+
+`shadow-tower-backup.service` takes an integrity-checked SQLite backup and copies
+recordings and audio to timestamped directories under `/var/backup/shadow-tower`.
+Its timer runs daily at 03:10 host time. Keep these directories private. Restic
+includes that backup directory when the host's offsite credentials are configured.
+
+For rollback, retain the previous NixOS generation and release artifact. Before
+upgrading an existing database, run the backup service. If a schema change is
+incompatible with the previous release, restore a matching backup into a separate
+state directory and verify it before replacing live state. A first deployment
+can be removed by reverting its Pond configuration commit and redeploying;
+keep the persistent state and private credential file for recovery.
 
 ## Baseline environment
 
@@ -124,7 +157,10 @@ Never place keys in the repository or a Nix derivation/store path. Leave
 `SHADOW_OPENAP_DATA_DIR` unset for this baseline. No speech provider is required.
 
 Without explicit telemetry configuration the app defaults to live OpenSky.
-A fresh round trip starts on first startup; with a broadcast archive, startup resumes playback or begins a due fresh run. Viewers do not trigger flights.
+A fresh round trip starts on first startup and saves its next scheduled slot
+before model calls begin. If that attempt is interrupted before a recording
+exists, restarting waits until the saved slot. With a broadcast archive, startup
+resumes playback or begins a due fresh run. Viewers do not trigger flights.
 The five-second simulation step produces roughly a five-minute wall-clock demo,
 plus dialogue delays.
 
@@ -153,9 +189,13 @@ A successful HTTP response alone does not prove the demo is moving.
 
 ## Persistence and operations
 
-The configured data directory contains `flights.sqlite3`, `broadcast-session.json`
-when scheduled replay is enabled, `session.json`,
+The configured data directory contains `flights.sqlite3`, `broadcast-bootstrap.json`
+and, after a successful scheduled flight, `broadcast-session.json`, plus `session.json`,
 `derived-session.json` and `audio/` when those features are used.
+Preserve the bootstrap checkpoint across releases and restarts: until a completed
+broadcast archive exists, it prevents an interrupted first run from causing
+another immediate paid attempt. Once present, the completed archive's schedule
+takes precedence.
 
 - [ ] Put it on persistent storage outside the versioned release directory.
 - [ ] Back up SQLite consistently (SQLite backup tooling, or stop the process
@@ -222,9 +262,10 @@ Run from the repository before packaging:
 
 ```sh
 cargo fmt --check
-cargo test --locked
+cargo test --workspace --all-targets --locked
+cargo test -p shadow-sim-core --doc --locked
 cargo build --locked
-cargo clippy --all-targets --locked -- -D warnings
+cargo clippy --workspace --all-targets --locked -- -D warnings
 python3 -m unittest discover -s tests -p 'test_*.py'
 node tests/map-camera.cjs
 python3 tests/mock_arrival_taxi.py
@@ -238,10 +279,8 @@ cargo build --release --locked
 ```
 
 The integration fixtures launch `target/debug/shadow-tower`, hence the debug
-build above. They use local loopback servers. At the time this checklist was
-written, strict Clippy reports two existing issues: a match that could use
-`matches!` in the decision store, and too many arguments in `World::new`.
-Resolve or explicitly account for these before calling the release checks green.
+build above. They use local loopback servers and scripted or mock providers;
+no paid model calls are required.
 
 On the deployed release:
 

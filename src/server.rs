@@ -534,15 +534,15 @@ impl App {
                 turnaround_remaining: None,
                 package,
                 original_mode: source_mode.clone(),
-                world: crate::world::World::new(
+                world: crate::world::World::new(crate::world::WorldInit {
                     airport,
                     departure_id,
                     pilot,
                     flight_plan,
                     tracker,
-                    initial_schedule,
-                    initial_flights,
-                    if taxi_ticks == 0 {
+                    schedule: initial_schedule,
+                    active_flights: initial_flights,
+                    departure_state: if taxi_ticks == 0 {
                         crate::kernel::DepartureState::scheduled(departure_release_tick)
                     } else {
                         crate::kernel::DepartureState::with_ready_tick(
@@ -551,7 +551,7 @@ impl App {
                         )
                         .expect("validated departure timing")
                     },
-                ),
+                }),
                 departure_step_seconds,
                 departure_release_tick,
                 next_plan: if source_mode == "simulation" { 1 } else { 0 },
