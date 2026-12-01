@@ -1,8 +1,8 @@
 # Deploying Shadow Tower
 
-Launch configuration, updated 2026-11-30. Deployment to Pond and shadowtower.dev
-is authorized: hourly Particle-1 flights, replay between runs, public viewing
-and transcripts without speech. Host verification is recorded below after activation.
+Live on Pond at https://shadowtower.dev as of 2026-11-30 Pacific time:
+hourly Particle-1 flights, replay between runs, public viewing and transcripts
+without speech. The launch verification and pinned versions are recorded below.
 
 **Launch target:** shared, view-only AI-controlled C12 round trips. Paid
 Particle-1 is the tested preferred model. Optional scheduled replay runs a fresh
@@ -13,7 +13,7 @@ useful for local tests, but are not the requested public launch behavior.
 
 ## Decisions to make
 
-- [x] Choose Pond and shadowtower.dev (domain registered; no service or DNS deployed).
+- [x] Deploy on Pond with the shadowtower.dev apex pointing to 199.68.196.244.
 - [x] Use one shared airport state that everyone can view. Visitor-specific
       simulations are outside this release.
 - [x] Use hourly fresh AI flights with shared replay between runs.
@@ -47,13 +47,13 @@ sharing SQLite would not synchronize them.
       30-second stand wait followed by a fresh flight and fresh clearances.
       Pause freezes the wait. All viewers share the loop; a page refresh
       does not restart it. Scheduled broadcast mode can instead resume its dedicated last-good recording after restart.
-- [ ] Package and test the runtime assets and a persistent data directory.
-- [ ] Configure HTTPS, streaming proxy behavior, process supervision and backups.
-- [ ] Merge/review the intended release branches and identify a release commit.
+- [x] Package and test the runtime assets and a persistent data directory.
+- [x] Configure HTTPS, streaming proxy behavior, process supervision and local backups.
+- [x] Merge/review the intended release branches and identify a release commit.
       The shared loop and configurable engine build on the arrival/landing/circuit
       branches already merged into main. Include the public-view change in
       the chosen release commit.
-- [ ] Complete the smoke checks below through the actual public proxy.
+- [x] Complete launch smoke checks through the actual public proxy (details below).
 
 ## Build and runtime package
 
@@ -83,8 +83,8 @@ Keep binary and assets from the same commit. Build tools under `tools/airports/`
 are for regenerating data, not a server startup requirement.
 
 - [x] Add the Docker runtime package and Pond NixOS service definition.
-- [ ] Run as a dedicated unprivileged user with write access to the data directory.
-- [ ] Verify the release artifact starts on the host without the source checkout.
+- [x] Run as a dedicated unprivileged user with write access to the data directory.
+- [x] Verify the release artifact starts on the host without the source checkout.
 
 ### Pond package and service
 
@@ -309,3 +309,27 @@ On the deployed release:
 The requested launch is a shared AI-controlled round trip with transcripts,
 restricted controls and optional scheduled replay between fresh runs. Multi-aircraft traffic,
 Seattle, MCP access and autonomous route planning can follow independently.
+
+## Launch verification — 2026-11-30 Pacific / 2026-12-01 UTC
+
+- Public URL: https://shadowtower.dev; HTTPS, static assets, history and SSE work.
+- Application release: `v20261130.0.0`, source
+  `ce35dade3ffe930affe3bdd09196bdbb1a55e204`.
+- Pond configuration: `9db1a0802e932061f8bca06ef93da175d1952ef0`.
+  The initial logging options were removed to use Pond's journald driver.
+- The first Particle flight reached C12 and parked. All five accepted clearance
+  stages have `controller=model` provenance. The completed flight became the
+  persistent replay, with the next fresh flight scheduled on the UTC hour.
+- Public control POSTs return 403, and operator controls are absent from the page.
+  Browser SSE advances normally; the mobile layout fits a 390-pixel viewport.
+- A deliberate service restart resumed the same recorded flight and next slot,
+  without creating another flight row. The browser reconnected successfully.
+- The local backup job completed. Its SQLite integrity check passed, and a copy
+  restored into an isolated container replayed the completed recording without
+  a provider credential or a new flight. Temporary restore artifacts were removed.
+- The root-owned production credential file is mode 0600. It is separate from
+  application state, images and Git. The dedicated key was validated before launch.
+
+This verifies a service restart, not a full host reboot. Local backups are working;
+offsite backup credentials remain unconfigured. Speech is disabled for this release.
+The previous NixOS generation and configuration backups remain available on Pond.
