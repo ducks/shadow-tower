@@ -327,6 +327,10 @@ bundled two-flight fixture with explicit stand and runway waits. Journals retain
 both accepted actions and resource-blocked requests; replay verifies both.
 Incomplete schedules remain incomplete. This model runs through the existing
 simulation core and is tested independently of model providers or the web server.
-See [two-flight scheduling](two-flight-schedule.md) for commands and constraints.
+The local `SHADOW_TELEMETRY=operations` inspector provides browser playback,
+resource ownership, phase timelines, filtered decisions and journal download.
+It verifies replay at startup and serves immutable checkpoints without starting
+the live world or model workers. See [two-flight scheduling](two-flight-schedule.md)
+for commands and constraints.
 The live PDX world still has one departure flight; geometric movement, model
 jobs and SQLite integration for multiple flights remain future work.

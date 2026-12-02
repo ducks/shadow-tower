@@ -280,7 +280,7 @@ Positions can be missing or stale, and flight phases are simple inferences. Obse
 
 ## Reusable simulation core
 
-The standalone [`shadow-sim-core`](crates/sim-core) crate accepts domain-defined state, actions, and transitions. It provides logical time ordering, exclusive resource ownership, scheduling, and accepted-action replay. Start with the [integration guide](docs/simulation-core.md) or run `cargo run -p shadow-sim-core --example workshop`. The existing departure engine uses this core; multi-aircraft contention currently runs as a headless example.
+The standalone [`shadow-sim-core`](crates/sim-core) crate accepts domain-defined state, actions, and transitions. It provides logical time ordering, exclusive resource ownership, scheduling, and accepted-action replay. Start with the [integration guide](docs/simulation-core.md) or run `cargo run -p shadow-sim-core --example workshop`. The existing departure engine uses this core; multi-aircraft contention runs as a scripted experiment with a local timeline inspector.
 
 ## Two-flight coordination experiment
 
@@ -288,8 +288,11 @@ Run `cargo run --example airport_schedule -- --output /tmp/two-flight-run.json`
 for a synthetic two-flight schedule with stand and runway contention, timed
 movement, explicit clearance waits and a replayable action journal. Replay it
 with `cargo run --example airport_schedule -- --replay /tmp/two-flight-run.json`.
-Both flights park after waiting for shared resources. This is a headless baseline;
-the public map still runs one aircraft. See [the experiment guide](docs/two-flight-schedule.md).
+Both flights park after waiting for shared resources. Inspect the run locally with
+`SHADOW_TELEMETRY=operations cargo run --bin shadow-tower`, then open
+`http://127.0.0.1:8080` for playback, resource ownership, held clearances and a
+downloadable journal. This is a scripted baseline; the public map still runs one
+aircraft. See [the experiment guide](docs/two-flight-schedule.md).
 
 ## Development
 

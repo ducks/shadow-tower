@@ -32,6 +32,33 @@ surveyed PDX stand or measured aircraft performance. Changing release ticks and
 stage durations changes contention. The example does not claim a physically
 flyable airborne hold or realistic taxiway separation.
 
+## Local timeline inspector
+
+From the repository root, run:
+
+```sh
+SHADOW_TELEMETRY=operations SHADOW_LISTEN=127.0.0.1:8097 cargo run --bin shadow-tower
+```
+
+Open `http://127.0.0.1:8097`. The inspector computes and verifies the scripted
+run at startup, then serves immutable checkpoints and its journal. Scrub or play
+the timeline to inspect stand, surface and runway ownership, each flight's phase,
+and accepted or held clearances. Select a phase segment to jump to its start;
+filter the decision history by flight. Tick 14 shows B waiting for A's stand,
+tick 25 shows A waiting for B's runway exit, and tick 44 shows both parked.
+Each tick shows the state after all decisions at that tick.
+
+Download the journal and replay it using the CLI above. This mode does not start
+the live world, model workers or SQLite store. Playback controls only change the
+browser's selected tick; the server exposes no clearance or reset controls.
+
+Set `SHADOW_OPERATIONS_SCENARIO` to a scenario JSON file and
+`SHADOW_OPERATIONS_UNTIL` to a logical tick horizon (default 1000) to inspect a
+different run. Restart the local process after changing configuration. The viewer
+allows up to 32 flights, a 1 MiB scenario file and a horizon of 0–10000 ticks.
+Blocked or truncated runs are labeled incomplete. Timelines represent phases,
+not geographic positions, and this inspector is separate from the public demo.
+
 ## Resource and action contract
 
 - Each scheduled flight occupies its origin stand from tick zero. Pushback

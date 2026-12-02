@@ -187,6 +187,8 @@ The complete single-flight PDX round trip is now deployed with hourly Particle-1
 decisions and replay between flights. The next increment has a headless
 [two-flight baseline](two-flight-schedule.md): synthetic stands, timed lifecycle
 stages, runway/surface ownership, explicit waits and reproducible decision replay.
-Both flights finish; tests also retain blocked schedules as incomplete. The live
+Both flights finish; tests also retain blocked schedules as incomplete. A local
+read-only timeline inspector now exposes phase changes, ownership, held decisions
+and journal export through `SHADOW_TELEMETRY=operations`. The live
 multi-flight world, second-stand geometry, map and scoped model integration remain
 the next work. This does not complete the broader M2 acceptance criteria.
