@@ -294,6 +294,14 @@ Both flights park after waiting for shared resources. Inspect the run locally wi
 downloadable journal. This is a scripted baseline; the public map still runs one
 aircraft. See [the experiment guide](docs/two-flight-schedule.md).
 
+To compare a model controller with that baseline, configure `SHADOW_LLM_ENDPOINT`,
+`SHADOW_LLM_MODEL` and `SHADOW_LLM_KEY`, then run
+`cargo run --example airport_agent -- --output /tmp/two-flight-agent.json --max-calls 16`.
+The report retains both replayable journals, completion/wait metrics and model
+exchanges. The engine enforces ownership for both controllers. This makes real
+provider calls; [benchmark details](docs/two-flight-schedule.md#agent-versus-baseline-benchmark)
+cover limits, offline tests and incomplete runs.
+
 ## Development
 
 ```sh

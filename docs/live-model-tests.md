@@ -127,3 +127,34 @@ control regression also exercises model holds, invalid readbacks, failed storage
 and stale responses across reset. This is still a single-aircraft case; suppressing
 routine assessments is valid for its fixed permission-gated movement, not a
 substitute for future conflict monitoring or event-driven multi-flight control.
+
+## Two-flight scheduling benchmark — 2026-12-02
+
+The separate `airport_agent` experiment gave paid Particle-1 the same synthetic
+stands, runway, durations and release schedule as the deterministic baseline.
+The model chose ordered subsets of pending clearances; the engine enforced all
+resource acquisitions and movement. No pilot dialogue, map integration or
+geographic separation is included. See [the benchmark contract](two-flight-schedule.md#agent-versus-baseline-benchmark).
+
+| Result | Scripted baseline | Particle-1 |
+| --- | ---: | ---: |
+| Flights parked | 2 / 2 | 2 / 2 |
+| Final logical tick | 44 | 44 |
+| Accepted clearances | 10 | 10 |
+| Resolved wait ticks | 10 | 10 |
+| Resource-blocked requests | 3 | 0 |
+
+Particle made ten calls with a 1024-token reply cap and temperature 0 (run limit:
+16 calls, horizon 1000). The provider reported 14,454 input tokens, 2,945 completion
+tokens and **$0.00247404** total cost. At tick 14 it withheld B's landing request
+because A occupied the destination stand. At tick 20 it requested A's pushback
+alone to free that stand. At tick 25 it requested B's taxi-in and withheld A's
+takeoff until the runway released at tick 27.
+
+Both journals replay exactly; the exported agent journal was also replayed using
+`airport_schedule`. Avoiding doomed requests improved request selection in this
+single run, not completion time or aircraft waiting. This is an integration
+result on one simple fixture, not evidence that the model outperforms scheduling
+algorithms. Full evidence is local at
+`~/.local/share/shadow-tower/benchmarks/two-flight-particle-20261202.json`, with an
+exported `two-flight-particle-20261202-journal.json` and source revision sidecar.

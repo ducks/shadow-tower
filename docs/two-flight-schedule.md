@@ -118,3 +118,64 @@ ownership; accepted decisions still need persistence before movement. The curren
 single surface resource deliberately serializes all ground movement. Replacing
 it with route-segment resources, physical separation, go-arounds, arrival holding
 patterns and realistic performance requires additional modeling and tests.
+
+## Agent versus baseline benchmark
+
+`airport_agent` runs the scripted baseline and then lets a model select an ordered
+subset of pending clearance requests for the identical scenario and horizon.
+The model receives the current phases, ownership, release ticks, durations and
+recent attempts. Omitted requests wait. Movement and release events advance time;
+if no event remains, waiting advances one tick. The engine validates every request
+and retains resource conflicts in the same replayable journal as the baseline.
+The model cannot move aircraft, edit ownership, invent routes or advance time.
+
+Configure an OpenAI-compatible chat-completions provider using the existing
+`SHADOW_LLM_ENDPOINT`, `SHADOW_LLM_MODEL`, and optional `SHADOW_LLM_KEY` environment
+variables. `SHADOW_LLM_MAX_TOKENS` defaults to 1024 (range 128–4096).
+
+```sh
+cargo run --example airport_agent -- \
+  --output /tmp/two-flight-agent.json --max-calls 16 --until 1000
+```
+
+`--scenario FILE` overrides the bundled fixture. An output path is required and
+must not exist; it is reserved before any provider calls. Calls default to 32
+(maximum 100), with a 45-second timeout per request and no automatic retries or
+provider fallback. Scenario limits are 32 flights and a 10000-tick horizon.
+Provider failures, malformed decisions, exhausted budgets and unfinished runs
+remain incomplete; the CLI saves evidence and returns a nonzero exit status.
+Artifacts are written at normal termination, not incrementally crash-recovered.
+
+The report contains both journals and metrics, the exact instruction, observations
+and replies, provider model/configuration, and successful raw provider responses
+(including usage when supplied). It does not include the API key. Keep a source
+revision with reports. To replay either journal without any model calls:
+
+```sh
+python3 - <<'PY'
+import json
+from pathlib import Path
+report = json.loads(Path('/tmp/two-flight-agent.json').read_text())
+with Path('/tmp/agent-journal.json').open('x') as file:
+    json.dump(report['benchmark']['agent_journal'], file)
+PY
+cargo run --example airport_schedule -- --replay /tmp/agent-journal.json
+```
+
+Compare completion first, then final logical tick, accepted clearances, resolved
+wait ticks and held requests. Resolved waits count only clearances actually
+accepted: a stalled run with zero resolved waits is not an improvement. Held
+requests count engine rejections, not voluntary omissions. An agent can avoid
+repeatedly requesting a busy resource without making either aircraft finish
+sooner. Invalid response counts and provider failures are recorded in exchanges
+and stop reasons; they are not resource holds. This is a small synthetic scenario,
+not evidence of general scheduling superiority or realistic traffic separation.
+
+Offline checks exercise exact baseline equivalence, held requests, invalid
+responses, provider failure, waiting budgets and the real HTTP adapter:
+
+```sh
+cargo test --test operations_benchmark --locked
+cargo build --example airport_agent --locked
+python3 tests/mock_operations_agent.py
+```

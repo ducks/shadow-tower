@@ -334,3 +334,12 @@ the live world or model workers. See [two-flight scheduling](two-flight-schedule
 for commands and constraints.
 The live PDX world still has one departure flight; geometric movement, model
 jobs and SQLite integration for multiple flights remain future work.
+
+The separate `airport_agent` CLI now compares a model-controlled resource schedule
+with the scripted baseline. It exposes pending request indices and authoritative
+state, validates each selected request through `AirportModel`, and saves model
+exchanges plus both replay-verified journals. Calls and logical time are bounded;
+invalid/provider replies stop incomplete without scripted fallback. This does not
+connect the multi-flight model to the live geographic world. The first Particle-1
+run completed both flights at tick 44 with the baseline's 10 resolved wait ticks,
+while avoiding its three resource-blocked requests.

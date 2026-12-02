@@ -139,6 +139,15 @@ fn stand_key(stand: &str) -> String {
     format!("stand/{stand}")
 }
 impl State {
+    /// Next movement deadline or unreleased flight, independent of controller policy.
+    pub fn next_activity_tick(&self, tick: Tick) -> Option<Tick> {
+        self.flights
+            .values()
+            .filter(|f| f.phase == Phase::AtStand && f.plan.release_tick > tick)
+            .map(|f| f.plan.release_tick)
+            .chain(self.next_due().map(|(due, _)| due))
+            .min()
+    }
     pub fn from_scenario(scenario: &Scenario) -> Result<Self, Rejection> {
         let invalid = |reason: &str| Rejection::InvalidScenario {
             reason: reason.into(),

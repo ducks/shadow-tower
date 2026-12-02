@@ -192,3 +192,9 @@ read-only timeline inspector now exposes phase changes, ownership, held decision
 and journal export through `SHADOW_TELEMETRY=operations`. The live
 multi-flight world, second-stand geometry, map and scoped model integration remain
 the next work. This does not complete the broader M2 acceptance criteria.
+
+The headless baseline now also has a bounded agent benchmark. A first Particle-1
+run matched its completion tick and resolved waiting, avoided blocked requests,
+and replayed exactly. Next work is broader contention scenarios and integration
+with aircraft movement on the airport map; this one fixture is not a general
+scheduling evaluation.
