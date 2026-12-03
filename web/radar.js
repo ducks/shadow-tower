@@ -238,7 +238,9 @@
     if(selected){const a=current.find(x=>x.observation.icao24===selected);if(a)showDetail(a);}
     lastSnapshot=snapshot;renderMessages(snapshot,true);
   }
-  fetch('/state'+window.location.search).then(r=>r.json()).then(x=>{
+  const pageUrl=new URL(window.location.href);
+  if(pageUrl.searchParams.has('tick')){pageUrl.searchParams.delete('tick');history.replaceState(null,'',pageUrl.pathname+pageUrl.search+pageUrl.hash);}
+  fetch('/state').then(r=>r.json()).then(x=>{
     setAirport(x.airport);camera=new MapCamera(airport.latitude,airport.longitude);
     if(['departure','operations_map'].includes(x.snapshot.mode))fitAirport();else updateCamera();
     update(x.snapshot);resize();draw();
@@ -253,7 +255,7 @@
       const play=document.createElement('button');play.type='button';play.textContent='PAUSE';
       play.onclick=()=>{paused=!paused;play.textContent=paused?'PLAY':'PAUSE';};
       const restart=document.createElement('button');restart.type='button';restart.textContent='RESTART';
-      restart.onclick=()=>{if(busy)return;tick=0;paused=false;play.textContent='PAUSE';positions.clear();};
+      restart.onclick=()=>{if(busy)return;tick=config.start_tick;paused=false;play.textContent='PAUSE';positions.clear();};
       const playback=document.createElement('span');playback.className='scope-actions';playback.append(play,restart);help.append(playback);
       const note=document.querySelector('#broadcast-status');note.hidden=false;
       note.textContent=`${config.label} · ${config.step*1000/config.frame_ms}× playback · Illustrative C12/C14 routes; airborne waits pause in place. ${config.complete?'Both flights complete.':'Schedule incomplete.'}`;

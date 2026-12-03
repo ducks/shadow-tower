@@ -275,6 +275,11 @@ impl Geometry {
             Phase::Parked => (6, u64::MAX, false),
         };
         let mut observation = tracks[stage].at(time);
+        // Pushback route headings describe travel, opposite the aircraft nose.
+        // Keep the same nose orientation while parked before pushback or awaiting taxi.
+        if stage == 0 {
+            observation.heading_deg = observation.heading_deg.map(|h| (h + 180.).rem_euclid(360.));
+        }
         observation.icao24 = id.into();
         observation.callsign = id.into();
         observation.observed_at = tick;
@@ -296,6 +301,65 @@ impl Geometry {
             assigned_altitude_ft: None,
             takeoff_cleared: stage >= 2,
             flight_id: Some(id.into()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use shadow_sim_core::Simulation;
+    use shadow_tower::operations::{Action, AirportModel, Permission, State};
+
+    #[test]
+    fn both_aircraft_push_tail_first_and_taxi_nose_first() {
+        let geometry = Geometry::load(Path::new("config/kpdx-multi-flight.json")).unwrap();
+        for plan in &geometry.scenario.flights {
+            let initial = Simulation::new(State::from_scenario(&geometry.scenario).unwrap());
+            let parked = geometry.aircraft(&plan.id, &initial.state().flights()[&plan.id], 0);
+            let (pushed, _) = initial
+                .propose::<AirportModel>(
+                    plan.release_tick,
+                    Action::Clear {
+                        flight_id: plan.id.clone(),
+                        permission: Permission::Pushback,
+                    },
+                )
+                .unwrap();
+            let flight = &pushed.state().flights()[&plan.id];
+            let first = geometry.aircraft(&plan.id, flight, plan.release_tick);
+            assert_eq!(
+                parked.observation.heading_deg,
+                first.observation.heading_deg
+            );
+            let check = |flight: &Flight, tick, direction: f64| {
+                let a = geometry.aircraft(&plan.id, flight, tick).observation;
+                let b = geometry.aircraft(&plan.id, flight, tick + 1).observation;
+                let north = b.latitude - a.latitude;
+                let east = (b.longitude - a.longitude) * a.latitude.to_radians().cos();
+                let heading = a.heading_deg.unwrap().to_radians();
+                let alignment = (north * heading.cos() + east * heading.sin()) / north.hypot(east);
+                assert!(
+                    alignment * direction > 0.99,
+                    "{} nose versus travel: {alignment}",
+                    plan.id
+                );
+            };
+            check(flight, plan.release_tick + 1, -1.);
+            let taxi_tick = plan.release_tick + plan.durations.pushback;
+            let (ready, _) = pushed
+                .propose::<AirportModel>(taxi_tick, Action::Advance)
+                .unwrap();
+            let (taxiing, _) = ready
+                .propose::<AirportModel>(
+                    taxi_tick,
+                    Action::Clear {
+                        flight_id: plan.id.clone(),
+                        permission: Permission::TaxiOut,
+                    },
+                )
+                .unwrap();
+            check(&taxiing.state().flights()[&plan.id], taxi_tick + 1, 1.);
         }
     }
 }

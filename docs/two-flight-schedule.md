@@ -230,8 +230,8 @@ SHADOW_TELEMETRY=operations-map SHADOW_LISTEN=127.0.0.1:8098 \
 ```
 
 Open `http://127.0.0.1:8098`. The default is a resource-aware scripted schedule.
-Browser pause/restart controls are local. `?tick=1400` starts playback partway
-through a run. `/operations/scenario` exports the exact route-derived scenario;
+Browser pause/restart controls are local. Playback starts at the first accepted
+clearance, skipping initial idle time; Restart returns to that same point. `/operations/scenario` exports the exact route-derived scenario;
 `/operations/journal` exports the loaded replayable journal. No write controls
 are exposed by this mode.
 

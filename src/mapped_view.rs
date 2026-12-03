@@ -19,7 +19,7 @@ struct Page {
 #[derive(Deserialize, Default)]
 struct Seek {
     #[serde(default)]
-    tick: usize,
+    tick: Option<usize>,
 }
 pub fn geometry() -> anyhow::Result<Geometry> {
     Geometry::load(Path::new(
@@ -33,6 +33,21 @@ fn frames(geometry: &Geometry, journal: &Journal, label: &str) -> anyhow::Result
         "journal does not match mapped routes and derived timings"
     );
     let finished = journal.replay()?;
+    let start_tick = journal
+        .attempts
+        .iter()
+        .find_map(|attempt| match attempt {
+            Attempt::Accepted { record }
+                if matches!(
+                    record.action,
+                    shadow_tower::operations::Action::Clear { .. }
+                ) =>
+            {
+                Some(record.tick)
+            }
+            _ => None,
+        })
+        .unwrap_or(0);
     anyhow::ensure!(
         finished.tick() <= geometry.config.horizon,
         "journal exceeds map horizon"
@@ -111,7 +126,7 @@ fn frames(geometry: &Geometry, journal: &Journal, label: &str) -> anyhow::Result
         frames.push(json!({"tick":tick,"mode":"operations_map","generation":0,"playing":tick<finished.tick(),
             "aircraft":aircraft,"transmissions":messages.iter().rev().take(12).collect::<Vec<_>>(),"cockpit_transmissions":[],
             "runway_occupancy":sim.state().runway_owner().unwrap_or("Available"),
-            "status":format!("{label} · {phases}{}", if blocked.is_empty() {String::new()} else {format!(" · {}",blocked.join(" · "))}),"map_playback":{"end_tick":finished.tick(),"step":geometry.config.seconds_per_frame,"frame_ms":geometry.config.frame_ms,"label":label,"complete":finished.state().complete()},
+            "status":format!("{label} · {phases}{}", if blocked.is_empty() {String::new()} else {format!(" · {}",blocked.join(" · "))}),"map_playback":{"start_tick":start_tick,"end_tick":finished.tick(),"step":geometry.config.seconds_per_frame,"frame_ms":geometry.config.frame_ms,"label":label,"complete":finished.state().complete()},
             "resource_state":sim.state(),"held_requests":holds,"blocked_clearances":blocked}));
     }
     Ok(frames)
@@ -135,6 +150,7 @@ pub fn router() -> anyhow::Result<Router> {
         )
     };
     let frames = Arc::new(frames(&geometry, &journal, label)?);
+    let start_tick = frames[0]["map_playback"]["start_tick"].as_u64().unwrap() as usize;
     let airport = geometry.package.airport.clone();
     let page = Page {
         view_only: true,
@@ -157,7 +173,7 @@ pub fn router() -> anyhow::Result<Router> {
                 let frames = frames.clone();
                 async move {
                     Json(
-                        json!({"airport":airport,"snapshot":frames[seek.tick.min(frames.len()-1)]}),
+                        json!({"airport":airport,"snapshot":frames[seek.tick.unwrap_or(start_tick).min(frames.len()-1)]}),
                     )
                 }
             }),
