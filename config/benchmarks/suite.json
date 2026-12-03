@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "repeats": 3,
+  "until": 120,
+  "max_calls": 24,
+  "scenarios": [
+    {
+      "id": "original",
+      "file": "original.json",
+      "expected_complete": true
+    },
+    {
+      "id": "simultaneous",
+      "file": "simultaneous.json",
+      "expected_complete": true
+    },
+    {
+      "id": "late-release",
+      "file": "late-release.json",
+      "expected_complete": true
+    },
+    {
+      "id": "three-flight",
+      "file": "three-flight.json",
+      "expected_complete": true
+    },
+    {
+      "id": "impossible",
+      "file": "impossible.json",
+      "expected_complete": false
+    }
+  ]
+}

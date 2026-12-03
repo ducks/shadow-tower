@@ -96,9 +96,13 @@ async fn main() -> anyhow::Result<()> {
     file.write_all(b"\n")?;
     file.sync_all()?;
     println!("Baseline: {}", serde_json::to_string(&result.baseline)?);
+    println!(
+        "Resource-aware: {}",
+        serde_json::to_string(&result.resource_aware_baseline)?
+    );
     println!("Agent:    {}", serde_json::to_string(&result.agent)?);
     println!(
-        "Stopped: {}; calls: {}; both journals replay verified",
+        "Stopped: {}; calls: {}; all three journals replay verified",
         result.stop_reason,
         result.exchanges.len()
     );

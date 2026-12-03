@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "runway": "SIM_RUNWAY",
+  "stands": [
+    "A",
+    "B",
+    "C"
+  ],
+  "flights": [
+    {
+      "id": "FLIGHT_A",
+      "origin_stand": "A",
+      "destination_stand": "B",
+      "release_tick": 0,
+      "durations": {
+        "pushback": 2,
+        "taxi_out": 3,
+        "takeoff": 3,
+        "circuit": 6,
+        "landing": 3,
+        "runway_exit": 2,
+        "taxi_in": 3
+      }
+    },
+    {
+      "id": "FLIGHT_B",
+      "origin_stand": "B",
+      "destination_stand": "C",
+      "release_tick": 0,
+      "durations": {
+        "pushback": 2,
+        "taxi_out": 3,
+        "takeoff": 3,
+        "circuit": 6,
+        "landing": 3,
+        "runway_exit": 2,
+        "taxi_in": 3
+      }
+    },
+    {
+      "id": "FLIGHT_C",
+      "origin_stand": "C",
+      "destination_stand": "A",
+      "release_tick": 8,
+      "durations": {
+        "pushback": 2,
+        "taxi_out": 3,
+        "takeoff": 3,
+        "circuit": 6,
+        "landing": 3,
+        "runway_exit": 2,
+        "taxi_in": 3
+      }
+    }
+  ]
+}

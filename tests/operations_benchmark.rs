@@ -62,3 +62,30 @@ async fn voluntary_waits_are_bounded_and_never_credited_as_completion() {
     assert_eq!(result.stop_reason, "horizon");
     assert!(!result.agent.complete);
 }
+
+#[test]
+fn stronger_baseline_skips_conflicts_and_suite_retains_impossible_case() {
+    use shadow_tower::operations::{run_resource_aware, run_scripted, Attempt};
+    for name in [
+        "original",
+        "simultaneous",
+        "late-release",
+        "three-flight",
+        "impossible",
+    ] {
+        let scenario: Scenario = serde_json::from_slice(
+            &std::fs::read(format!("config/benchmarks/{name}.json")).unwrap(),
+        )
+        .unwrap();
+        let (naive, _) = run_scripted(scenario.clone(), 120).unwrap();
+        let (aware, journal) = run_resource_aware(scenario, 120).unwrap();
+        assert_eq!(naive.state(), aware.state(), "{name}");
+        assert_eq!(naive.tick(), aware.tick(), "{name}");
+        assert_eq!(aware.state().complete(), name != "impossible", "{name}");
+        assert!(journal
+            .attempts
+            .iter()
+            .all(|a| matches!(a, Attempt::Accepted { .. })));
+        assert_eq!(journal.replay().unwrap(), aware);
+    }
+}

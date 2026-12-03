@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import threading
 
@@ -54,6 +55,20 @@ try:
         result = subprocess.run(command, env=env, cwd=ROOT, capture_output=True)
         assert result.returncode != 0
         assert (output.read_bytes(), len(requests)) == before
+        assert benchmark['resource_aware_baseline']['held_requests'] == 0
+        assert benchmark['resource_aware_baseline']['final_tick'] == 44
+        suite_output = Path(directory) / 'suite'
+        subprocess.run([sys.executable, str(ROOT / 'tools/benchmark_operations.py'),
+                        '--output', str(suite_output), '--workers', '2'], env=env, cwd=ROOT,
+                       check=True, stdout=subprocess.DEVNULL)
+        rows = json.loads((suite_output / 'summary.json').read_text())
+        assert len(rows) == 15
+        for row in rows:
+            assert row['agent']['complete'] == row['expected_complete']
+            assert row['resource_aware_baseline']['held_requests'] == 0
+            assert row['calls'] <= 24
+        manifest = json.loads((suite_output / 'manifest.json').read_text())
+        assert 'SHADOW_LLM_KEY' not in manifest['provider']
         print('HTTP adapter, exact baseline comparison, audit, and overwrite protection passed.')
 finally:
     server.shutdown()

@@ -179,3 +179,41 @@ cargo test --test operations_benchmark --locked
 cargo build --example airport_agent --locked
 python3 tests/mock_operations_agent.py
 ```
+
+### Repeated scenario suite
+
+Benchmark report version 2 retains the original baseline and adds
+`resource_aware_baseline` / `resource_aware_journal`. The latter preflights each
+pending request through the same pure transition function, in stable flight-ID
+order, and skips busy resources. Successful proposals become actual clearances;
+failed probes do not become submitted requests. This removes avoidable rejections
+without adding lookahead, changing movement rules or optimizing priority. Use
+this stronger baseline for performance comparisons. Both baselines and the agent
+are replay-verified before reports are written.
+
+`config/benchmarks/suite.json` fixes five scenarios and three repeats each:
+original, simultaneous releases, later release, a three-flight stand cycle, and
+an impossible schedule with two terminal flights requiring stand A. Since parked
+flights never release their destination stand, both cannot complete that last
+case. Expected completion is evaluation metadata; it is not sent to the model.
+The same prompt, temperature, provider configuration, 120-tick horizon and
+24-call limit apply to every run. No tuning or retries occur between repetitions.
+
+```sh
+cargo build --example airport_agent --locked
+python3 tools/benchmark_operations.py \
+  --output /tmp/airport-benchmark-suite --workers 2
+```
+
+The output directory must be new. It holds copied scenarios, individual artifacts
+and logs, an incrementally updated `summary.json`, and source/binary fingerprints.
+The runner accepts a different `--suite FILE`; repeats and bounds live in that
+manifest. `--workers` controls one or two concurrent independent runs. Each run
+is a fresh process with no model conversation history from earlier runs.
+
+Inspect failures as well as successful runs. An impossible schedule remaining
+incomplete verifies enforcement, not necessarily that the agent diagnosed it.
+The current response contract has no explicit impossibility declaration; waiting
+may continue until the call limit. Compare final ticks and waiting only among
+completed runs, and report bounded incomplete outcomes separately. Three repeats
+per case are a small consistency check, not a statistically robust benchmark.

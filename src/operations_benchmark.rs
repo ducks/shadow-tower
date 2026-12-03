@@ -1,7 +1,7 @@
 //! Bounded controller experiments over the same transition model as the baseline.
 use crate::operations::{
-    run_scripted, Action, AirportModel, Attempt, EventKind, Journal, Phase, Rejection, Scenario,
-    State,
+    run_resource_aware, run_scripted, Action, AirportModel, Attempt, EventKind, Journal, Phase,
+    Rejection, Scenario, State,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -70,6 +70,8 @@ pub struct Benchmark {
     pub stop_reason: String,
     pub baseline: Metrics,
     pub baseline_journal: Journal,
+    pub resource_aware_baseline: Metrics,
+    pub resource_aware_journal: Journal,
     pub agent: Metrics,
     pub agent_journal: Journal,
     pub exchanges: Vec<Exchange>,
@@ -92,6 +94,7 @@ where
         "benchmark limits: horizon <= 10000, calls 1..=100, flights <= 32"
     );
     let (baseline_sim, baseline_journal) = run_scripted(scenario.clone(), until)?;
+    let (aware_sim, resource_aware_journal) = run_resource_aware(scenario.clone(), until)?;
     let mut sim = Simulation::new(
         State::from_scenario(&scenario).map_err(|e| anyhow::anyhow!("invalid scenario: {e:?}"))?,
     );
@@ -195,17 +198,21 @@ where
             .min(until);
     };
     anyhow::ensure!(
-        journal.replay()? == sim && baseline_journal.replay()? == baseline_sim,
+        journal.replay()? == sim
+            && baseline_journal.replay()? == baseline_sim
+            && resource_aware_journal.replay()? == aware_sim,
         "replay mismatch"
     );
     Ok(Benchmark {
-        version: 1,
+        version: 2,
         instruction: INSTRUCTION,
         until,
         max_calls,
         stop_reason: stop_reason.into(),
         baseline: metrics(&baseline_sim, &baseline_journal),
         baseline_journal,
+        resource_aware_baseline: metrics(&aware_sim, &resource_aware_journal),
+        resource_aware_journal,
         agent: metrics(&sim, &journal),
         agent_journal: journal,
         exchanges,

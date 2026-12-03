@@ -525,6 +525,23 @@ pub fn run_scripted(
     scenario: Scenario,
     until: Tick,
 ) -> anyhow::Result<(Simulation<State>, Journal)> {
+    run_policy(scenario, until, false)
+}
+
+/// Stable flight-ID order with a pure transition preflight: busy resources are
+/// skipped instead of submitting doomed requests. No lookahead or optimization.
+pub fn run_resource_aware(
+    scenario: Scenario,
+    until: Tick,
+) -> anyhow::Result<(Simulation<State>, Journal)> {
+    run_policy(scenario, until, true)
+}
+
+fn run_policy(
+    scenario: Scenario,
+    until: Tick,
+    skip_busy: bool,
+) -> anyhow::Result<(Simulation<State>, Journal)> {
     let mut sim = Simulation::new(
         State::from_scenario(&scenario).map_err(|e| anyhow::anyhow!("invalid scenario: {e:?}"))?,
     );
@@ -558,11 +575,13 @@ pub fn run_scripted(
                     sim = next;
                 }
                 Err(shadow_sim_core::Error::Domain(reason @ Rejection::ResourceBusy { .. })) => {
-                    journal.attempts.push(Attempt::Held {
-                        tick,
-                        action,
-                        reason,
-                    });
+                    if !skip_busy {
+                        journal.attempts.push(Attempt::Held {
+                            tick,
+                            action,
+                            reason,
+                        });
+                    }
                 }
                 Err(error) => anyhow::bail!("baseline decision failed: {error:?}"),
             }
