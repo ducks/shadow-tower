@@ -107,7 +107,7 @@
     drawTaxiTrace(w,h);
     drawCircuit(w,h);
     const aircraftLabels=[];
-    current.forEach(a=>{const o=a.observation, target=project(o.latitude,o.longitude,w,h), old=positions.get(o.icao24)||target; const p=[old[0]+(target[0]-old[0])*.035,old[1]+(target[1]-old[1])*.035];positions.set(o.icao24,p);
+    current.forEach(a=>{const o=a.observation, target=project(o.latitude,o.longitude,w,h), old=positions.get(o.icao24)||target; const p=lastSnapshot?.map_playback?target:[old[0]+(target[0]-old[0])*.035,old[1]+(target[1]-old[1])*.035];positions.set(o.icao24,p);
       ctx.strokeStyle='#355a3b';ctx.beginPath();a.trail.forEach(([lat,lon],i)=>{const q=project(lat,lon,w,h);i?ctx.lineTo(...q):ctx.moveTo(...q)});ctx.lineTo(...p);ctx.stroke();
       ctx.save();ctx.translate(...p);ctx.rotate((o.heading_deg ?? 0)*Math.PI/180);ctx.fillStyle=selected===o.icao24?'#e3bb87':'#b5ffb0';ctx.beginPath();if(o.heading_deg==null){ctx.arc(0,0,3,0,Math.PI*2)}else{ctx.moveTo(0,-7);ctx.lineTo(5,5);ctx.lineTo(0,3);ctx.lineTo(-5,5);ctx.closePath()}ctx.fill();ctx.restore();
       ctx.font='10px monospace';const labelWidth=Math.max(65,ctx.measureText(o.callsign).width)+8;
