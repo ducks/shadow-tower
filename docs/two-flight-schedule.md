@@ -280,3 +280,27 @@ for landing still pauses an aircraft at the circuit endpoint. There is no airbor
 holding pattern, air separation, taxi-segment collision model or go-around yet.
 The replay banner states that airborne waits pause in place. This remains local;
 the deployed single-plane demo is unchanged.
+
+### Scripted GIF review
+
+With the local map running, capture a review GIF without screen recording:
+
+```sh
+node tools/capture_map.cjs --output data/reviews/pushback.gif
+# Or select another range, with one frame per simulated second at 4 fps:
+node tools/capture_map.cjs --start 1579 --end 1700 --output data/reviews/taxi.gif
+```
+
+Requires Node 22+ (built-in WebSocket), Chromium and ffmpeg. `CHROMIUM` can select
+another Chromium executable. `--url` defaults to `http://127.0.0.1:8098`;
+`--fps` defaults to 4 and `--step` to 1 simulated second. The default range starts
+at the first accepted clearance and covers its pushback plus 15 seconds of taxi.
+Actual playback speed is `fps × step`; captures are limited to 2000 frames.
+
+The script launches a private headless browser, enters explicit `?capture=1`
+mode, seeks each recorded frame, captures the map/traffic workspace and encodes
+an endlessly looping GIF. Capture mode pauses automatic playback; it changes no
+simulation state and makes no model calls. A `.gif.json` sidecar records capture
+settings and the journal. Existing GIFs are not overwritten. Browser and temporary
+PNG files are cleaned up afterward. These are visual review artifacts, not a
+replacement for the movement and ownership tests.

@@ -251,6 +251,17 @@
       document.querySelector('.sidebar h2').textContent='Clearance decisions';
       document.querySelector('.sidebar .hint').textContent='Recorded engine decisions; no generated radio or audio.';
       document.querySelector('#audio-toggle').hidden=true;
+      // Explicit capture mode lets the review script seek exact recorded frames.
+      if(new URLSearchParams(location.search).has('capture')) {
+        paused=true;
+        window.shadowMapCapture=async tick=>{
+          const response=await fetch(`/state?tick=${tick}`);
+          if(!response.ok)throw new Error('Capture frame unavailable');
+          const frame=await response.json();positions.clear();update(frame.snapshot);
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          return frame.snapshot.tick;
+        };
+      }
       const help=document.querySelector('#map-help');
       const play=document.createElement('button');play.type='button';play.textContent='PAUSE';
       play.onclick=()=>{paused=!paused;play.textContent=paused?'PLAY':'PAUSE';};
