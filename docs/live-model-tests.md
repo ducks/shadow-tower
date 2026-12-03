@@ -158,3 +158,62 @@ result on one simple fixture, not evidence that the model outperforms scheduling
 algorithms. Full evidence is local at
 `~/.local/share/shadow-tower/benchmarks/two-flight-particle-20261202.json`, with an
 exported `two-flight-particle-20261202-journal.json` and source revision sidecar.
+
+## Repeated scenarios and stronger baseline — 2026-12-03
+
+The follow-up uses source revision `aed23da`, a clean working tree, and the
+five-case [suite manifest](../config/benchmarks/suite.json). Each case ran three
+times with the exact same instruction, Particle-1, temperature 0, 1024-token reply
+cap, 120-tick horizon and 24-call budget. Two independent runs ran concurrently;
+there was no prompt tuning, automatic retry or fallback between runs. Temperature
+0 did not make the provider's decisions identical across repeats.
+
+The new resource-aware baseline checks whether each clearance would succeed and
+skips busy resources, retaining stable flight-ID priority. It has zero submitted
+resource-blocked requests, and the same completion/wait metrics as the original
+baseline on all five fixtures. It is a stronger comparison, not an optimal
+scheduler: it has no lookahead.
+
+| Scenario | Feasible runs completed | Baseline finish tick | Agent finish ticks (runs 1, 2, 3) | Baseline resolved wait | Agent resolved waits |
+| --- | ---: | ---: | --- | ---: | --- |
+| Original | 3/3 | 44 | 44, 44, 44 | 10 | 10, 10, 10 |
+| Simultaneous releases | 3/3 | 27 | 27, 32, 27 | 5 | 5, 15, 5 |
+| Later release | 3/3 | 59 | 59, 57, 59 | 25 | 25, 29, 25 |
+| Three-flight stand cycle | 3/3 | 41 | 41, 38, 41 | 16 | 16, 20, 16 |
+| Impossible shared destination | Not feasible | Incomplete | Incomplete in all three | — | — |
+
+Across the twelve feasible runs, Particle finished earlier twice, tied nine times
+and finished later once. Both earlier completions increased total resolved waiting
+by four ticks. In the slower simultaneous-release run, it unnecessarily withheld
+an available landing clearance at tick 14 and only issued it at tick 19, adding
+five ticks to completion and ten to total waiting. The later-release improvement
+changed departure/arrival priority, but also submitted a landing request after
+reserving the runway for takeoff at the same tick; the engine rejected it.
+
+Resource-blocked requests were 0 across all original and simultaneous runs;
+0/1/0 in later-release runs; 0/0/1 in three-flight runs; and 1/2/1 in impossible
+runs. No run had an invalid reply or provider failure. This removes the earlier
+claim of an advantage over the script on rejected requests: the stronger baseline
+avoids them entirely. Scheduling choices show both potential and inconsistency.
+
+The impossible scenario gives two terminal flights the same destination stand.
+All three runs parked one flight and left the other incomplete, then stopped at
+the 24-call limit (tick 52). The baselines stopped when no future activity remained
+(tick 36). Those ticks are stopping conditions, not completion scores. This shows
+the resource contract held; it does not establish successful impossibility
+classification. There is no explicit impossibility response in the current agent
+contract. Resolved waits omit the permanently unresolved clearance and are not
+reported as an improvement.
+
+The suite made **208 model calls** for **$0.06001248** provider-reported cost.
+All 45 journals (original baseline, resource-aware baseline and agent for every
+run) were independently replayed with the CLI. Prompt equality and fixed model,
+temperature, token cap, horizon and call budget were checked across all artifacts.
+All 68 workspace tests, the doctest, strict Clippy and the offline HTTP/suite checks
+passed. Three repeats per fixture provide exploratory evidence, not a robust
+ranking of model quality or a general performance claim.
+
+The [machine-readable results](benchmark-results/2026-12-03.json) include every
+run, costs and artifact hashes, with source and binary fingerprints. Full raw
+requests/replies and logs remain at
+`~/.local/share/shadow-tower/benchmarks/suite-20261203/`.

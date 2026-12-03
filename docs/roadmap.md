@@ -198,3 +198,10 @@ run matched its completion tick and resolved waiting, avoided blocked requests,
 and replayed exactly. Next work is broader contention scenarios and integration
 with aircraft movement on the airport map; this one fixture is not a general
 scheduling evaluation.
+
+A five-scenario, three-repeat Particle suite now compares against a resource-aware
+scripted baseline. All twelve feasible runs completed, while all three impossible
+runs stayed incomplete. Two runs finished sooner with more total waiting, nine
+tied, and one finished later. See [recorded results](live-model-tests.md#repeated-scenarios-and-stronger-baseline--2026-12-03).
+These results motivate explicit completion-versus-waiting objectives and a bounded
+way to classify unresolved schedules before broader scenarios or map integration.
