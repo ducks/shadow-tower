@@ -205,3 +205,10 @@ runs stayed incomplete. Two runs finished sooner with more total waiting, nine
 tied, and one finished later. See [recorded results](live-model-tests.md#repeated-scenarios-and-stronger-baseline--2026-12-03).
 These results motivate explicit completion-versus-waiting objectives and a bounded
 way to classify unresolved schedules before broader scenarios or map integration.
+
+A local mapped playback path now joins those schedules to per-flight route
+progress on the existing airport canvas, including a source-pinned C14 proposal.
+The map accepts verified journals with geometry-derived timings and displays
+resource blockers. This is recorded playback; live multi-flight agent jobs,
+airborne holding patterns, segment-level ground occupancy and public deployment
+remain separate increments.

@@ -1,0 +1,239 @@
+//! Existing airport map backed by verified multi-flight geographic playback.
+use crate::mapped_operations::Geometry;
+use askama::Template;
+use axum::{extract::Query, response::Html, routing::get, Json, Router};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use shadow_sim_core::Simulation;
+use shadow_tower::operations::{
+    run_resource_aware, AirportModel, Attempt, EventKind, Journal, State,
+};
+use std::{collections::BTreeMap, path::Path, sync::Arc};
+use tower_http::services::ServeDir;
+#[derive(Template)]
+#[template(path = "index.html")]
+struct Page {
+    view_only: bool,
+    airport: crate::domain::Airport,
+}
+#[derive(Deserialize, Default)]
+struct Seek {
+    #[serde(default)]
+    tick: usize,
+}
+pub fn geometry() -> anyhow::Result<Geometry> {
+    Geometry::load(Path::new(
+        &std::env::var("SHADOW_MAP_CONFIG")
+            .unwrap_or_else(|_| "config/kpdx-multi-flight.json".into()),
+    ))
+}
+fn frames(geometry: &Geometry, journal: &Journal, label: &str) -> anyhow::Result<Vec<Value>> {
+    anyhow::ensure!(
+        journal.scenario == geometry.scenario,
+        "journal does not match mapped routes and derived timings"
+    );
+    let finished = journal.replay()?;
+    anyhow::ensure!(
+        finished.tick() <= geometry.config.horizon,
+        "journal exceeds map horizon"
+    );
+    let mut sim = Simulation::new(
+        State::from_scenario(&geometry.scenario).map_err(|e| anyhow::anyhow!("{e:?}"))?,
+    );
+    let mut cursor = 0;
+    let mut frames = vec![];
+    let mut messages = vec![];
+    let mut holds = BTreeMap::new();
+    for tick in 0..=finished.tick() {
+        while let Some(attempt) = journal.attempts.get(cursor) {
+            let at = match attempt {
+                Attempt::Accepted { record } => record.tick,
+                Attempt::Held { tick, .. } => *tick,
+            };
+            if at > tick {
+                break;
+            }
+            match attempt {
+                Attempt::Accepted { record } => {
+                    sim = sim
+                        .replay::<AirportModel>(record)
+                        .map_err(|e| anyhow::anyhow!("{e:?}"))?;
+                    for event in &record.events {
+                        if let EventKind::ClearanceAccepted {
+                            permission,
+                            wait_ticks,
+                        } = event.kind
+                        {
+                            holds.remove(&event.flight_id);
+                            messages.push(json!({"id":format!("{}-{cursor}",event.flight_id),"speaker":"controller","callsign":event.flight_id,"text":format!("T{tick}: {permission:?} accepted; waited {wait_ticks}s."),"audio_url":null}));
+                        }
+                    }
+                }
+                Attempt::Held { action, reason, .. } => {
+                    if let shadow_tower::operations::Action::Clear { flight_id, .. } = action {
+                        holds.insert(flight_id.clone(), format!("{reason:?}"));
+                    }
+                }
+            }
+            cursor += 1;
+        }
+        let aircraft: Vec<_> = sim
+            .state()
+            .flights()
+            .iter()
+            .map(|(id, f)| geometry.aircraft(id, f, tick))
+            .collect();
+        let blocked: Vec<String> = sim
+            .state()
+            .flights()
+            .iter()
+            .filter_map(|(id, flight)| {
+                let permission = flight.pending_permission(tick)?;
+                match sim.propose::<AirportModel>(
+                    tick,
+                    shadow_tower::operations::Action::Clear {
+                        flight_id: id.clone(),
+                        permission,
+                    },
+                ) {
+                    Err(shadow_sim_core::Error::Domain(
+                        shadow_tower::operations::Rejection::ResourceBusy { resource, owner },
+                    )) => Some(format!("{id} waits: {resource} owned by {owner}")),
+                    _ => None,
+                }
+            })
+            .collect();
+        let phases = aircraft
+            .iter()
+            .map(|a| format!("{}: {}", a.observation.callsign, a.inferred_phase))
+            .collect::<Vec<_>>()
+            .join(" · ");
+        frames.push(json!({"tick":tick,"mode":"operations_map","generation":0,"playing":tick<finished.tick(),
+            "aircraft":aircraft,"transmissions":messages.iter().rev().take(12).collect::<Vec<_>>(),"cockpit_transmissions":[],
+            "runway_occupancy":sim.state().runway_owner().unwrap_or("Available"),
+            "status":format!("{label} · {phases}{}", if blocked.is_empty() {String::new()} else {format!(" · {}",blocked.join(" · "))}),"map_playback":{"end_tick":finished.tick(),"step":geometry.config.seconds_per_frame,"frame_ms":geometry.config.frame_ms,"label":label,"complete":finished.state().complete()},
+            "resource_state":sim.state(),"held_requests":holds,"blocked_clearances":blocked}));
+    }
+    Ok(frames)
+}
+pub fn router() -> anyhow::Result<Router> {
+    let geometry = geometry()?;
+    let (journal, label) = if let Some(path) = std::env::var_os("SHADOW_MAP_JOURNAL") {
+        let value: Value = serde_json::from_slice(&std::fs::read(path)?)?;
+        if let Some(benchmark) = value.get("benchmark") {
+            (
+                serde_json::from_value(benchmark["agent_journal"].clone())?,
+                "Recorded agent schedule",
+            )
+        } else {
+            (serde_json::from_value(value)?, "Recorded schedule")
+        }
+    } else {
+        (
+            run_resource_aware(geometry.scenario.clone(), geometry.config.horizon)?.1,
+            "Scripted resource-aware schedule",
+        )
+    };
+    let frames = Arc::new(frames(&geometry, &journal, label)?);
+    let airport = geometry.package.airport.clone();
+    let page = Page {
+        view_only: true,
+        airport: airport.clone(),
+    }
+    .render()?;
+    let scenario = geometry.scenario.clone();
+    Ok(Router::new()
+        .route(
+            "/",
+            get(move || {
+                let page = page.clone();
+                async move { Html(page) }
+            }),
+        )
+        .route(
+            "/state",
+            get(move |Query(seek): Query<Seek>| {
+                let airport = airport.clone();
+                let frames = frames.clone();
+                async move {
+                    Json(
+                        json!({"airport":airport,"snapshot":frames[seek.tick.min(frames.len()-1)]}),
+                    )
+                }
+            }),
+        )
+        .route(
+            "/operations/scenario",
+            get(move || {
+                let s = scenario.clone();
+                async move { Json(s) }
+            }),
+        )
+        .route(
+            "/operations/journal",
+            get(move || {
+                let j = journal.clone();
+                async move { Json(j) }
+            }),
+        )
+        .nest_service("/static", ServeDir::new("web")))
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn mapped_routes_complete_without_teleports_and_release_after_exit() {
+        let g = geometry().unwrap();
+        let (sim, journal) = run_resource_aware(g.scenario.clone(), g.config.horizon).unwrap();
+        assert!(sim.state().complete());
+        let frames = frames(&g, &journal, "test").unwrap();
+        for pair in frames.windows(2) {
+            for (a, b) in pair[0]["aircraft"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .zip(pair[1]["aircraft"].as_array().unwrap())
+            {
+                let a = &a["observation"];
+                let b = &b["observation"];
+                let dlat =
+                    (a["latitude"].as_f64().unwrap() - b["latitude"].as_f64().unwrap()) * 111195.;
+                let dlon = (a["longitude"].as_f64().unwrap() - b["longitude"].as_f64().unwrap())
+                    * 111195.
+                    * 0.7;
+                assert!(dlat.hypot(dlon) < 400., "position discontinuity");
+            }
+        }
+        for frame in &frames {
+            for a in frame["aircraft"].as_array().unwrap() {
+                if a["inferred_phase"] == "exiting runway" {
+                    assert_eq!(frame["runway_occupancy"], a["observation"]["callsign"]);
+                }
+            }
+        }
+        assert!(frames.iter().any(|f| f["blocked_clearances"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|reason| reason.as_str().unwrap().contains("runway/10L"))));
+        for frame in &frames {
+            for a in frame["aircraft"].as_array().unwrap() {
+                if a["inferred_phase"] == "taxiing in" || a["inferred_phase"] == "parked" {
+                    assert_ne!(frame["runway_occupancy"], a["observation"]["callsign"]);
+                }
+            }
+        }
+        assert_ne!(
+            frames[0]["aircraft"][0]["observation"]["latitude"],
+            frames[0]["aircraft"][1]["observation"]["latitude"]
+        );
+        assert!(frames.iter().any(|f| f["aircraft"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a["inferred_phase"] == "holding short")));
+        let mut wrong = journal;
+        wrong.scenario.flights[0].durations.runway_exit += 1;
+        assert!(super::frames(&g, &wrong, "bad").is_err());
+    }
+}

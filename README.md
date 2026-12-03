@@ -302,6 +302,11 @@ exchanges. The engine enforces ownership for both controllers. This makes real
 provider calls; [benchmark details](docs/two-flight-schedule.md#agent-versus-baseline-benchmark)
 cover limits, offline tests and incomplete runs.
 
+For two aircraft on the airport map, run
+`SHADOW_TELEMETRY=operations-map SHADOW_LISTEN=127.0.0.1:8098 cargo run --bin shadow-tower`.
+This plays a verified schedule along C12/C14 routes. To generate and load agent
+decisions using the route-derived timings, see [mapped playback](docs/two-flight-schedule.md#two-flights-on-the-airport-map).
+
 ## Development
 
 ```sh

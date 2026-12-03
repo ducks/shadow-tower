@@ -217,3 +217,66 @@ The current response contract has no explicit impossibility declaration; waiting
 may continue until the call limit. Compare final ticks and waiting only among
 completed runs, and report bounded incomplete outcomes separately. Three repeats
 per case are a small consistency check, not a statistically robust benchmark.
+
+## Two flights on the airport map
+
+The local `operations-map` mode reuses the airport canvas and traffic board with
+independent route-backed aircraft. It plays a verified journal; it does not make
+live model calls or run the public demo's radio/SQLite workers.
+
+```sh
+SHADOW_TELEMETRY=operations-map SHADOW_LISTEN=127.0.0.1:8098 \
+  cargo run --bin shadow-tower
+```
+
+Open `http://127.0.0.1:8098`. The default is a resource-aware scripted schedule.
+Browser pause/restart controls are local. `?tick=1400` starts playback partway
+through a run. `/operations/scenario` exports the exact route-derived scenario;
+`/operations/journal` exports the loaded replayable journal. No write controls
+are exposed by this mode.
+
+To generate an agent run for the mapped geometry:
+
+```sh
+SHADOW_MAP_EXPORT=/tmp/mapped-scenario.json cargo run --bin shadow-tower
+# Configure the model provider environment as described above.
+cargo run --example airport_agent -- --scenario /tmp/mapped-scenario.json \
+  --until 10000 --max-calls 24 --output /tmp/mapped-agent.json
+SHADOW_TELEMETRY=operations-map SHADOW_LISTEN=127.0.0.1:8098 \
+  SHADOW_MAP_JOURNAL=/tmp/mapped-agent.json cargo run --bin shadow-tower
+```
+
+`SHADOW_MAP_JOURNAL` accepts a benchmark artifact's agent journal or a standalone
+journal. Loaded scenarios must exactly match the map's derived durations and
+assignments; the earlier synthetic benchmark journals cannot be placed on these
+routes. Export refuses to replace existing files. A benchmark artifact is labeled
+“Recorded agent schedule”; a standalone journal is labeled “Recorded schedule.”
+These labels describe the supplied artifact, not cryptographically authenticated
+model provenance.
+
+`SHADOW_MAP_CONFIG` defaults to `config/kpdx-multi-flight.json`. It configures two
+flight IDs, origin/destination stands, releases, playback rate and per-stand route
+files. The airport package still supplies the runway, circuit and landing
+settings. One logical tick equals one simulated second. Phase durations are the
+rounded-up route durations; takeoff includes lineup and the existing illustrative
+climb. Resources release when those movement stages reach their endpoints.
+Runway ownership is conservative through the entire takeoff stage, and through
+landing and the complete A4 exit. The shared surface still serializes all taxi
+movement. It is not a segment-level occupancy model.
+
+C12 uses the existing pinned routes. C14 uses OSM parking-position way 1354785969,
+short inferred apron connectors, and the shared taxi route. The connectors were
+visually reviewed against the pinned OSIP 2024 C12/C14 apron image; generated
+departure and taxi-in centerlines do not intersect the bundled runway polygons.
+Rebuild them with `python3 tools/airports/pdx/build_c14_routes.py`. Sources and
+limitations are recorded in the generated JSON. These are illustrative paths,
+not surveyed procedures or aircraft-envelope checks.
+
+Startup validates all phase joins (within one metre) and shared stand endpoints.
+Tests check movement continuity, two distinct starting positions, completion,
+runway retention during exit and rejection of journals with mismatched timings.
+The map uses continuous configured movement between recorded decisions; waiting
+for landing still pauses an aircraft at the circuit endpoint. There is no airborne
+holding pattern, air separation, taxi-segment collision model or go-around yet.
+The replay banner states that airborne waits pause in place. This remains local;
+the deployed single-plane demo is unchanged.

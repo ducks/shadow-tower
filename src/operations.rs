@@ -74,6 +74,9 @@ impl Flight {
     pub fn plan(&self) -> &FlightPlan {
         &self.plan
     }
+    pub fn phase_started_tick(&self) -> Tick {
+        self.phase_started_tick
+    }
     pub fn phase(&self) -> Phase {
         self.phase
     }

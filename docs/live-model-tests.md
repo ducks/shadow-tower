@@ -217,3 +217,25 @@ The [machine-readable results](benchmark-results/2026-12-03.json) include every
 run, costs and artifact hashes, with source and binary fingerprints. Full raw
 requests/replies and logs remain at
 `~/.local/share/shadow-tower/benchmarks/suite-20261203/`.
+
+## First mapped two-flight run — 2026-12-03
+
+A new route-derived scenario connects C12 and C14 to runway 10L, the existing
+fictional circuit and A4 exit. Logical ticks are seconds and movement durations
+come from the configured routes; it is not the earlier 44-tick fixture.
+Particle completed both flights at tick **3275**, versus **2826** for the
+resource-aware baseline. Resolved waits were **1834** versus **733** seconds;
+Particle submitted one blocked request, versus zero for that baseline.
+
+At tick zero, Particle voluntarily waited for A's scheduled release at 1300
+before starting B, reasoning that B would otherwise encounter its occupied
+destination. This unnecessarily delayed the schedule. The recorded run was kept
+rather than rerun for a better-looking map demonstration. It made 11 calls for
+**$0.00296384** reported cost, with the same 1024-token cap and a 24-call bound.
+All three journals replayed successfully. The map loads the agent journal and
+samples per-flight route progress from its accepted phase transitions; no model
+calls occur during browser playback.
+
+Full evidence: `~/.local/share/shadow-tower/benchmarks/mapped-particle-20261203.json`.
+See [mapped playback](two-flight-schedule.md#two-flights-on-the-airport-map) for
+commands and current geometric limitations.

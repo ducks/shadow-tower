@@ -343,3 +343,15 @@ invalid/provider replies stop incomplete without scripted fallback. This does no
 connect the multi-flight model to the live geographic world. The first Particle-1
 run completed both flights at tick 44 with the baseline's 10 resolved wait ticks,
 while avoiding its three resource-blocked requests.
+
+
+### Local mapped multi-flight playback
+
+`SHADOW_TELEMETRY=operations-map` now plays two independently sampled aircraft on
+the existing airport canvas. The operations journal drives per-flight phases;
+route-derived durations align stand/surface/runway ownership with movement stage
+completion. A C14 route proposal supplements C12, and a new Particle benchmark
+run using those durations can be loaded with `SHADOW_MAP_JOURNAL`. This is recorded
+agent or scripted playback, not live multi-flight model orchestration or a public
+deployment. Airborne waiting still freezes at the circuit endpoint; shared ground
+ownership is a single surface resource. See [mapped playback](two-flight-schedule.md#two-flights-on-the-airport-map).

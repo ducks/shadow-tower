@@ -1,0 +1,301 @@
+//! Geographic route adapters for the resource-coordination model.
+use crate::{
+    airport_package::Package,
+    departure,
+    domain::{Aircraft, Observation},
+    landing,
+};
+use serde::Deserialize;
+use shadow_tower::{
+    air_route::AirRouteSpec,
+    ground::{GroundRoute, GroundRouteSpec},
+    operations::{Durations, Flight, FlightPlan, Phase, Scenario},
+};
+use std::{collections::BTreeMap, path::Path};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Config {
+    pub version: u8,
+    pub horizon: u64,
+    pub seconds_per_frame: u64,
+    pub frame_ms: u64,
+    flights: Vec<Assignment>,
+    stands: BTreeMap<String, StandFiles>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Assignment {
+    id: String,
+    origin: String,
+    destination: String,
+    release_tick: u64,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StandFiles {
+    departure: String,
+    arrival: String,
+}
+#[derive(Clone)]
+struct Track {
+    frames: Vec<Observation>,
+}
+impl Track {
+    fn duration(&self) -> u64 {
+        (self.frames.len() - 1) as u64
+    }
+    fn at(&self, elapsed: u64) -> Observation {
+        self.frames[elapsed.min(self.duration()) as usize].clone()
+    }
+}
+pub struct Geometry {
+    pub package: Package,
+    pub config: Config,
+    pub scenario: Scenario,
+    tracks: BTreeMap<String, Vec<Track>>,
+}
+fn ground(spec: GroundRouteSpec, elevation: f64) -> anyhow::Result<Track> {
+    let route = GroundRoute::from_spec(spec).map_err(|e| anyhow::anyhow!("route: {e:?}"))?;
+    anyhow::ensure!(route.duration_seconds() < 10000., "ground route too long");
+    let frames = (0..=route.duration_seconds().ceil() as u64)
+        .map(|t| {
+            let s = route.sample(t as f64).unwrap();
+            observation(
+                s.position.latitude_deg,
+                s.position.longitude_deg,
+                elevation,
+                s.heading_true_deg,
+                s.speed_mps,
+                true,
+            )
+        })
+        .collect();
+    Ok(Track { frames })
+}
+fn observation(
+    lat: f64,
+    lon: f64,
+    alt: f64,
+    heading: f64,
+    speed: f64,
+    ground: bool,
+) -> Observation {
+    Observation {
+        icao24: String::new(),
+        callsign: String::new(),
+        latitude: lat,
+        longitude: lon,
+        altitude_m: Some(alt),
+        heading_deg: Some(heading),
+        velocity_ms: Some(speed),
+        vertical_rate_ms: Some(0.),
+        on_ground: Some(ground),
+        callsign_reported: true,
+        observed_at: 0,
+        source: "simulation".into(),
+    }
+}
+fn separation(a: &Observation, b: &Observation) -> f64 {
+    let north = (a.latitude - b.latitude) * 111195.;
+    let east = (a.longitude - b.longitude) * 111195. * a.latitude.to_radians().cos();
+    north
+        .hypot(east)
+        .hypot(a.altitude_m.unwrap_or(0.) - b.altitude_m.unwrap_or(0.))
+}
+impl Geometry {
+    pub fn load(path: &Path) -> anyhow::Result<Self> {
+        let config: Config = serde_json::from_slice(&std::fs::read(path)?)?;
+        anyhow::ensure!(
+            config.version == 1
+                && config.flights.len() == 2
+                && config.horizon <= 10000
+                && (1..=15).contains(&config.seconds_per_frame)
+                && (50..=2000).contains(&config.frame_ms),
+            "invalid mapped scenario bounds"
+        );
+        let root = path.parent().unwrap_or(Path::new("."));
+        let package = Package::from_env()?;
+        let elevation = package.manifest.elevation_m;
+        let air: AirRouteSpec = package.circuit.clone();
+        let duration = air.duration_seconds()?.ceil() as u64;
+        anyhow::ensure!(duration <= 10000, "circuit too long");
+        let circuit = Track {
+            frames: (0..=duration)
+                .map(|t| {
+                    let s = air.sample(t as f64).unwrap();
+                    observation(
+                        s.latitude_deg,
+                        s.longitude_deg,
+                        s.altitude_m_msl,
+                        s.heading_true_deg,
+                        s.speed_mps,
+                        false,
+                    )
+                })
+                .collect(),
+        };
+        let mut plan = landing::Plan::for_route(&air, &package.runway, &package.manifest)?;
+        let exit_start = package.arrival_taxi.exit.waypoints[0];
+        plan.stop = landing::Point {
+            latitude_deg: exit_start.latitude_deg,
+            longitude_deg: exit_start.longitude_deg,
+            altitude_m_msl: elevation,
+        };
+        let mut landing_frames = vec![];
+        for t in 0..=10000 {
+            let frame = plan.frame(departure::frame(&package.runway, 0), t, 0, 1)?;
+            let complete = frame.phase == "landing complete";
+            landing_frames.push(frame.observation);
+            if complete {
+                break;
+            }
+        }
+        anyhow::ensure!(landing_frames.len() < 10001, "landing too long");
+        let landing = Track {
+            frames: landing_frames,
+        };
+        let mut tracks = BTreeMap::new();
+        let mut flights = vec![];
+        for f in &config.flights {
+            let from = config
+                .stands
+                .get(&f.origin)
+                .ok_or_else(|| anyhow::anyhow!("missing origin"))?;
+            let to = config
+                .stands
+                .get(&f.destination)
+                .ok_or_else(|| anyhow::anyhow!("missing destination"))?;
+            let dep: serde_json::Value =
+                serde_json::from_slice(&std::fs::read(root.join(&from.departure))?)?;
+            let arrival: crate::arrival_taxi::Plan =
+                serde_json::from_slice(&std::fs::read(root.join(&to.arrival))?)?;
+            arrival.validate()?;
+            anyhow::ensure!(
+                arrival.stand == f.destination && arrival.runway == package.manifest.radio.runway,
+                "arrival identity mismatch"
+            );
+            let pushback = ground(serde_json::from_value(dep["pushback"].clone())?, elevation)?;
+            let taxi = ground(serde_json::from_value(dep["approach"].clone())?, elevation)?;
+            let mut takeoff = ground(serde_json::from_value(dep["lineup"].clone())?, elevation)?;
+            let mut origin = package.runway.clone();
+            origin.a_lat = takeoff.frames.last().unwrap().latitude;
+            origin.a_lon = takeoff.frames.last().unwrap().longitude;
+            let first = departure::frame(&origin, 0).observation;
+            anyhow::ensure!(
+                separation(takeoff.frames.last().unwrap(), &first) < 1.,
+                "lineup disconnected from takeoff"
+            );
+            takeoff.frames.extend(
+                (1..=departure::FINISH_SECONDS).map(|t| departure::frame(&origin, t).observation),
+            );
+            let exit = ground(arrival.exit, elevation)?;
+            let taxi_in = ground(arrival.taxi, elevation)?;
+            let stages = vec![
+                pushback,
+                taxi,
+                takeoff,
+                circuit.clone(),
+                landing.clone(),
+                exit,
+                taxi_in,
+            ];
+            for (stage, pair) in stages.windows(2).enumerate() {
+                anyhow::ensure!(
+                    separation(pair[0].frames.last().unwrap(), &pair[1].frames[0]) < 1.,
+                    "disconnected phases for {} at stage {}: {}m",
+                    f.id,
+                    stage,
+                    separation(pair[0].frames.last().unwrap(), &pair[1].frames[0])
+                );
+            }
+            let d: Vec<_> = stages.iter().map(Track::duration).collect();
+            flights.push(FlightPlan {
+                id: f.id.clone(),
+                origin_stand: f.origin.clone(),
+                destination_stand: f.destination.clone(),
+                release_tick: f.release_tick,
+                durations: Durations {
+                    pushback: d[0],
+                    taxi_out: d[1],
+                    takeoff: d[2],
+                    circuit: d[3],
+                    landing: d[4],
+                    runway_exit: d[5],
+                    taxi_in: d[6],
+                },
+            });
+            tracks.insert(f.id.clone(), stages);
+        }
+        // Every destination must be the same physical endpoint as that stand's origin.
+        for a in &flights {
+            for b in &flights {
+                if a.destination_stand == b.origin_stand {
+                    anyhow::ensure!(
+                        separation(
+                            tracks[&a.id][6].frames.last().unwrap(),
+                            &tracks[&b.id][0].frames[0]
+                        ) < 1.,
+                        "stand endpoints disagree"
+                    );
+                }
+            }
+        }
+        let scenario = Scenario {
+            version: 1,
+            runway: package.manifest.radio.runway.clone(),
+            stands: config.stands.keys().cloned().collect(),
+            flights,
+        };
+        shadow_tower::operations::State::from_scenario(&scenario)
+            .map_err(|e| anyhow::anyhow!("scenario: {e:?}"))?;
+        Ok(Self {
+            package,
+            config,
+            scenario,
+            tracks,
+        })
+    }
+    pub fn aircraft(&self, id: &str, f: &Flight, tick: u64) -> Aircraft {
+        let tracks = &self.tracks[id];
+        let elapsed = tick.saturating_sub(f.phase_started_tick());
+        let (stage, time, moving) = match f.phase() {
+            Phase::AtStand => (0, 0, false),
+            Phase::PushingBack => (0, elapsed, true),
+            Phase::AwaitingTaxi => (0, u64::MAX, false),
+            Phase::TaxiingOut => (1, elapsed, true),
+            Phase::HoldingShort => (1, u64::MAX, false),
+            Phase::TakingOff => (2, elapsed, true),
+            Phase::Circuit => (3, elapsed, true),
+            Phase::AwaitingLanding => (3, u64::MAX, false),
+            Phase::Landing => (4, elapsed, true),
+            Phase::AwaitingTaxiIn => (4, u64::MAX, false),
+            Phase::ExitingRunway => (5, elapsed, true),
+            Phase::TaxiingIn => (6, elapsed, true),
+            Phase::Parked => (6, u64::MAX, false),
+        };
+        let mut observation = tracks[stage].at(time);
+        observation.icao24 = id.into();
+        observation.callsign = id.into();
+        observation.observed_at = tick;
+        if !moving {
+            observation.velocity_ms = Some(0.);
+            observation.vertical_rate_ms = Some(0.);
+        }
+        let phase = serde_json::to_value(f.phase())
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .replace('_', " ");
+        Aircraft {
+            observation,
+            inferred_phase: phase,
+            trail: vec![],
+            schedule_match: None,
+            assigned_heading_deg: None,
+            assigned_altitude_ft: None,
+            takeoff_cleared: stage >= 2,
+            flight_id: Some(id.into()),
+        }
+    }
+}
