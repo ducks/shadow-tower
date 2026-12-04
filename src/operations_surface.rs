@@ -1,0 +1,172 @@
+//! Optional mapped section tracking for the clearance engine.
+use crate::{
+    operations::{Flight, Permission, Phase, Rejection},
+    surface::{self, Dimensions, Section, Tracker},
+};
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, sync::Arc};
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Route {
+    pub spans: Vec<(String, f64, f64)>,
+    /// Cumulative route distance at each one-second frame, for the two stages.
+    pub stages: Vec<Vec<f64>>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Paths {
+    pub departure: Route,
+    pub arrival: Route,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Plan {
+    pub dimensions: Dimensions,
+    pub margin_m: f64,
+    pub sections: Vec<Section>,
+    pub flights: BTreeMap<String, Paths>,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Runtime {
+    plan: Arc<Plan>,
+    tracker: Tracker,
+}
+impl Serialize for Runtime {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.claims().serialize(serializer)
+    }
+}
+fn rejection(error: anyhow::Error) -> Rejection {
+    if let Some(busy) = error.downcast_ref::<surface::Busy>() {
+        Rejection::ResourceBusy {
+            resource: busy.section.clone(),
+            owner: busy.owner.clone(),
+        }
+    } else {
+        Rejection::InvalidScenario {
+            reason: format!("surface: {error}"),
+        }
+    }
+}
+impl Runtime {
+    pub fn new(plan: &Plan, flights: &BTreeMap<String, Flight>) -> Result<Self, Rejection> {
+        let build = || -> anyhow::Result<Self> {
+            anyhow::ensure!(
+                plan.flights.len() == flights.len(),
+                "surface flight count mismatch"
+            );
+            let mut tracker = Tracker::new(plan.sections.clone())?;
+            for (id, flight) in flights {
+                let paths = plan
+                    .flights
+                    .get(id)
+                    .ok_or_else(|| anyhow::anyhow!("missing surface flight {id}"))?;
+                let d = &flight.plan().durations;
+                for (route, durations) in [
+                    (&paths.departure, [d.pushback, d.taxi_out]),
+                    (&paths.arrival, [d.runway_exit, d.taxi_in]),
+                ] {
+                    anyhow::ensure!(route.stages.len() == 2, "expected two surface stages");
+                    let mut previous = 0.0;
+                    for (samples, duration) in route.stages.iter().zip(durations) {
+                        anyhow::ensure!(
+                            duration <= 10_000
+                                && samples.len() as u64 == duration + 1
+                                && samples.first() == Some(&previous),
+                            "surface timing mismatch"
+                        );
+                        for &distance in samples {
+                            anyhow::ensure!(
+                                distance.is_finite() && distance >= previous,
+                                "invalid surface progress"
+                            );
+                            previous = distance;
+                        }
+                    }
+                    anyhow::ensure!(previous > 0.0, "empty surface movement");
+                    let mut coverage: Vec<_> =
+                        route.spans.iter().map(|(_, a, b)| (*a, *b)).collect();
+                    coverage.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    let mut covered = 0.0_f64;
+                    for (start, end) in coverage {
+                        anyhow::ensure!(start <= covered + 0.000001, "gap in surface coverage");
+                        covered = covered.max(end);
+                    }
+                    anyhow::ensure!(covered >= previous, "surface route ends before movement");
+                    // Validate arrival too, before any actions run.
+                    let mut check = Tracker::new(plan.sections.clone())?;
+                    check.add_spans(id, route.spans.clone(), plan.dimensions, plan.margin_m)?;
+                }
+                tracker.add_spans(
+                    id,
+                    paths.departure.spans.clone(),
+                    plan.dimensions,
+                    plan.margin_m,
+                )?;
+            }
+            Ok(Self {
+                plan: Arc::new(plan.clone()),
+                tracker,
+            })
+        };
+        build().map_err(rejection)
+    }
+    pub fn claims(&self) -> BTreeMap<String, surface::Claim> {
+        self.tracker.claims()
+    }
+    pub fn clear(&mut self, id: &str, permission: Permission) -> Result<(), Rejection> {
+        let paths = &self.plan.flights[id];
+        let result = match permission {
+            Permission::Pushback => self
+                .tracker
+                .reserve_to(id, *paths.departure.stages[0].last().unwrap()),
+            Permission::TaxiOut => self
+                .tracker
+                .reserve_to(id, *paths.departure.stages[1].last().unwrap()),
+            Permission::Land => self.tracker.add_spans(
+                id,
+                paths.arrival.spans.clone(),
+                self.plan.dimensions,
+                self.plan.margin_m,
+            ),
+            // Exit and taxi-in have no intermediate clearance boundary: reserve
+            // all the way to the stand before leaving the runway.
+            Permission::TaxiIn => self
+                .tracker
+                .reserve_to(id, *paths.arrival.stages[1].last().unwrap()),
+            Permission::Takeoff => Ok(()),
+        };
+        result.map_err(rejection)
+    }
+    pub fn advance(&mut self, id: &str, flight: &Flight, tick: u64) -> Result<(), Rejection> {
+        let paths = &self.plan.flights[id];
+        let samples = match flight.phase() {
+            Phase::PushingBack => &paths.departure.stages[0],
+            Phase::TaxiingOut => &paths.departure.stages[1],
+            Phase::ExitingRunway => &paths.arrival.stages[0],
+            Phase::TaxiingIn => &paths.arrival.stages[1],
+            _ => return Ok(()),
+        };
+        let elapsed = tick.saturating_sub(flight.phase_started_tick()) as usize;
+        self.tracker
+            .advance(id, samples[elapsed.min(samples.len() - 1)])
+            .map_err(rejection)
+    }
+    pub fn departed(&mut self, id: &str) -> Result<(), Rejection> {
+        // Handoff only after the entire takeoff stage, well beyond the ground
+        // route endpoint. No ground position is changed by this bookkeeping.
+        let route = &self.plan.flights[id].departure;
+        let end = route
+            .spans
+            .iter()
+            .map(|(_, _, end)| *end)
+            .fold(0.0, f64::max)
+            + self.plan.dimensions.length_m / 2.0
+            + self.plan.margin_m
+            + 1.0;
+        self.tracker.reserve_to(id, end).map_err(rejection)?;
+        self.tracker.advance(id, end).map_err(rejection)?;
+        self.tracker.finish(id).map_err(rejection)
+    }
+}

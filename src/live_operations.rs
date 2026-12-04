@@ -62,6 +62,7 @@ pub fn router() -> anyhow::Result<Router> {
         "live mode cannot load a replay journal"
     );
     let geometry = Arc::new(mapped_view::geometry()?);
+    anyhow::ensure!(geometry.scenario.surface.is_none(), "segmented surface is currently scripted/replay only; live controller observation and policy validation are pending");
     let controller = Controller::from_env()?;
     let model = controller.model.clone();
     let max_calls: usize = std::env::var("SHADOW_MAP_MAX_CALLS")

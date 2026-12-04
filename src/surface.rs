@@ -6,9 +6,12 @@
 //! geometric intersections or prove that a route follows the airport graph.
 use anyhow::{bail, ensure, Result};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Dimensions {
     pub length_m: f64,
@@ -43,7 +46,7 @@ impl Dimensions {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Section {
     pub id: String,
@@ -52,7 +55,7 @@ pub struct Section {
     pub clearance_width_m: f64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Leg {
     pub section: String,
@@ -80,16 +83,19 @@ pub struct Snapshot {
     pub aircraft: BTreeMap<String, AircraftState>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
 struct Aircraft {
-    spans: Vec<(String, f64, f64)>,
+    spans: Arc<Vec<(String, f64, f64)>>,
+    reserved_to_m: f64,
     half_extent_m: f64,
     state: AircraftState,
 }
 
 /// A single owner updates this tracker. All failing operations leave it intact.
 /// A section can have only one reservation and occupant, always the same plane.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Tracker {
-    sections: BTreeMap<String, Section>,
+    sections: Arc<BTreeMap<String, Section>>,
     aircraft: BTreeMap<String, Aircraft>,
 }
 
@@ -114,7 +120,7 @@ impl Tracker {
             indexed.insert(section.id.clone(), section);
         }
         Ok(Self {
-            sections: indexed,
+            sections: Arc::new(indexed),
             aircraft: BTreeMap::new(),
         })
     }
@@ -172,8 +178,53 @@ impl Tracker {
             spans.push((leg.section, distance, end));
             distance = end;
         }
+        self.add_spans(id, spans, dimensions, margin_m)
+    }
+
+    /// Geographic adapters can supply overlapping/repeated resource intervals.
+    /// Each interval is a conservative conflict area along route distance.
+    /// Unlike `add_aircraft`, this does not imply a contiguous partition: the
+    /// adapter must prove coverage and account for shared physical geometry.
+    pub fn add_spans(
+        &mut self,
+        id: &str,
+        spans: Vec<(String, f64, f64)>,
+        dimensions: Dimensions,
+        margin_m: f64,
+    ) -> Result<()> {
+        ensure!(
+            !id.trim().is_empty() && !self.aircraft.contains_key(id),
+            "invalid or duplicate aircraft ID"
+        );
+        dimensions.validate()?;
+        ensure!(
+            margin_m.is_finite() && margin_m >= 0.0,
+            "invalid clearance margin"
+        );
+        let half_extent_m = dimensions.length_m / 2.0 + margin_m;
+        let width = dimensions.wingspan_m + 2.0 * margin_m;
+        ensure!(
+            half_extent_m.is_finite() && width.is_finite(),
+            "clearance extent overflow"
+        );
+        ensure!(!spans.is_empty(), "empty route");
+        for (section, start, end) in &spans {
+            let definition = self
+                .sections
+                .get(section)
+                .ok_or_else(|| anyhow::anyhow!("unknown section {section}"))?;
+            ensure!(
+                start.is_finite() && end.is_finite() && end > start,
+                "invalid section interval"
+            );
+            ensure!(
+                width <= definition.clearance_width_m,
+                "aircraft too wide for {section}"
+            );
+        }
         let mut aircraft = Aircraft {
-            spans,
+            reserved_to_m: 0.0,
+            spans: Arc::new(spans),
             half_extent_m,
             state: AircraftState {
                 progress_m: 0.0,
@@ -197,11 +248,9 @@ impl Tracker {
         aircraft.validate_progress(progress_m)?;
         let required = aircraft.swept(aircraft.state.progress_m, progress_m);
         self.available(id, &required)?;
-        self.aircraft
-            .get_mut(id)
-            .expect("validated aircraft")
-            .state
-            .reserved = required;
+        let aircraft = self.aircraft.get_mut(id).expect("validated aircraft");
+        aircraft.state.reserved = required;
+        aircraft.reserved_to_m = progress_m;
         Ok(())
     }
 
@@ -218,13 +267,12 @@ impl Tracker {
             );
         }
         let occupied = aircraft.swept(progress_m, progress_m);
+        let retained = aircraft.swept(progress_m, progress_m.max(aircraft.reserved_to_m));
         let aircraft = self.aircraft.get_mut(id).expect("validated aircraft");
-        let trailing = progress_m - aircraft.half_extent_m;
-        for (section, _, end) in &aircraft.spans {
-            if *end < trailing {
-                aircraft.state.reserved.remove(section);
-            }
-        }
+        aircraft
+            .state
+            .reserved
+            .retain(|section| retained.contains(section));
         aircraft.state.occupied = occupied;
         aircraft.state.progress_m = progress_m;
         Ok(())
@@ -239,6 +287,27 @@ impl Tracker {
         );
         self.aircraft.remove(id);
         Ok(())
+    }
+
+    /// Claimed sections only, for compact engine observations and event deltas.
+    pub fn claims(&self) -> BTreeMap<String, Claim> {
+        let mut claims = BTreeMap::new();
+        for (id, aircraft) in &self.aircraft {
+            for section in &aircraft.state.reserved {
+                claims.insert(
+                    section.clone(),
+                    Claim {
+                        reserved_by: Some(id.clone()),
+                        occupied_by: aircraft
+                            .state
+                            .occupied
+                            .contains(section)
+                            .then(|| id.clone()),
+                    },
+                );
+            }
+        }
+        claims
     }
 
     pub fn snapshot(&self) -> Snapshot {
@@ -281,7 +350,10 @@ impl Tracker {
         for (other, aircraft) in &self.aircraft {
             if other != id {
                 if let Some(section) = required.intersection(&aircraft.state.reserved).next() {
-                    bail!("section {section} reserved by {other}");
+                    bail!(Busy {
+                        section: section.clone(),
+                        owner: other.clone()
+                    });
                 }
             }
         }
@@ -312,3 +384,16 @@ impl Aircraft {
             .collect()
     }
 }
+
+/// Structured contention, so engine adapters never parse human error messages.
+#[derive(Debug)]
+pub struct Busy {
+    pub section: String,
+    pub owner: String,
+}
+impl std::fmt::Display for Busy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "section {} reserved by {}", self.section, self.owner)
+    }
+}
+impl std::error::Error for Busy {}

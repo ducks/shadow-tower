@@ -11,6 +11,7 @@ mod kernel;
 mod landing;
 mod live_operations;
 mod mapped_operations;
+mod mapped_surface;
 mod mapped_view;
 mod opensky;
 mod operations_view;

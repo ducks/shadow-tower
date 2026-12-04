@@ -20,6 +20,8 @@ pub struct Config {
     pub horizon: u64,
     pub seconds_per_frame: u64,
     pub frame_ms: u64,
+    #[serde(default)]
+    pub surface: Option<crate::mapped_surface::Config>,
     flights: Vec<Assignment>,
     stands: BTreeMap<String, StandFiles>,
 }
@@ -38,8 +40,8 @@ struct StandFiles {
     arrival: String,
 }
 #[derive(Clone)]
-struct Track {
-    frames: Vec<Observation>,
+pub(crate) struct Track {
+    pub(crate) frames: Vec<Observation>,
 }
 impl Track {
     fn duration(&self) -> u64 {
@@ -241,8 +243,14 @@ impl Geometry {
                 }
             }
         }
+        let surface = config
+            .surface
+            .as_ref()
+            .map(|s| s.build(&tracks))
+            .transpose()?;
         let scenario = Scenario {
-            version: 1,
+            version: if surface.is_some() { 2 } else { 1 },
+            surface,
             runway: package.manifest.radio.runway.clone(),
             stands: config.stands.keys().cloned().collect(),
             flights,
@@ -310,6 +318,88 @@ mod tests {
     use super::*;
     use shadow_sim_core::Simulation;
     use shadow_tower::operations::{Action, AirportModel, Permission, State};
+
+    #[test]
+    fn segmented_routes_complete_and_allow_parallel_ground_movement() {
+        let geometry = Geometry::load(Path::new("config/kpdx-segmented-flight.json")).unwrap();
+        let (finished, journal) =
+            shadow_tower::operations::run_resource_aware(geometry.scenario.clone(), 10000).unwrap();
+        assert!(
+            finished.state().complete(),
+            "incomplete: {:?}",
+            finished.state().flights()
+        );
+        let mut sim = Simulation::new(State::from_scenario(&geometry.scenario).unwrap());
+        let mut parallel = 0;
+        let mut conflicts = 0;
+        for attempt in &journal.attempts {
+            if let shadow_tower::operations::Attempt::Accepted { record } = attempt {
+                sim = sim.replay::<AirportModel>(record).unwrap();
+                if sim
+                    .state()
+                    .flights()
+                    .values()
+                    .filter(|f| {
+                        matches!(
+                            f.phase(),
+                            Phase::PushingBack
+                                | Phase::TaxiingOut
+                                | Phase::ExitingRunway
+                                | Phase::TaxiingIn
+                        )
+                    })
+                    .count()
+                    > 1
+                {
+                    parallel += 1;
+                }
+                for (id, flight) in sim.state().flights() {
+                    if let Some(permission) = flight.pending_permission(record.tick) {
+                        if matches!(sim.propose::<AirportModel>(record.tick, Action::Clear { flight_id: id.clone(), permission }), Err(shadow_sim_core::Error::Domain(shadow_tower::operations::Rejection::ResourceBusy { resource, .. })) if resource.starts_with("taxi/"))
+                        {
+                            conflicts += 1;
+                        }
+                    }
+                }
+                for claim in sim.state().surface_claims().values() {
+                    if claim.occupied_by.is_some() {
+                        assert_eq!(claim.occupied_by, claim.reserved_by);
+                    }
+                }
+            }
+        }
+        assert!(parallel > 0, "no simultaneous ground movement");
+        assert!(
+            conflicts > 0,
+            "mapped section conflicts were never exercised"
+        );
+        assert_eq!(sim, journal.replay().unwrap());
+        let mut coarse = geometry.scenario.clone();
+        coarse.version = 1;
+        coarse.surface = None;
+        let (coarse, _) = shadow_tower::operations::run_resource_aware(coarse, 10000).unwrap();
+        eprintln!(
+            "same-schedule coarse finish={} section_conflict_checks={conflicts}",
+            coarse.tick()
+        );
+        let mut broken = geometry.scenario.clone();
+        broken
+            .surface
+            .as_mut()
+            .unwrap()
+            .flights
+            .get_mut("FLIGHT_A")
+            .unwrap()
+            .departure
+            .stages[0][1] = f64::NAN;
+        assert!(State::from_scenario(&broken).is_err());
+        eprintln!(
+            "segmented finish={} parallel_updates={} sections={}",
+            finished.tick(),
+            parallel,
+            geometry.scenario.surface.as_ref().unwrap().sections.len()
+        );
+    }
 
     #[test]
     fn both_aircraft_push_tail_first_and_taxi_nose_first() {

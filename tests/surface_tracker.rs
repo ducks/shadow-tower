@@ -194,3 +194,37 @@ fn openap_dimensions_require_valid_present_values() {
     aircraft.wing = None;
     assert!(Dimensions::from_openap(&aircraft).is_err());
 }
+
+#[test]
+fn repeated_spans_release_past_visit_but_retain_reserved_future_visit() {
+    let mut t = tracker();
+    t.add_spans(
+        "A",
+        vec![
+            ("a".into(), -10., 10.),
+            ("junction".into(), 10., 20.),
+            ("b".into(), 20., 100.),
+            ("junction".into(), 100., 110.),
+        ],
+        Dimensions {
+            length_m: 2.,
+            wingspan_m: 2.,
+        },
+        0.,
+    )
+    .unwrap();
+    t.reserve_to("A", 50.).unwrap();
+    t.advance("A", 50.).unwrap();
+    assert_eq!(t.snapshot().sections["junction"].reserved_by, None);
+    t.reserve_to("A", 105.).unwrap();
+    assert_eq!(t.snapshot().sections["junction"].occupied_by, None);
+    assert_eq!(
+        t.snapshot().sections["junction"].reserved_by.as_deref(),
+        Some("A")
+    );
+    t.advance("A", 105.).unwrap();
+    assert_eq!(
+        t.snapshot().sections["junction"].occupied_by.as_deref(),
+        Some("A")
+    );
+}

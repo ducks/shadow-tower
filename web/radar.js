@@ -104,6 +104,16 @@
     ctx.fillStyle='#91aa96';ctx.font='10px monospace';ctx.fillText(distance<1?`${Math.round(distance*1000)} m`:`${Number(distance.toPrecision(3))} km`,24,h-58);
     ctx.fillText('N ↑',w-50,48);
     if(viewRadius>8 || !drawPavement(w,h))airport.runways.forEach(r=>{let a=project(r.a_lat,r.a_lon,w,h),b=project(r.b_lat,r.b_lon,w,h);ctx.strokeStyle='#d7aa72';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();ctx.lineWidth=1;});
+    if(lastSnapshot?.segmented_surface && viewRadius < 3) {
+      ctx.save();
+      for(const cell of lastSnapshot.surface_cells || []) {
+        const [south,west,north,east]=cell.bounds;
+        const a=project(north,west,w,h),b=project(south,east,w,h);
+        ctx.fillStyle=selected===cell.owner?'rgba(227,187,135,.22)':'rgba(110,202,221,.16)';
+        ctx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
+      }
+      ctx.restore();
+    }
     drawTaxiTrace(w,h);
     drawCircuit(w,h);
     const aircraftLabels=[];
@@ -226,6 +236,8 @@
         banner.textContent=`${snapshot.playing?'':'PAUSED · '}${label} · Next scheduled run: ${when(program.next_live_at)}${program.last_error?' · '+program.last_error:''}`;
       }
     }
+    const sectionNote=document.querySelector('#section-note');
+    if(sectionNote){sectionNote.hidden=!snapshot.segmented_surface;sectionNote.textContent='Section tracking active · Shaded cells show held ground footprints. Reservations can extend ahead; cells are conservative simulation areas.';}
     simPlaying=snapshot.playing; if(!simPlaying && playing) audio.pause(); else if(simPlaying && unlocked && playing && audio.paused) audio.play().catch(()=>{});
     lastSnapshot=snapshot;
     currentSchedule=snapshot.schedule || {flights:[],status:'Schedule not configured'};renderSchedule();

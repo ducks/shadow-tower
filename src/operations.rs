@@ -1,5 +1,6 @@
 //! Headless airport resource coordination with explicit, illustrative stage durations.
-//! This models permissions and ownership, not aircraft geometry or separation.
+//! Version 1 models coarse ownership; version 2 adds adapter-supplied ground sections.
+//! Neither models airborne separation or real aircraft dynamics.
 use serde::{Deserialize, Serialize};
 use shadow_sim_core::{Model, Record, ResourceError, Resources, Simulation, Tick};
 use std::collections::{BTreeMap, BTreeSet};
@@ -26,9 +27,11 @@ pub struct FlightPlan {
     pub durations: Durations,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scenario {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<crate::operations_surface::Plan>,
     pub version: u8,
     pub runway: String,
     pub stands: Vec<String>,
@@ -92,8 +95,10 @@ impl Flight {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct State {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    surface: Option<crate::operations_surface::Runtime>,
     runway: String,
     resources: Resources,
     flights: BTreeMap<String, Flight>,
@@ -149,6 +154,21 @@ impl State {
             .filter(|f| f.phase == Phase::AtStand && f.plan.release_tick > tick)
             .map(|f| f.plan.release_tick)
             .chain(self.next_due().map(|(due, _)| due))
+            .chain(self.surface.as_ref().and_then(|_| {
+                self.flights
+                    .values()
+                    .any(|f| {
+                        matches!(
+                            f.phase,
+                            Phase::PushingBack
+                                | Phase::TaxiingOut
+                                | Phase::ExitingRunway
+                                | Phase::TaxiingIn
+                        )
+                    })
+                    .then(|| tick.checked_add(1))
+                    .flatten()
+            }))
             .min()
     }
     pub fn from_scenario(scenario: &Scenario) -> Result<Self, Rejection> {
@@ -162,12 +182,14 @@ impl State {
                     .bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
         };
-        if scenario.version != 1
-            || !valid_id(&scenario.runway)
+        if !matches!(
+            (scenario.version, scenario.surface.is_some()),
+            (1, false) | (2, true)
+        ) || !valid_id(&scenario.runway)
             || scenario.stands.is_empty()
             || scenario.flights.is_empty()
         {
-            return Err(invalid("expected version 1, a runway, stands and flights"));
+            return Err(invalid("expected version 1 without sections or version 2 with sections, a runway, stands and flights"));
         }
         let stands: BTreeSet<_> = scenario.stands.iter().collect();
         if stands.len() != scenario.stands.len() || !stands.iter().all(|s| valid_id(s)) {
@@ -213,11 +235,23 @@ impl State {
                 },
             );
         }
+        let surface = scenario
+            .surface
+            .as_ref()
+            .map(|plan| crate::operations_surface::Runtime::new(plan, &flights))
+            .transpose()?;
         Ok(Self {
+            surface,
             runway,
             resources,
             flights,
         })
+    }
+    pub fn surface_claims(&self) -> BTreeMap<String, crate::surface::Claim> {
+        self.surface
+            .as_ref()
+            .map(|s| s.claims())
+            .unwrap_or_default()
     }
     pub fn flights(&self) -> &BTreeMap<String, Flight> {
         &self.flights
@@ -250,6 +284,9 @@ impl State {
         acquire: bool,
         events: &mut Vec<Event>,
     ) -> Result<(), Rejection> {
+        if resource == "surface" && self.surface.is_some() {
+            return Ok(());
+        }
         if acquire {
             self.resources.acquire(resource, id)?;
         } else {
@@ -298,6 +335,9 @@ impl State {
     fn advance(&mut self, tick: Tick, events: &mut Vec<Event>) -> Result<(), Rejection> {
         while let Some((due, id)) = self.next_due().filter(|(due, _)| *due <= tick) {
             let f = self.flights[&id].clone();
+            if let Some(surface) = &mut self.surface {
+                surface.advance(&id, &f, due)?;
+            }
             let runway = self.runway.clone();
             let (phase, duration) = match f.phase {
                 Phase::PushingBack => {
@@ -310,6 +350,9 @@ impl State {
                     (Phase::HoldingShort, None)
                 }
                 Phase::TakingOff => {
+                    if let Some(surface) = &mut self.surface {
+                        surface.departed(&id)?;
+                    }
                     self.resource(due, &id, &runway, false, events)?;
                     (Phase::Circuit, Some(f.plan.durations.circuit))
                 }
@@ -326,6 +369,11 @@ impl State {
                 _ => unreachable!("only movement stages have deadlines"),
             };
             self.phase(due, &id, phase, duration, events)?;
+        }
+        if let Some(surface) = &mut self.surface {
+            for (id, flight) in &self.flights {
+                surface.advance(id, flight, tick)?;
+            }
         }
         Ok(())
     }
@@ -353,6 +401,9 @@ impl State {
                 phase: flight.phase,
                 permission,
             });
+        }
+        if let Some(surface) = &mut self.surface {
+            surface.clear(id, permission)?;
         }
         let d = &flight.plan.durations;
         let runway = self.runway.clone();
@@ -414,6 +465,11 @@ pub struct Event {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum EventKind {
+    SurfaceChanged {
+        section: String,
+        reserved_by: Option<String>,
+        occupied_by: Option<String>,
+    },
     ResourceAcquired {
         resource: String,
     },
@@ -443,6 +499,7 @@ impl Model for AirportModel {
     ) -> Result<(State, Vec<Event>), Rejection> {
         let mut next = state.clone();
         let mut events = Vec::new();
+        let before = state.surface_claims();
         match action {
             Action::Advance => next.advance(tick, &mut events)?,
             Action::Clear {
@@ -453,6 +510,25 @@ impl Model for AirportModel {
                     return Err(Rejection::AdvanceRequired { tick: due });
                 }
                 next.clear(tick, flight_id, *permission, &mut events)?;
+            }
+        }
+        let after = next.surface_claims();
+        for section in before.keys().chain(after.keys()).collect::<BTreeSet<_>>() {
+            if before.get(section) != after.get(section) {
+                let claim = after.get(section).cloned().unwrap_or_default();
+                events.push(Event {
+                    tick,
+                    flight_id: claim
+                        .reserved_by
+                        .clone()
+                        .or_else(|| before[section].reserved_by.clone())
+                        .unwrap_or_default(),
+                    kind: EventKind::SurfaceChanged {
+                        section: section.clone(),
+                        reserved_by: claim.reserved_by,
+                        occupied_by: claim.occupied_by,
+                    },
+                });
             }
         }
         Ok((next, events))
@@ -473,7 +549,7 @@ pub enum Attempt {
         reason: Rejection,
     },
 }
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Journal {
     pub version: u8,
@@ -592,17 +668,8 @@ fn run_policy(
         if sim.state().complete() || tick == until {
             break;
         }
-        let next_release = sim
-            .state()
-            .flights
-            .values()
-            .filter(|f| f.phase == Phase::AtStand && f.plan.release_tick > tick)
-            .map(|f| f.plan.release_tick)
-            .min();
-        let next_event = sim.state().next_due().map(|(due, _)| due);
-        // No future release or movement means unresolved contention. Retain the
-        // blocked state and held decisions rather than claiming completion.
-        let Some(next_tick) = next_release.into_iter().chain(next_event).min() else {
+        // Section movement also releases resources between phase boundaries.
+        let Some(next_tick) = sim.state().next_activity_tick(tick) else {
             break;
         };
         tick = next_tick.min(until);

@@ -37,7 +37,9 @@ See [DEPLOY.md](DEPLOY.md) before exposing the server publicly.
 
 The [surface section tracker](docs/surface-tracker.md) is the next ground-movement
 foundation: independent reservations and occupancy with aircraft-length clearance.
-It has a headless intersection exercise; it is not yet wired into live traffic.
+It has a headless intersection exercise and an opt-in PDX mapped preview with
+concurrent ground movement. See its documentation for the run command; Particle
+trials still use the previously validated coarse surface model.
 
 See the [vision](docs/vision.md), [target architecture](docs/architecture.md), [roadmap](docs/roadmap.md), [current implementation](docs/current-implementation.md), and [foundation audit](docs/foundation-audit.md). The first three describe intended capabilities, not claims of current functionality.
 

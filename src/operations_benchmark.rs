@@ -111,6 +111,10 @@ where
     Observed: Future<Output = anyhow::Result<()>>,
 {
     anyhow::ensure!(
+        scenario.surface.is_none(),
+        "segmented scenarios require scripted validation before model benchmarking"
+    );
+    anyhow::ensure!(
         until <= 10_000 && (1..=100).contains(&max_calls) && scenario.flights.len() <= 32,
         "benchmark limits: horizon <= 10000, calls 1..=100, flights <= 32"
     );

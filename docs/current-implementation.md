@@ -8,8 +8,10 @@ names without engine edits. Legacy synthetic/arrival demos remain bundled fixtur
 The standalone [surface section tracker](surface-tracker.md) now supports
 per-section reservations and occupancy, OpenAP aircraft dimensions, atomic
 conflict rejection, and trailing-clearance release. Its configured intersection
-exercise and tests run headlessly. Live operations still use the coarse shared
-surface reservation; mapped route segmentation and integration are next.
+exercise and tests run headlessly. The opt-in `kpdx-segmented-flight.json` map
+configuration derives shared spatial sections from the actual routes and enforces
+them during scripted movement, including concurrent taxiing and replayable claim
+changes. Live Particle operations still use the coarse shared surface reservation.
 
 This document records existing functionality. See [vision](vision.md), [target architecture](architecture.md), and [roadmap](roadmap.md) for intended direction.
 

@@ -127,11 +127,32 @@ pub(crate) fn frames(
             .map(|a| format!("{}: {}", a.observation.callsign, a.inferred_phase))
             .collect::<Vec<_>>()
             .join(" · ");
-        frames.push(json!({"tick":tick,"mode":"operations_map","generation":0,"playing":tick<finished.tick(),
+        let surface_cells: Vec<Value> = geometry
+            .config
+            .surface
+            .as_ref()
+            .map(|config| {
+                sim.state()
+                    .surface_claims()
+                    .into_iter()
+                    .filter_map(|(id, claim)| {
+                        let owner = claim.occupied_by?;
+                        Some(json!({"id":id,"owner":owner,"bounds":config.bounds(&id)?}))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut resource_state = serde_json::to_value(sim.state())?;
+        if geometry.config.surface.is_some() {
+            // The journal retains full section evidence; avoid duplicating long
+            // forward reservations into every map frame.
+            resource_state.as_object_mut().unwrap().remove("surface");
+        }
+        frames.push(json!({"surface_cells":surface_cells,"segmented_surface":geometry.config.surface.is_some(),"tick":tick,"mode":"operations_map","generation":0,"playing":tick<finished.tick(),
             "aircraft":aircraft,"transmissions":messages.iter().rev().take(12).collect::<Vec<_>>(),"cockpit_transmissions":[],
             "runway_occupancy":sim.state().runway_owner().unwrap_or("Available"),
             "status":format!("{label} · {phases}{}", if blocked.is_empty() {String::new()} else {format!(" · {}",blocked.join(" · "))}),"map_playback":{"start_tick":start_tick,"end_tick":finished.tick(),"step":geometry.config.seconds_per_frame,"frame_ms":geometry.config.frame_ms,"label":label,"complete":finished.state().complete()},
-            "resource_state":sim.state(),"held_requests":holds,"blocked_clearances":blocked}));
+            "resource_state":resource_state,"held_requests":holds,"blocked_clearances":blocked}));
     }
     Ok(frames)
 }
