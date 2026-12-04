@@ -8,6 +8,7 @@ pub mod operations;
 pub mod operations_benchmark;
 pub mod operations_controller;
 pub mod osm;
+pub mod surface;
 pub mod topology;
 
 pub mod air_route;

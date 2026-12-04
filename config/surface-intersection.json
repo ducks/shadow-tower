@@ -1,0 +1,38 @@
+{
+  "sections": [
+    {"id": "west", "clearance_width_m": 60},
+    {"id": "south", "clearance_width_m": 60},
+    {"id": "intersection", "clearance_width_m": 60},
+    {"id": "east", "clearance_width_m": 60},
+    {"id": "north", "clearance_width_m": 60}
+  ],
+  "aircraft": [
+    {"id": "A", "aircraft_type": "a320", "margin_m": 2, "route": [
+      {"section": "west", "length_m": 100},
+      {"section": "intersection", "length_m": 50},
+      {"section": "east", "length_m": 100}
+    ]},
+    {"id": "B", "aircraft_type": "a320", "margin_m": 2, "route": [
+      {"section": "south", "length_m": 100},
+      {"section": "intersection", "length_m": 50},
+      {"section": "north", "length_m": 100}
+    ]}
+  ],
+  "actions": [
+    {"kind": "advance", "aircraft": "A", "progress_m": 50},
+    {"kind": "advance", "aircraft": "B", "progress_m": 50},
+    {"kind": "reserve", "aircraft": "A", "progress_m": 180},
+    {"kind": "reserve", "aircraft": "B", "progress_m": 180, "blocked": true},
+    {"kind": "advance", "aircraft": "A", "progress_m": 150},
+    {"kind": "reserve", "aircraft": "B", "progress_m": 180, "blocked": true},
+    {"kind": "advance", "aircraft": "A", "progress_m": 180},
+    {"kind": "reserve", "aircraft": "B", "progress_m": 180},
+    {"kind": "advance", "aircraft": "B", "progress_m": 180},
+    {"kind": "reserve", "aircraft": "A", "progress_m": 280},
+    {"kind": "advance", "aircraft": "A", "progress_m": 280},
+    {"kind": "finish", "aircraft": "A"},
+    {"kind": "reserve", "aircraft": "B", "progress_m": 280},
+    {"kind": "advance", "aircraft": "B", "progress_m": 280},
+    {"kind": "finish", "aircraft": "B"}
+  ]
+}

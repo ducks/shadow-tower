@@ -5,6 +5,12 @@ names without engine edits. Legacy synthetic/arrival demos remain bundled fixtur
 
 # Current implementation
 
+The standalone [surface section tracker](surface-tracker.md) now supports
+per-section reservations and occupancy, OpenAP aircraft dimensions, atomic
+conflict rejection, and trailing-clearance release. Its configured intersection
+exercise and tests run headlessly. Live operations still use the coarse shared
+surface reservation; mapped route segmentation and integration are next.
+
 This document records existing functionality. See [vision](vision.md), [target architecture](architecture.md), and [roadmap](roadmap.md) for intended direction.
 
 Shadow Tower is one Rust process. Domain structures in `domain` describe observations, inferred aircraft state, airport geometry, transmissions, and snapshots; they do not depend on the web framework or a provider. `opensky` and `schedule` isolate external data, and `traffic` maintains tracks and derives simple phase changes. Observations are retained as observations, not changed by fictional radio.
