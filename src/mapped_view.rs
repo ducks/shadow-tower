@@ -21,6 +21,21 @@ struct Seek {
     #[serde(default)]
     tick: Option<usize>,
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GraphQuery {
+    #[serde(default)]
+    full: bool,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ClearanceQuery {
+    flight_id: String,
+    #[serde(default)]
+    before_clearances: bool,
+    permission: shadow_tower::operations::Permission,
+    tick: Option<u64>,
+}
 pub fn geometry() -> anyhow::Result<Geometry> {
     Geometry::load(Path::new(
         &std::env::var("SHADOW_MAP_CONFIG")
@@ -108,16 +123,11 @@ pub(crate) fn frames(
             .iter()
             .filter_map(|(id, flight)| {
                 let permission = flight.pending_permission(tick)?;
-                match sim.propose::<AirportModel>(
-                    tick,
-                    shadow_tower::operations::Action::Clear {
-                        flight_id: id.clone(),
-                        permission,
-                    },
-                ) {
-                    Err(shadow_sim_core::Error::Domain(
-                        shadow_tower::operations::Rejection::ResourceBusy { resource, owner },
-                    )) => Some(format!("{id} waits: {resource} owned by {owner}")),
+                let assessment = sim.state().assess_clearance(tick, id, permission);
+                match assessment.rejection {
+                    Some(shadow_tower::operations::Rejection::ResourceBusy { .. }) => {
+                        Some(assessment.explanation)
+                    }
                     _ => None,
                 }
             })
@@ -183,6 +193,10 @@ pub fn router() -> anyhow::Result<Router> {
     }
     .render()?;
     let scenario = geometry.scenario.clone();
+    let graph_state = State::from_scenario(&scenario).map_err(|e| anyhow::anyhow!("{e:?}"))?;
+    let graph_summary = serde_json::to_value(graph_state.airport_graph().summary())?;
+    let full_graph = serde_json::to_value(graph_state.airport_graph())?;
+    let query_journal = Arc::new(journal.clone());
     Ok(Router::new()
         .route(
             "/",
@@ -203,6 +217,22 @@ pub fn router() -> anyhow::Result<Router> {
                 }
             }),
         )
+        .route("/operations/graph",get(move |Query(query):Query<GraphQuery>| {
+            let graph=if query.full { full_graph.clone() } else {graph_summary.clone()};
+            async move {Json(graph)}
+        }))
+        .route("/operations/clearance",get(move |Query(query):Query<ClearanceQuery>| {
+            let journal=query_journal.clone();
+            async move {
+                let tick=query.tick.unwrap_or(start_tick as u64);
+                tokio::task::spawn_blocking(move || {
+                    let sim=if query.before_clearances { journal.replay_before_clearances(tick) } else {journal.replay_at(tick)}.map_err(|e|(axum::http::StatusCode::BAD_REQUEST,e.to_string()))?;
+                    let mut value=serde_json::to_value(sim.state().assess_clearance(tick,&query.flight_id,query.permission)).expect("serializable assessment");
+                    value["query_point"]=json!(if query.before_clearances {"before_clearances"} else {"after_recorded_actions"});
+                    Ok::<_,(axum::http::StatusCode,String)>(Json(value))
+                }).await.map_err(|_|(axum::http::StatusCode::INTERNAL_SERVER_ERROR,"clearance query failed".into()))?
+            }
+        }))
         .route(
             "/operations/scenario",
             get(move || {

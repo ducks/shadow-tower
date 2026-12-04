@@ -335,6 +335,30 @@ mod tests {
         for attempt in &journal.attempts {
             if let shadow_tower::operations::Attempt::Accepted { record } = attempt {
                 sim = sim.replay::<AirportModel>(record).unwrap();
+                if record.action == Action::Advance && [0, 67, 438].contains(&record.tick) {
+                    let before = sim.state().clone();
+                    let permission = if record.tick == 0 {
+                        Permission::Pushback
+                    } else {
+                        Permission::TaxiOut
+                    };
+                    let report = sim
+                        .state()
+                        .assess_clearance(record.tick, "FLIGHT_A", permission);
+                    assert_eq!(report.allowed, record.tick != 67);
+                    assert_eq!(sim.state(), &before);
+                    if record.tick == 67 {
+                        assert!(report.explanation.contains("FLIGHT_B"));
+                        assert!(report
+                            .blockers
+                            .iter()
+                            .any(|b| b.owner == "FLIGHT_B" && !b.reserved_sections.is_empty()));
+                    }
+                    if record.tick == 0 {
+                        assert!(report.downstream_relationships.iter().any(|r|r.other_movement=="FLIGHT_B/taxi_out" && r.kind==shadow_tower::operations_graph::RelationKind::CommonClearancePoint));
+                    }
+                }
+
                 if sim
                     .state()
                     .flights()

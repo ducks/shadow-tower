@@ -12,6 +12,9 @@ exercise and tests run headlessly. The opt-in `kpdx-segmented-flight.json` map
 configuration derives shared spatial sections from the actual routes and enforces
 them during scripted movement, including concurrent taxiing and replayable claim
 changes. Live Particle operations still use the coarse shared surface reservation.
+The [operational graph](operational-graph.md) derives route relationships and
+clearance endpoints from those plans. Its pure assessment query powers scripted
+preflight and map blockage explanations, with read-only graph/history endpoints.
 
 This document records existing functionality. See [vision](vision.md), [target architecture](architecture.md), and [roadmap](roadmap.md) for intended direction.
 

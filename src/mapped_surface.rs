@@ -199,7 +199,19 @@ impl Config {
             }
             spans.extend(merged.into_iter().map(|(a, b)| (id.clone(), a, b)));
         }
-        Ok(Route { spans, stages })
+        let position = |o: &Observation| shadow_tower::ground::Position {
+            latitude_deg: o.latitude,
+            longitude_deg: o.longitude,
+        };
+        Ok(Route {
+            spans,
+            stages,
+            anchors: vec![
+                position(&tracks[0].frames[0]),
+                position(tracks[0].frames.last().unwrap()),
+                position(tracks[1].frames.last().unwrap()),
+            ],
+        })
     }
 }
 

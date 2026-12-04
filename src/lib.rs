@@ -7,6 +7,7 @@ pub mod ground;
 pub mod operations;
 pub mod operations_benchmark;
 pub mod operations_controller;
+pub mod operations_graph;
 pub mod operations_surface;
 pub mod osm;
 pub mod surface;

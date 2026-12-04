@@ -62,8 +62,10 @@ The initial mapped adapter uses conservative spatial cells (see below). A future
 airport adapter can use named sections and explicit junction conflict areas,
 preserving source provenance and stable IDs.
 The existing topology has node IDs but does not yet define these occupancy areas.
-Scripted mapped movement and replay now use the section model; controller
-observations and Particle trials are the next validation step.
+Scripted mapped movement and replay use the section model. The
+[operational graph](operational-graph.md) now connects clearance points and shared
+resources and supplies read-only conflict explanations. Particle observations
+and policy trials remain the next validation step.
 
 This tracker provides mutual exclusion, not deadlock avoidance. Opposing planes
 can safely block each other; a controller needs enough lookahead and a clear

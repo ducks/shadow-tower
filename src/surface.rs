@@ -375,13 +375,7 @@ impl Aircraft {
     }
 
     fn swept(&self, from: f64, to: f64) -> BTreeSet<String> {
-        let low = from - self.half_extent_m;
-        let high = to + self.half_extent_m;
-        self.spans
-            .iter()
-            .filter(|(_, start, end)| *start <= high && *end >= low)
-            .map(|(id, _, _)| id.clone())
-            .collect()
+        covered_sections(&self.spans, from, to, self.half_extent_m)
     }
 }
 
@@ -397,3 +391,19 @@ impl std::fmt::Display for Busy {
     }
 }
 impl std::error::Error for Busy {}
+
+/// Shared interval query for movement enforcement and operational relationships.
+pub(crate) fn covered_sections(
+    spans: &[(String, f64, f64)],
+    from: f64,
+    to: f64,
+    half_extent_m: f64,
+) -> BTreeSet<String> {
+    let low = from - half_extent_m;
+    let high = to + half_extent_m;
+    spans
+        .iter()
+        .filter(|(_, start, end)| *start <= high && *end >= low)
+        .map(|(id, _, _)| id.clone())
+        .collect()
+}

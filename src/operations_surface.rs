@@ -9,6 +9,9 @@ use std::{collections::BTreeMap, sync::Arc};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Route {
+    /// Optional physical start, intermediate clearance/exit point, and endpoint.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub anchors: Vec<crate::ground::Position>,
     pub spans: Vec<(String, f64, f64)>,
     /// Cumulative route distance at each one-second frame, for the two stages.
     pub stages: Vec<Vec<f64>>,
@@ -26,6 +29,42 @@ pub struct Plan {
     pub margin_m: f64,
     pub sections: Vec<Section>,
     pub flights: BTreeMap<String, Paths>,
+}
+impl Plan {
+    /// The exact swept resource set at a valid clearance boundary. This is
+    /// shared with the relationship graph; it includes both aircraft extents.
+    pub(crate) fn required_sections(
+        &self,
+        id: &str,
+        permission: Permission,
+    ) -> std::collections::BTreeSet<String> {
+        let paths = &self.flights[id];
+        let (route, from, to) = match permission {
+            Permission::Pushback => (
+                &paths.departure,
+                0.0,
+                *paths.departure.stages[0].last().unwrap(),
+            ),
+            Permission::TaxiOut => (
+                &paths.departure,
+                *paths.departure.stages[0].last().unwrap(),
+                *paths.departure.stages[1].last().unwrap(),
+            ),
+            Permission::Land => (&paths.arrival, 0.0, 0.0),
+            Permission::TaxiIn => (
+                &paths.arrival,
+                0.0,
+                *paths.arrival.stages[1].last().unwrap(),
+            ),
+            Permission::Takeoff => return Default::default(),
+        };
+        crate::surface::covered_sections(
+            &route.spans,
+            from,
+            to,
+            self.dimensions.length_m / 2.0 + self.margin_m,
+        )
+    }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Runtime {
@@ -67,6 +106,15 @@ impl Runtime {
                     (&paths.departure, [d.pushback, d.taxi_out]),
                     (&paths.arrival, [d.runway_exit, d.taxi_in]),
                 ] {
+                    anyhow::ensure!(
+                        route.anchors.is_empty()
+                            || (route.anchors.len() == 3
+                                && route.anchors.iter().all(|p| p.latitude_deg.is_finite()
+                                    && p.longitude_deg.is_finite()
+                                    && p.latitude_deg.abs() <= 90.0
+                                    && p.longitude_deg.abs() <= 180.0)),
+                        "invalid route anchors"
+                    );
                     anyhow::ensure!(route.stages.len() == 2, "expected two surface stages");
                     let mut previous = 0.0;
                     for (samples, duration) in route.stages.iter().zip(durations) {

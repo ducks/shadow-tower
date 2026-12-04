@@ -3,7 +3,10 @@
 //! Neither models airborne separation or real aircraft dynamics.
 use serde::{Deserialize, Serialize};
 use shadow_sim_core::{Model, Record, ResourceError, Resources, Simulation, Tick};
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -97,6 +100,8 @@ impl Flight {
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct State {
+    #[serde(skip)]
+    graph: Arc<crate::operations_graph::Graph>,
     #[serde(skip_serializing_if = "Option::is_none")]
     surface: Option<crate::operations_surface::Runtime>,
     runway: String,
@@ -240,13 +245,131 @@ impl State {
             .as_ref()
             .map(|plan| crate::operations_surface::Runtime::new(plan, &flights))
             .transpose()?;
+        let graph = Arc::new(crate::operations_graph::Graph::build(scenario));
         Ok(Self {
+            graph,
             surface,
             runway,
             resources,
             flights,
         })
     }
+    pub fn airport_graph(&self) -> &crate::operations_graph::Graph {
+        &self.graph
+    }
+
+    /// Read-only explanation. A positive answer is not a reservation; the
+    /// eventual clearance is always validated again against current state.
+    pub fn assess_clearance(
+        &self,
+        tick: Tick,
+        id: &str,
+        permission: Permission,
+    ) -> crate::operations_graph::Assessment {
+        use crate::operations_graph::{
+            movement_id, permission_name, Assessment, Blocker, MovementSummary,
+        };
+        let rejection = AirportModel::transition(
+            self,
+            tick,
+            &Action::Clear {
+                flight_id: id.into(),
+                permission,
+            },
+        )
+        .err();
+        let movement = self.graph.movements.get(&movement_id(id, permission));
+        let claims = self.surface_claims();
+        let mut blockers = BTreeMap::<String, Blocker>::new();
+        if rejection.is_none() || matches!(rejection, Some(Rejection::ResourceBusy { .. })) {
+            if let Some(movement) = movement {
+                for resource in &movement.requires {
+                    let owner = claims
+                        .get(resource)
+                        .and_then(|c| c.reserved_by.as_deref())
+                        .or_else(|| self.resources.owner(resource).ok().flatten());
+                    if let Some(owner) = owner.filter(|owner| *owner != id) {
+                        let blocker = blockers.entry(owner.into()).or_insert_with(|| Blocker {
+                            owner: owner.into(),
+                            occupied_section_count: 0,
+                            reserved_section_count: 0,
+                            occupied_sections: vec![],
+                            reserved_sections: vec![],
+                            other_resources: vec![],
+                        });
+                        if let Some(claim) = claims.get(resource) {
+                            if claim.occupied_by.is_some() {
+                                blocker.occupied_sections.push(resource.clone());
+                            } else {
+                                blocker.reserved_sections.push(resource.clone());
+                            }
+                        } else {
+                            blocker.other_resources.push(resource.clone());
+                        }
+                    }
+                }
+            }
+        }
+        for blocker in blockers.values_mut() {
+            blocker.occupied_section_count = blocker.occupied_sections.len();
+            blocker.reserved_section_count = blocker.reserved_sections.len();
+            blocker.occupied_sections.truncate(6);
+            blocker.reserved_sections.truncate(6);
+        }
+        let allowed = rejection.is_none();
+        let explanation = if allowed {
+            format!("{id}: {} is permitted by the current engine rules; route relationships describe potential future contention.",permission_name(permission))
+        } else if !blockers.is_empty() {
+            format!(
+                "{id}: {} is blocked: {}.",
+                permission_name(permission),
+                blockers
+                    .values()
+                    .map(|b| format!(
+                        "{} holds {} occupied ground sections, {} reserved ground sections and {}",
+                        b.owner,
+                        b.occupied_section_count,
+                        b.reserved_section_count,
+                        if b.other_resources.is_empty() {
+                            "no other required resources".into()
+                        } else {
+                            b.other_resources.join(", ")
+                        }
+                    ))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            )
+        } else {
+            format!(
+                "{id}: {} is not permitted: {:?}.",
+                permission_name(permission),
+                rejection.as_ref().unwrap()
+            )
+        };
+        let downstream = movement
+            .and_then(|m| m.next_movement.as_ref())
+            .and_then(|id| self.graph.movements.get(id));
+        Assessment {
+            tick,
+            flight_id: id.into(),
+            permission,
+            allowed,
+            rejection,
+            movement: movement.map(MovementSummary::from),
+            blockers: blockers.into_values().collect(),
+            relationships: movement
+                .and_then(|m| self.graph.relationships.get(&m.id))
+                .cloned()
+                .unwrap_or_default(),
+            downstream: downstream.map(MovementSummary::from),
+            downstream_relationships: downstream
+                .and_then(|m| self.graph.relationships.get(&m.id))
+                .cloned()
+                .unwrap_or_default(),
+            explanation,
+        }
+    }
+
     pub fn surface_claims(&self) -> BTreeMap<String, crate::surface::Claim> {
         self.surface
             .as_ref()
@@ -557,6 +680,54 @@ pub struct Journal {
     pub attempts: Vec<Attempt>,
 }
 impl Journal {
+    /// Query a recorded prefix. Later records are not checked here; readers
+    /// accepting external journals should validate the full replay once first.
+    pub fn replay_at(&self, tick: Tick) -> anyhow::Result<Simulation<State>> {
+        self.replay_point(tick, false)
+    }
+    /// Inspect the decision point after movement but before the first clearance
+    /// attempt at this tick. This does not undo earlier ticks' clearances.
+    pub fn replay_before_clearances(&self, tick: Tick) -> anyhow::Result<Simulation<State>> {
+        self.replay_point(tick, true)
+    }
+    fn replay_point(
+        &self,
+        tick: Tick,
+        before_clearances: bool,
+    ) -> anyhow::Result<Simulation<State>> {
+        let at = |attempt: &Attempt| match attempt {
+            Attempt::Accepted { record } => record.tick,
+            Attempt::Held { tick, .. } => *tick,
+        };
+        anyhow::ensure!(
+            tick <= self.attempts.last().map(at).unwrap_or(0),
+            "tick exceeds recorded journal"
+        );
+        let prefix = Self {
+            version: self.version,
+            scenario: self.scenario.clone(),
+            attempts: self
+                .attempts
+                .iter()
+                .take_while(|a| {
+                    if at(a) > tick {
+                        return false;
+                    }
+                    let action = match a {
+                        Attempt::Accepted { record } => &record.action,
+                        Attempt::Held { action, .. } => action,
+                    };
+                    !(before_clearances && at(a) == tick && matches!(action, Action::Clear { .. }))
+                })
+                .cloned()
+                .collect(),
+        };
+        let sim = prefix.replay()?;
+        Ok(sim
+            .propose::<AirportModel>(tick, Action::Advance)
+            .map_err(|e| anyhow::anyhow!("cannot query state: {e:?}"))?
+            .0)
+    }
     pub fn replay(&self) -> anyhow::Result<Simulation<State>> {
         anyhow::ensure!(self.version == 1, "unsupported airport journal version");
         let mut sim = Simulation::new(
@@ -648,6 +819,18 @@ fn run_policy(
             })
             .collect();
         for action in requests {
+            if skip_busy {
+                if let Action::Clear {
+                    flight_id,
+                    permission,
+                } = &action
+                {
+                    let assessment = sim.state().assess_clearance(tick, flight_id, *permission);
+                    if matches!(assessment.rejection, Some(Rejection::ResourceBusy { .. })) {
+                        continue;
+                    }
+                }
+            }
             match sim.propose::<AirportModel>(tick, action.clone()) {
                 Ok((next, record)) => {
                     journal.attempts.push(Attempt::Accepted { record });
