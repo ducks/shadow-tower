@@ -307,6 +307,11 @@ For two aircraft on the airport map, run
 This plays a verified schedule along C12/C14 routes. To generate and load agent
 decisions using the route-derived timings, see [mapped playback](docs/two-flight-schedule.md#two-flights-on-the-airport-map).
 
+For fresh multi-flight decisions on the map, configure the model provider and use
+`SHADOW_TELEMETRY=operations-live SHADOW_LISTEN=127.0.0.1:8099 SHADOW_MAP_RUN_DIR=/tmp/shadow-live-001 target/debug/shadow-tower`.
+This starts one bounded paid run shared by all viewers. The output directory must
+be new. See [live controller behavior and evidence](docs/two-flight-schedule.md#live-two-flight-controller).
+
 ## Development
 
 ```sh

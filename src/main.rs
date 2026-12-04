@@ -9,6 +9,7 @@ mod domain;
 mod flight_plan;
 mod kernel;
 mod landing;
+mod live_operations;
 mod mapped_operations;
 mod mapped_view;
 mod opensky;
@@ -42,7 +43,10 @@ async fn main() -> anyhow::Result<()> {
         serde_json::to_writer_pretty(file, &geometry.scenario)?;
         return Ok(());
     }
-    let router = if std::env::var("SHADOW_TELEMETRY").as_deref() == Ok("operations-map") {
+    let listener = tokio::net::TcpListener::bind(addr).await?;
+    let router = if std::env::var("SHADOW_TELEMETRY").as_deref() == Ok("operations-live") {
+        live_operations::router()?
+    } else if std::env::var("SHADOW_TELEMETRY").as_deref() == Ok("operations-map") {
         mapped_view::router()?
     } else if std::env::var("SHADOW_TELEMETRY").as_deref() == Ok("operations") {
         operations_view::router()?
@@ -53,7 +57,6 @@ async fn main() -> anyhow::Result<()> {
         let app = server::App::new(airport_package::Package::from_env()?, data).await?;
         server::router(app)
     };
-    let listener = tokio::net::TcpListener::bind(addr).await?;
     println!(
         "Shadow Tower: http://{} · simulated, not for aviation",
         listener.local_addr()?

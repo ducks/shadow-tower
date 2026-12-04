@@ -27,7 +27,11 @@ pub fn geometry() -> anyhow::Result<Geometry> {
             .unwrap_or_else(|_| "config/kpdx-multi-flight.json".into()),
     ))
 }
-fn frames(geometry: &Geometry, journal: &Journal, label: &str) -> anyhow::Result<Vec<Value>> {
+pub(crate) fn frames(
+    geometry: &Geometry,
+    journal: &Journal,
+    label: &str,
+) -> anyhow::Result<Vec<Value>> {
     anyhow::ensure!(
         journal.scenario == geometry.scenario,
         "journal does not match mapped routes and derived timings"

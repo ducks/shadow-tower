@@ -212,3 +212,9 @@ The map accepts verified journals with geometry-derived timings and displays
 resource blockers. This is recorded playback; live multi-flight agent jobs,
 airborne holding patterns, segment-level ground occupancy and public deployment
 remain separate increments.
+
+Local `operations-live` now runs one bounded agent schedule against mapped
+movement, with a server-owned clock and checkpoint-before-publication. Its first
+Particle run parked both aircraft and matched the resource-aware baseline. The
+public deployment is unchanged; physical holding patterns, segment occupancy,
+separation and broader strategy evaluation remain future work.

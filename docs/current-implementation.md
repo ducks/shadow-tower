@@ -355,3 +355,15 @@ run using those durations can be loaded with `SHADOW_MAP_JOURNAL`. This is recor
 agent or scripted playback, not live multi-flight model orchestration or a public
 deployment. Airborne waiting still freezes at the circuit endpoint; shared ground
 ownership is a single surface resource. See [mapped playback](two-flight-schedule.md#two-flights-on-the-airport-map).
+
+
+### Live multi-flight decisions on the local map
+
+`operations-live` adds a single server-owned controller run over the mapped
+scenario, using the benchmark's unchanged prompt and validation. The clock pauses
+for model replies and paces movement between decisions. The server publishes
+committed checkpoints to all viewers; reads cannot create jobs or seek the live
+clock. Unique run directories, atomic synced checkpoints and bounded calls keep
+run identity and evidence explicit. Provider/validation/storage failures stop
+incomplete without fallback. Completed artifacts can be loaded in the recorded
+map for review. This local mode has not replaced the public single-flight service.

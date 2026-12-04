@@ -55,7 +55,7 @@ pub fn metrics(sim: &Simulation<State>, journal: &Journal) -> Metrics {
     }
     result
 }
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Exchange {
     pub observation: Value,
     pub reply: Option<String>,
@@ -83,11 +83,32 @@ pub async fn run<F, Fut>(
     scenario: Scenario,
     until: u64,
     max_calls: usize,
-    mut decide: F,
+    decide: F,
 ) -> anyhow::Result<Benchmark>
 where
     F: FnMut(Value) -> Fut,
     Fut: Future<Output = anyhow::Result<String>>,
+{
+    run_observed(scenario, until, max_calls, decide, |_, _, _| async {
+        Ok(())
+    })
+    .await
+}
+
+/// The observer must persist before publishing. Its failure stops further actions
+/// and model calls. Observations are owned snapshots, never mutable engine state.
+pub async fn run_observed<F, Fut, O, Observed>(
+    scenario: Scenario,
+    until: u64,
+    max_calls: usize,
+    mut decide: F,
+    mut observe: O,
+) -> anyhow::Result<Benchmark>
+where
+    F: FnMut(Value) -> Fut,
+    Fut: Future<Output = anyhow::Result<String>>,
+    O: FnMut(Journal, Vec<Exchange>, &'static str) -> Observed,
+    Observed: Future<Output = anyhow::Result<()>>,
 {
     anyhow::ensure!(
         until <= 10_000 && (1..=100).contains(&max_calls) && scenario.flights.len() <= 32,
@@ -111,6 +132,7 @@ where
             .map_err(|e| anyhow::anyhow!("advance: {e:?}"))?;
         journal.attempts.push(Attempt::Accepted { record });
         sim = next;
+        observe(journal.clone(), exchanges.clone(), "advancing").await?;
         if sim.state().complete() {
             break "complete";
         }
@@ -131,6 +153,7 @@ where
             }
             let observation = json!({"tick":tick,"horizon":until,"state":sim.state(),"pending_requests":requests,
                 "previous_attempts":journal.attempts.iter().rev().take(12).collect::<Vec<_>>()});
+            observe(journal.clone(), exchanges.clone(), "awaiting_model").await?;
             let response = decide(observation.clone()).await;
             let mut exchange = Exchange {
                 observation,
@@ -185,6 +208,7 @@ where
                 }
             }
         }
+        observe(journal.clone(), exchanges.clone(), "decisions_applied").await?;
         if sim.state().complete() {
             break "complete";
         }

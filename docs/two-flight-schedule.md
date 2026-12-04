@@ -304,3 +304,66 @@ simulation state and makes no model calls. A `.gif.json` sidecar records capture
 settings and the journal. Existing GIFs are not overwritten. Browser and temporary
 PNG files are cleaned up afterward. These are visual review artifacts, not a
 replacement for the movement and ownership tests.
+
+## Live two-flight controller
+
+`operations-live` runs one server-owned schedule and makes fresh model decisions
+at its permission boundaries. It uses the benchmark's unchanged instruction,
+request validation, provider transport and resource engine. Viewers poll the
+current shared state; opening another browser does not create a flight or model
+job. There are no viewer controls for resetting the live run or seeking its clock.
+
+Configure the provider environment, build the binary, then use a new directory:
+
+```sh
+cargo build --bin shadow-tower --locked
+SHADOW_TELEMETRY=operations-live SHADOW_LISTEN=127.0.0.1:8099 \
+  SHADOW_MAP_RUN_DIR=/tmp/shadow-live-run-001 SHADOW_MAP_MAX_CALLS=24 \
+  target/debug/shadow-tower
+```
+
+The run directory's parent must exist; the run directory itself must not. Existing
+directories refuse startup, preventing accidental restart/reuse of a paid run.
+`SHADOW_MAP_JOURNAL` must be unset. The listener binds before a controller worker
+starts. A run starts once on server startup, regardless of viewers. It stops at
+completion, the configured horizon or call budget, invalid/provider output, or
+checkpoint failure. It does not loop, fall back, or automatically retry calls.
+A stopped process does not automatically resume: its saved evidence remains for
+inspection/replay. Start a new run explicitly with a new directory.
+
+The server paces movement using the map configuration (normally 4×). Logical time
+pauses at model decision points while a response is pending. A phase label shows
+when it is waiting on the model, moving, complete or stopped. The browser's shared
+clock is not independently playable. The existing recorded mode and GIF capture
+remain available for reviewing the resulting journal afterward.
+
+Before publishing a new checkpoint, the worker writes a temporary file, syncs it,
+atomically replaces `checkpoint.json`, and syncs the directory. An observer failure
+prevents further controller calls. During movement, deterministic frames are
+sampled between saved event boundaries; the journal endpoint may already contain
+the next persisted movement boundary while the display catches up. No future
+controller decision is requested before that animation reaches the boundary.
+The full state, observations, replies and bounded provider bodies are retained;
+credentials are excluded.
+
+At normal termination `checkpoint.json` contains the full benchmark artifact,
+including both baselines, agent journal and provider evidence. Load that file in
+`operations-map` using `SHADOW_MAP_JOURNAL` to review it. Intermediate checkpoints
+contain `agent_journal`, `exchanges` and provider evidence at the top level;
+extract `agent_journal` or use `GET /operations/journal` for standalone replay.
+The last successfully committed file remains available after storage failure.
+
+Offline verification:
+
+```sh
+cargo test --workspace --locked
+cargo build --bin shadow-tower --example airport_schedule --example airport_agent --locked
+python3 tests/mock_live_operations.py
+python3 tests/mock_operations_agent.py
+```
+
+The live checks cover full completion and exact journal replay, frozen time while
+waiting for a provider, multiple viewers, denied write controls, call caps,
+HTTP/invalid-response failures, failed checkpoint publication, and refusal to
+reuse an existing run directory. This is still the coarse shared-surface model
+with assigned routes and paused airborne waits, not a physical separation model.

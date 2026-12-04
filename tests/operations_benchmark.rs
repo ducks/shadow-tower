@@ -89,3 +89,37 @@ fn stronger_baseline_skips_conflicts_and_suite_retains_impossible_case() {
         assert_eq!(journal.replay().unwrap(), aware);
     }
 }
+
+#[tokio::test]
+async fn observer_failure_prevents_calls_and_preserves_valid_checkpoints() {
+    use shadow_tower::operations_benchmark::run_observed;
+    use std::sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    };
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counter = calls.clone();
+    let result = run_observed(
+        scenario(),
+        1000,
+        24,
+        move |_| {
+            counter.fetch_add(1, Ordering::SeqCst);
+            async { Ok("{}".into()) }
+        },
+        |journal, _, _| async move {
+            journal.replay()?;
+            anyhow::bail!("disk full")
+        },
+    )
+    .await;
+    assert!(result.is_err());
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    let seen = Arc::new(AtomicUsize::new(0));
+    let counter = seen.clone();
+    let result=run_observed(scenario(),1000,24,|input|async move{
+        Ok(json!({"order":(0..input["pending_requests"].as_array().unwrap().len()).collect::<Vec<_>>(),"reason":"test"}).to_string())
+    },move|journal,_,_|{counter.fetch_add(1,Ordering::SeqCst);async move{journal.replay()?;Ok(())}}).await.unwrap();
+    assert!(result.agent.complete);
+    assert!(seen.load(Ordering::SeqCst) > result.exchanges.len());
+}

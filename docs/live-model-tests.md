@@ -239,3 +239,30 @@ calls occur during browser playback.
 Full evidence: `~/.local/share/shadow-tower/benchmarks/mapped-particle-20261203.json`.
 See [mapped playback](two-flight-schedule.md#two-flights-on-the-airport-map) for
 commands and current geometric limitations.
+
+## Live mapped controller — 2026-12-04
+
+The first live-map Particle run used the same mapped C12/C14 scenario and unchanged
+benchmark instruction. The server paced movement and requested fresh model replies
+at decision boundaries; browsers observed shared state rather than seeking a
+precomputed agent journal. Movement was accelerated to 300× for this validation
+only (15 simulated seconds per 50 ms). Logical time paused during model requests.
+The normal map configuration remains 4×.
+
+Both aircraft parked at tick **2826**, with **733** resolved wait seconds and
+**zero** blocked requests, matching the resource-aware baseline. Particle used
+**11 calls** within a 24-call cap and 1024-token reply limit. Reported cost was
+**$0.00275882**. All three final journals were independently replayed with the CLI.
+
+Offline tests also exercised the live lifecycle: multiple readers cannot create
+model jobs or seek the shared clock; provider errors, malformed replies and call
+limits stop without fallback; failed checkpoint writes prevent publication and
+further decisions. The baseline CLI/suite passed again after moving its provider
+transport into the shared controller module. Desktop/mobile browser checks passed
+for the live status, aircraft selection, shared clock and absence of replay controls.
+
+The completed validation artifact is
+`~/.local/share/shadow-tower/benchmarks/live-mapped-20261203-smoke/checkpoint.json`
+(the directory name was prepared before the date rolled over). The public
+single-flight deployment was not changed. This remains assigned-route control
+with a shared surface resource and paused airborne waits.

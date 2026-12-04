@@ -107,7 +107,7 @@
     drawTaxiTrace(w,h);
     drawCircuit(w,h);
     const aircraftLabels=[];
-    current.forEach(a=>{const o=a.observation, target=project(o.latitude,o.longitude,w,h), old=positions.get(o.icao24)||target; const p=lastSnapshot?.map_playback?target:[old[0]+(target[0]-old[0])*.035,old[1]+(target[1]-old[1])*.035];positions.set(o.icao24,p);
+    current.forEach(a=>{const o=a.observation, target=project(o.latitude,o.longitude,w,h), old=positions.get(o.icao24)||target; const p=(lastSnapshot?.map_playback||lastSnapshot?.map_live)?target:[old[0]+(target[0]-old[0])*.035,old[1]+(target[1]-old[1])*.035];positions.set(o.icao24,p);
       ctx.strokeStyle='#355a3b';ctx.beginPath();a.trail.forEach(([lat,lon],i)=>{const q=project(lat,lon,w,h);i?ctx.lineTo(...q):ctx.moveTo(...q)});ctx.lineTo(...p);ctx.stroke();
       ctx.save();ctx.translate(...p);ctx.rotate((o.heading_deg ?? 0)*Math.PI/180);ctx.fillStyle=selected===o.icao24?'#e3bb87':'#b5ffb0';ctx.beginPath();if(o.heading_deg==null){ctx.arc(0,0,3,0,Math.PI*2)}else{ctx.moveTo(0,-7);ctx.lineTo(5,5);ctx.lineTo(0,3);ctx.lineTo(-5,5);ctx.closePath()}ctx.fill();ctx.restore();
       ctx.font='10px monospace';const labelWidth=Math.max(65,ctx.measureText(o.callsign).width)+8;
@@ -217,7 +217,8 @@
     if(document.querySelector('#scenario-hint'))text('#scenario-hint',snapshot.openap_available?'Starting a scenario creates a fresh flight.':'OpenAP departure requires SHADOW_OPENAP_DATA_DIR; restart after configuring it.');
     const program=snapshot.broadcast_program, banner=document.querySelector('#broadcast-status');
     if(banner){
-      banner.hidden=!program && !snapshot.map_playback;
+      banner.hidden=!program && !snapshot.map_playback && !snapshot.map_live;
+      if(snapshot.map_live){const live=snapshot.map_live;banner.textContent=`LIVE AGENT · ${live.model} · ${live.phase.replaceAll('_',' ')} · ${live.calls}/${live.max_calls} calls · Shared simulation; clock pauses for controller replies. Airborne waits pause in place.`;}
       if(snapshot.map_playback){const config=snapshot.map_playback;banner.textContent=`${config.label} · ${config.step*1000/config.frame_ms}× playback · Illustrative C12/C14 routes; airborne waits pause in place. ${config.complete?'Both flights complete.':'Schedule incomplete.'}`;}
       if(program){
         const when=t=>new Date(t*1000).toLocaleString();
@@ -233,7 +234,7 @@
      text('#mode',snapshot.mode==='operations_map'?'TWO FLIGHTS':snapshot.mode==='replay_ai'?'RECORDED + AI':snapshot.mode.toUpperCase());text('#track-count',String(current.length).padStart(2,'0'));text('#clock',`T + ${String(Math.floor(displaySeconds/60)).padStart(2,'0')}:${String(displaySeconds%60).padStart(2,'0')}`);text('#radio-status',snapshot.status);
     lastSnapshot=snapshot;renderTraffic();
     if(document.querySelector('#runway-occupancy'))text('#runway-occupancy',snapshot.runway_occupancy||'OCCUPANCY NOT OBSERVED');
-    const source=snapshot.mode==='operations_map'?'Recorded multi-flight schedule on illustrative airport routes. Shared ground surface; no physical separation model.':snapshot.mode.startsWith('replay')?'Recorded positions and inferred phases; simulated radio has no effect on aircraft.':snapshot.mode==='live'?'Live OpenSky observations may be stale; phases are inferred. Schedule matches are tentative.':snapshot.mode==='simulation'?'Simulated flight: heading and altitude instructions affect movement.':snapshot.mode==='departure'?(snapshot.flight_plan?.landing_plan?'Simulated departure, circuit and landing: separate clearances release movement along an illustrative path.':snapshot.trajectory?.kind==='openap'?`Simulated ${snapshot.trajectory.requested_aircraft.toUpperCase()} departure: OpenAP climb, projected along the runway heading.`:'Simulated departure: takeoff follows an AI clearance and pilot readback; the path is scripted.'):'Synthetic positions; phases are simulated.';
+    const source=snapshot.map_live?'Live multi-flight controller decisions on illustrative airport routes. Shared ground surface; no physical separation model.':snapshot.mode==='operations_map'?'Recorded multi-flight schedule on illustrative airport routes. Shared ground surface; no physical separation model.':snapshot.mode.startsWith('replay')?'Recorded positions and inferred phases; simulated radio has no effect on aircraft.':snapshot.mode==='live'?'Live OpenSky observations may be stale; phases are inferred. Schedule matches are tentative.':snapshot.mode==='simulation'?'Simulated flight: heading and altitude instructions affect movement.':snapshot.mode==='departure'?(snapshot.flight_plan?.landing_plan?'Simulated departure, circuit and landing: separate clearances release movement along an illustrative path.':snapshot.trajectory?.kind==='openap'?`Simulated ${snapshot.trajectory.requested_aircraft.toUpperCase()} departure: OpenAP climb, projected along the runway heading.`:'Simulated departure: takeoff follows an AI clearance and pilot readback; the path is scripted.'):'Synthetic positions; phases are simulated.';
     text('#traffic-note',source);
     if(selected){const a=current.find(x=>x.observation.icao24===selected);if(a)showDetail(a);}
     lastSnapshot=snapshot;renderMessages(snapshot,true);
@@ -281,6 +282,18 @@
         } catch(error){paused=true;play.textContent='PLAY';text('#connection',error.message);}
         finally{busy=false;}
       },config.frame_ms);
+    } else if(x.snapshot.map_live) {
+      text('#connection','LIVE AGENT');
+      document.querySelector('.intro p').textContent='Two aircraft share an airport. The controller is making decisions as this run unfolds.';
+      document.querySelector('.sidebar h2').textContent='Clearance decisions';
+      document.querySelector('.sidebar .hint').textContent='Live controller decisions validated by the simulation. No generated audio.';
+      document.querySelector('#audio-toggle').hidden=true;
+      let busy=false;
+      setInterval(async()=>{
+        if(busy)return;busy=true;
+        try{const r=await fetch('/state');if(!r.ok)throw new Error('Live map unavailable');const next=await r.json();update(next.snapshot);text('#connection','LIVE AGENT');}
+        catch(error){text('#connection',error.message);}finally{busy=false;}
+      },250);
     } else {
       const events=new EventSource('/events');events.onopen=()=>text('#connection','CONNECTED');events.onerror=()=>text('#connection','RECONNECTING');events.onmessage=e=>{try{update(JSON.parse(e.data));}catch(err){console.error(err);}};
     }
