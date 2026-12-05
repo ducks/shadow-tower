@@ -20,6 +20,10 @@ pub enum NodeKind {
     ArrivalBoundary,
     GroundSection,
     CoarseSurface,
+    NavigationFix,
+    RunwayThreshold,
+    ProcedureEntry,
+    InstructionTermination,
 }
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Node {
@@ -57,6 +61,9 @@ pub struct Relationship {
 }
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Graph {
+    pub edges: BTreeMap<String, crate::navigation_graph::Edge>,
+    pub published_paths: BTreeMap<String, crate::navigation_graph::PublishedPath>,
+    pub flight_routes: BTreeMap<String, crate::navigation_graph::FlightRoutes>,
     pub version: u8,
     pub nodes: BTreeMap<String, Node>,
     pub movements: BTreeMap<String, Movement>,
@@ -85,6 +92,9 @@ impl From<&Movement> for MovementSummary {
 }
 #[derive(Serialize)]
 pub struct Summary<'a> {
+    pub edges: &'a BTreeMap<String, crate::navigation_graph::Edge>,
+    pub published_paths: &'a BTreeMap<String, crate::navigation_graph::PublishedPath>,
+    pub flight_routes: &'a BTreeMap<String, crate::navigation_graph::FlightRoutes>,
     pub version: u8,
     pub nodes: Vec<&'a Node>,
     pub ground_section_count: usize,
@@ -116,7 +126,10 @@ impl Graph {
     /// Called only after the engine has validated the scenario and surface plan.
     pub(crate) fn build(scenario: &Scenario) -> Self {
         let mut graph = Self {
-            version: 1,
+            version: 2,
+            edges: BTreeMap::new(),
+            published_paths: BTreeMap::new(),
+            flight_routes: BTreeMap::new(),
             nodes: BTreeMap::new(),
             movements: BTreeMap::new(),
             relationships: BTreeMap::new(),
@@ -279,9 +292,16 @@ impl Graph {
             }
             graph.relationships.insert(a.id.clone(), relations);
         }
+        graph.connect_routes(scenario);
         graph
     }
-    fn node(&mut self, id: &str, kind: NodeKind, label: &str, position: Option<Position>) {
+    pub(crate) fn node(
+        &mut self,
+        id: &str,
+        kind: NodeKind,
+        label: &str,
+        position: Option<Position>,
+    ) {
         self.nodes
             .entry(id.into())
             .and_modify(|n| {
@@ -298,6 +318,9 @@ impl Graph {
     }
     pub fn summary(&self) -> Summary<'_> {
         Summary {
+            edges: &self.edges,
+            published_paths: &self.published_paths,
+            flight_routes: &self.flight_routes,
             version: self.version,
             nodes: self
                 .nodes

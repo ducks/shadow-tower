@@ -34,7 +34,7 @@ The importer is intentionally a pinned PDX extract, not a general ARINC decoder.
 
 `config/kpdx-procedure-context.json` opts the existing mapped scenario into route knowledge. Its procedure-context file names a catalog and assigns departure/approach reference intent to each flight. Paths resolve relative to their containing file. Loading validates the catalog, airport, flight coverage, branch kinds and runway compatibility. The resolved context is embedded in the exported scenario and journal, so replay does not depend on a later catalog file.
 
-The graph controller receives a compact `published_routes` observation with flight assignments, leg order, fix positions, restrictions, implementation status and chart notes. Raw records stay in the catalog; they are not sent to the model. No paid run is necessary to inspect or test this. The mapped server exposes the same context at `/operations/routes`; legacy scenarios return JSON `null`.
+The graph controller receives a compact `published_routes` observation with flight assignments, leg order, fix positions, restrictions, implementation status and chart notes. Raw records stay in the catalog; they are not sent to the model. No paid run is necessary to inspect or test this. The mapped server exposes the same context at `/operations/routes`; legacy scenarios return JSON `null`. Selected branches also extend the shared operational graph, and `/operations/traffic?tick=438` reports actual mapped pose separately from reference route intent. See `operational-graph.md`.
 
 ```sh
 SHADOW_TELEMETRY=operations-map \

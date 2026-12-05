@@ -158,7 +158,13 @@ pub(crate) fn frames(
             // forward reservations into every map frame.
             resource_state.as_object_mut().unwrap().remove("surface");
         }
-        frames.push(json!({"surface_cells":surface_cells,"segmented_surface":geometry.config.surface.is_some(),"tick":tick,"mode":"operations_map","generation":0,"playing":tick<finished.tick(),
+        let traffic: Vec<_> = sim
+            .state()
+            .flights()
+            .iter()
+            .map(|(id, f)| geometry.traffic(id, f, tick, sim.state().airport_graph()))
+            .collect();
+        frames.push(json!({"traffic":traffic,"surface_cells":surface_cells,"segmented_surface":geometry.config.surface.is_some(),"tick":tick,"mode":"operations_map","generation":0,"playing":tick<finished.tick(),
             "aircraft":aircraft,"transmissions":messages.iter().rev().take(12).collect::<Vec<_>>(),"cockpit_transmissions":[],
             "runway_occupancy":sim.state().runway_owner().unwrap_or("Available"),
             "status":format!("{label} · {phases}{}", if blocked.is_empty() {String::new()} else {format!(" · {}",blocked.join(" · "))}),"map_playback":{"start_tick":start_tick,"end_tick":finished.tick(),"step":geometry.config.seconds_per_frame,"frame_ms":geometry.config.frame_ms,"label":label,"complete":finished.state().complete()},
@@ -197,6 +203,7 @@ pub fn router() -> anyhow::Result<Router> {
     let graph_summary = serde_json::to_value(graph_state.airport_graph().summary())?;
     let full_graph = serde_json::to_value(graph_state.airport_graph())?;
     let route_context = scenario.procedures.as_ref().map(|p| p.observation());
+    let traffic_frames = frames.clone();
     let query_journal = Arc::new(journal.clone());
     Ok(Router::new()
         .route(
@@ -218,6 +225,14 @@ pub fn router() -> anyhow::Result<Router> {
                 }
             }),
         )
+        .route("/operations/traffic", get(move |Query(seek): Query<Seek>| {
+            let frames = traffic_frames.clone();
+            async move {
+                let tick = seek.tick.unwrap_or(start_tick);
+                let frame = frames.get(tick).ok_or((axum::http::StatusCode::BAD_REQUEST, "tick outside recorded trajectory"))?;
+                Ok::<_, (axum::http::StatusCode, &str)>(Json(json!({"tick":tick,"query_point":"after_recorded_actions","traffic":frame["traffic"]})))
+            }
+        }))
         .route("/operations/routes", get(move || {
             let context = route_context.clone();
             async move { Json(context) }

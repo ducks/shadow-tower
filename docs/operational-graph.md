@@ -136,3 +136,34 @@ mapped config, and `SHADOW_MAP_JOURNAL=/new/path/result.json`. This is replay of
 actual model decisions, not an ongoing model session. `operations-live` continues
 to reject segmented configs before provider access. There is no automatic retry,
 repeat run, or public deployment.
+
+## Connected ground and published-airspace graph (version 2)
+
+The optional procedure-context scenario extends the same graph with navigation fixes,
+physical runway thresholds, procedure entry points and unresolved instruction termination
+nodes. Selected branches are shared across flights; per-flight route intent references
+the shared paths. Full catalog branches that are not selected remain in the catalog.
+
+`edges` contains typed clearance movements, published procedure legs, and threshold-to-runway
+relationships. Ground clearance paths still reference the detailed occupancy sections through
+`requires`; an edge is not itself a new exclusive resource. Published legs carry sequence,
+path terminator, course, restrictions, turn direction and vertical angle. `published_paths`
+records ordered edge IDs and source cycle/digest. Existing ground relationships and clearance
+checks retain their meaning; sharing an airborne edge does not yet enforce airborne separation.
+
+A `VI` termination has no invented coordinates. A `CF` leg retains its intercept requirement.
+The approach reaches a distinct physical threshold node linked to the runway resource.
+Missed-approach instructions remain a separate gated suffix. These are topological connections,
+not permission to follow every edge or a claim that every edge is a straight line.
+
+`/operations/graph` returns the connected summary; `?full=true` adds all ground section nodes.
+`/operations/traffic?tick=438` returns both aircraft's actual mapped poses, phase, active
+clearance movement, ground edge or stopped node, elapsed stage time and published route intent.
+The query is after all recorded actions at that tick and rejects ticks outside the recording.
+The same traffic records are included in `/state` snapshots. Pose comes from the same sampler
+as the map, including the corrected pushback nose heading.
+
+The fictional circuit has no active published edge. Takeoff and landing have active clearance
+movements but no ground-edge claim for their entire sampled trajectory. This preserves the
+distinction between the runway resource, its clearance-scale path, and airborne position.
+The flight executor has not yet been changed to fly the published procedures.

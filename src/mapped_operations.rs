@@ -284,10 +284,9 @@ impl Geometry {
             tracks,
         })
     }
-    pub fn aircraft(&self, id: &str, f: &Flight, tick: u64) -> Aircraft {
-        let tracks = &self.tracks[id];
+    fn stage(f: &Flight, tick: u64) -> (usize, u64, bool) {
         let elapsed = tick.saturating_sub(f.phase_started_tick());
-        let (stage, time, moving) = match f.phase() {
+        match f.phase() {
             Phase::AtStand => (0, 0, false),
             Phase::PushingBack => (0, elapsed, true),
             Phase::AwaitingTaxi => (0, u64::MAX, false),
@@ -301,7 +300,64 @@ impl Geometry {
             Phase::ExitingRunway => (5, elapsed, true),
             Phase::TaxiingIn => (6, elapsed, true),
             Phase::Parked => (6, u64::MAX, false),
+        }
+    }
+    /// Actual mapped pose and ground-edge membership, never inferred from route intent.
+    pub fn traffic(
+        &self,
+        id: &str,
+        flight: &Flight,
+        tick: u64,
+        graph: &shadow_tower::operations_graph::Graph,
+    ) -> serde_json::Value {
+        use shadow_tower::operations::{Permission, Phase};
+        use shadow_tower::operations_graph::movement_id;
+        let aircraft = self.aircraft(id, flight, tick);
+        let (stage, time, moving) = Self::stage(flight, tick);
+        let permission = match flight.phase() {
+            Phase::PushingBack => Some(Permission::Pushback),
+            Phase::TaxiingOut => Some(Permission::TaxiOut),
+            Phase::TakingOff => Some(Permission::Takeoff),
+            Phase::Landing => Some(Permission::Land),
+            Phase::ExitingRunway | Phase::TaxiingIn => Some(Permission::TaxiIn),
+            _ => None,
         };
+        let movement = permission.map(|p| movement_id(id, p));
+        let edge = match flight.phase() {
+            Phase::PushingBack | Phase::TaxiingOut | Phase::ExitingRunway => movement
+                .as_ref()
+                .map(|m| shadow_tower::navigation_graph::movement_edge(m, 0)),
+            Phase::TaxiingIn => movement
+                .as_ref()
+                .map(|m| shadow_tower::navigation_graph::movement_edge(m, 1)),
+            _ => None,
+        };
+        let at_node = match flight.phase() {
+            Phase::AtStand => Some(format!("stand/{}", flight.plan().origin_stand)),
+            Phase::Parked => Some(format!("stand/{}", flight.plan().destination_stand)),
+            Phase::AwaitingTaxi => graph.movements[&movement_id(id, Permission::Pushback)]
+                .path
+                .last()
+                .cloned(),
+            Phase::HoldingShort => graph.movements[&movement_id(id, Permission::TaxiOut)]
+                .path
+                .last()
+                .cloned(),
+            _ => None,
+        };
+        let track = &self.tracks[id][stage];
+        let elapsed = time.min(track.duration());
+        serde_json::json!({
+            "flight_id":id,"tick":tick,"phase":flight.phase(),"pose":aircraft.observation,
+            "active_movement":movement,"ground_edge":edge,"at_node":at_node,
+            "trajectory_stage":(["pushback","taxi_out","mapped_takeoff","fictional_circuit","mapped_landing","runway_exit","taxi_in"][stage]),
+            "stage_elapsed_seconds":elapsed,"stage_duration_seconds":track.duration(),"moving":moving,
+            "published_intent":graph.flight_routes.get(id),"active_published_edge":null
+        })
+    }
+    pub fn aircraft(&self, id: &str, f: &Flight, tick: u64) -> Aircraft {
+        let tracks = &self.tracks[id];
+        let (stage, time, moving) = Self::stage(f, tick);
         let mut observation = tracks[stage].at(time);
         // Pushback route headings describe travel, opposite the aircraft nose.
         // Keep the same nose orientation while parked before pushback or awaiting taxi.
@@ -367,6 +423,37 @@ mod tests {
         for attempt in &journal.attempts {
             if let shadow_tower::operations::Attempt::Accepted { record } = attempt {
                 sim = sim.replay::<AirportModel>(record).unwrap();
+                for (id, flight) in sim.state().flights() {
+                    let traffic =
+                        geometry.traffic(id, flight, record.tick, sim.state().airport_graph());
+                    assert_eq!(
+                        traffic["pose"],
+                        serde_json::to_value(
+                            geometry.aircraft(id, flight, record.tick).observation
+                        )
+                        .unwrap()
+                    );
+                    assert_eq!(traffic["tick"], record.tick);
+                    assert!(traffic["active_published_edge"].is_null());
+                    if let Some(edge) = traffic["ground_edge"].as_str() {
+                        assert!(sim.state().airport_graph().edges.contains_key(edge));
+                        assert!(matches!(
+                            flight.phase(),
+                            Phase::PushingBack
+                                | Phase::TaxiingOut
+                                | Phase::ExitingRunway
+                                | Phase::TaxiingIn
+                        ));
+                    }
+                    if let Some(node) = traffic["at_node"].as_str() {
+                        assert!(sim.state().airport_graph().nodes.contains_key(node));
+                    }
+                    if flight.phase() == Phase::Circuit {
+                        assert_eq!(traffic["trajectory_stage"], "fictional_circuit");
+                        assert!(traffic["ground_edge"].is_null());
+                    }
+                }
+
                 if record.action == Action::Advance && [0, 67, 438].contains(&record.tick) {
                     let before = sim.state().clone();
                     let permission = if record.tick == 0 {

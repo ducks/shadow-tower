@@ -16,3 +16,5 @@ pub mod topology;
 pub mod air_route;
 
 pub mod procedures;
+
+pub mod navigation_graph;
