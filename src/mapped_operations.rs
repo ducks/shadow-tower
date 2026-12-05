@@ -17,6 +17,8 @@ use std::{collections::BTreeMap, path::Path};
 #[serde(deny_unknown_fields)]
 pub struct Config {
     pub version: u8,
+    #[serde(default)]
+    pub procedures: Option<String>,
     pub horizon: u64,
     pub seconds_per_frame: u64,
     pub frame_ms: u64,
@@ -248,7 +250,25 @@ impl Geometry {
             .as_ref()
             .map(|s| s.build(&tracks))
             .transpose()?;
+        let procedures = config
+            .procedures
+            .as_ref()
+            .map(
+                |file| -> anyhow::Result<shadow_tower::procedures::Context> {
+                    shadow_tower::procedures::Context::load(
+                        &path.parent().unwrap_or(Path::new(".")).join(file),
+                    )
+                },
+            )
+            .transpose()?;
+        if let Some(context) = &procedures {
+            anyhow::ensure!(
+                context.catalog.airport_id == package.airport.icao,
+                "procedure airport mismatch"
+            );
+        }
         let scenario = Scenario {
+            procedures,
             version: if surface.is_some() { 2 } else { 1 },
             surface,
             runway: package.manifest.radio.runway.clone(),
@@ -318,6 +338,18 @@ mod tests {
     use super::*;
     use shadow_sim_core::Simulation;
     use shadow_tower::operations::{Action, AirportModel, Permission, State};
+
+    #[test]
+    fn published_context_resolves_and_survives_scenario_roundtrip() {
+        let geometry = Geometry::load(Path::new("config/kpdx-procedure-context.json")).unwrap();
+        let context = geometry.scenario.procedures.as_ref().unwrap();
+        assert_eq!(context.catalog.airport_id, "KPDX");
+        assert_eq!(context.flight_routes.len(), 2);
+        let encoded = serde_json::to_string(&geometry.scenario).unwrap();
+        let decoded: Scenario = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(geometry.scenario, decoded);
+        State::from_scenario(&decoded).unwrap();
+    }
 
     #[test]
     fn segmented_routes_complete_and_allow_parallel_ground_movement() {

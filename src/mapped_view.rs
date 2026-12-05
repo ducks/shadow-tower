@@ -196,6 +196,7 @@ pub fn router() -> anyhow::Result<Router> {
     let graph_state = State::from_scenario(&scenario).map_err(|e| anyhow::anyhow!("{e:?}"))?;
     let graph_summary = serde_json::to_value(graph_state.airport_graph().summary())?;
     let full_graph = serde_json::to_value(graph_state.airport_graph())?;
+    let route_context = scenario.procedures.as_ref().map(|p| p.observation());
     let query_journal = Arc::new(journal.clone());
     Ok(Router::new()
         .route(
@@ -217,6 +218,10 @@ pub fn router() -> anyhow::Result<Router> {
                 }
             }),
         )
+        .route("/operations/routes", get(move || {
+            let context = route_context.clone();
+            async move { Json(context) }
+        }))
         .route("/operations/graph",get(move |Query(query):Query<GraphQuery>| {
             let graph=if query.full { full_graph.clone() } else {graph_summary.clone()};
             async move {Json(graph)}

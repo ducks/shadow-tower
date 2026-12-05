@@ -111,3 +111,31 @@ async fn individually_allowed_requests_are_revalidated_in_batch_order() {
     );
     assert!(result.agent_journal.replay().is_ok());
 }
+
+#[tokio::test]
+async fn published_routes_reach_controller_without_raw_record_bloat() {
+    let mut input = scenario();
+    input.runway = "10L".into();
+    input.procedures = Some(
+        shadow_tower::procedures::Context::load(std::path::Path::new(
+            "config/procedures/kpdx-route-intent.json",
+        ))
+        .unwrap(),
+    );
+    let result = run(input, 1000, 24, |input| async move {
+        assert_eq!(
+            input["published_routes"]["status"],
+            "reference_intent_only_not_executed"
+        );
+        assert_eq!(
+            input["published_routes"]["flight_routes"]["FLIGHT_A"]["departure"],
+            "D/LAVAA7/4/RW10L"
+        );
+        assert!(!input["published_routes"].to_string().contains("raw_record"));
+        Ok(choose(&input))
+    })
+    .await
+    .unwrap();
+    assert!(result.agent.complete);
+    assert!(result.agent_journal.replay().unwrap().state().complete());
+}

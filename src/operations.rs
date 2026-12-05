@@ -34,6 +34,8 @@ pub struct FlightPlan {
 #[serde(deny_unknown_fields)]
 pub struct Scenario {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub procedures: Option<crate::procedures::Context>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<crate::operations_surface::Plan>,
     pub version: u8,
     pub runway: String,
@@ -195,6 +197,11 @@ impl State {
             || scenario.flights.is_empty()
         {
             return Err(invalid("expected version 1 without sections or version 2 with sections, a runway, stands and flights"));
+        }
+        if let Some(context) = &scenario.procedures {
+            context
+                .validate(&scenario.flights, &scenario.runway)
+                .map_err(|e| invalid(&e.to_string()))?;
         }
         let stands: BTreeSet<_> = scenario.stands.iter().collect();
         if stands.len() != scenario.stands.len() || !stands.iter().all(|s| valid_id(s)) {

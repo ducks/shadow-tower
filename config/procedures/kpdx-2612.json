@@ -1,0 +1,824 @@
+{
+  "version": 1,
+  "airport_id": "KPDX",
+  "cycle": "2612",
+  "source_url": "https://aeronav.faa.gov/Upload_313-d/cifp/CIFP_261126.zip",
+  "archive_sha256": "9bf85e1d01882b215b0d4b0e3ed3c056034d24f453c8cbf9554aa84337ea8e64",
+  "data_sha256": "ef86afced999a8a335129abeafcc40508d0479b9d543bb4a80715e939a680269",
+  "effective_from": "2026-11-26",
+  "effective_until": "2026-12-24",
+  "limitations": "Published procedure knowledge, not a navigation database. Raw ARINC fields and continuations are retained. No terrain, performance, airspace, vertical guidance or missed-approach execution is implemented. No connections between branches are inferred.",
+  "charts": [
+    "https://aeronav.faa.gov/d-tpp/2612/00330lavaa.pdf",
+    "https://aeronav.faa.gov/d-tpp/2612/00330ry10l.pdf"
+  ],
+  "notes": [
+    "LAVAA7 is for jet aircraft; RNAV 1 and DME/DME/IRU or GPS are required. Non-GPS aircraft require radar.",
+    "LAVAA7 top altitude is assigned by ATC, not inferred from a blank leg restriction or the 18000-foot transition-altitude field.",
+    "LAVAA7 runway 10L: heading 103 degrees magnetic to intercept the course to RIVRR. The chart rounds that course to 082 degrees; CIFP retains 082.2.",
+    "LAVAA7 runway 10L/R takeoff climb requirement: at least 500 feet per nautical mile to 540 feet. Performance compliance is not evaluated here.",
+    "R10LY common approach: BUXOM at or above 3000 feet, TRAYL at or above 2900, BLAZR at or above 2000. These are restrictions, not a selected vertical profile.",
+    "R10LY missed approach: climb to 800 feet, then climbing left turn toward BTG and hold at 4200 feet. Stored for context; not executed.",
+    "Charts contain additional equipment, weather, minima and operating conditions not normalized by this extract."
+  ],
+  "branches": [
+    {
+      "id": "D/LAVAA7/4/RW10L",
+      "procedure": "LAVAA7",
+      "kind": "departure",
+      "route_type": "4",
+      "transition": "RW10L",
+      "legs": [
+        {
+          "sequence": 10,
+          "path_terminator": "VI",
+          "fix": null,
+          "waypoint_description": "    ",
+          "turn_direction": "",
+          "magnetic_course": "1030",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW10L 010         0        VI                     1030                    18000       KPDX  K1PA       856622411",
+          "continuations": []
+        },
+        {
+          "sequence": 20,
+          "path_terminator": "CF",
+          "fix": {
+            "id": "RIVRR",
+            "latitude_deg": 45.567930555555556,
+            "longitude_deg": -122.47283333333334,
+            "raw_record": "SUSAP KPDXK1CRIVRR K10    W     N45340455W122282220                       E0145     NAR           RIVRR                    855782605"
+          },
+          "waypoint_description": "E   ",
+          "turn_direction": "",
+          "magnetic_course": "0822",
+          "distance_or_time": "0031",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW10L 020RIVRRK1PC0E       CF SKA K1      2241233708220031D                                            856632411",
+          "continuations": []
+        },
+        {
+          "sequence": 30,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "COSUG",
+            "latitude_deg": 45.54103055555555,
+            "longitude_deg": -122.32517777777777,
+            "raw_record": "SUSAP KPDXK1CCOSUG K10    W     N45322771W122193064                       E0145     NAR           COSUG                    855172605"
+          },
+          "waypoint_description": "E   ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW10L 030COSUGK1PC0E       TF                                                                          856642411",
+          "continuations": []
+        },
+        {
+          "sequence": 40,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "OKKOR",
+            "latitude_deg": 45.64845277777778,
+            "longitude_deg": -122.16054166666667,
+            "raw_record": "SUSAP KPDXK1COKKOR K10    W     N45385443W122093795                       E0145     NAR           OKKOR                    855662605"
+          },
+          "waypoint_description": "E   ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW10L 040OKKORK1PC0E       TF                                                                          856652411",
+          "continuations": []
+        },
+        {
+          "sequence": 50,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "LAVAA",
+            "latitude_deg": 45.74666666666667,
+            "longitude_deg": -121.85555555555555,
+            "raw_record": "SUSAEAENRT   LAVAA K10    C   H N45444800W121512000                       E0144     NAR           LAVAA                    427442605"
+          },
+          "waypoint_description": "EE  ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW10L 050LAVAAK1EA0EE      TF                                                                          856662411",
+          "continuations": []
+        }
+      ]
+    },
+    {
+      "id": "D/LAVAA7/4/RW10R",
+      "procedure": "LAVAA7",
+      "kind": "departure",
+      "route_type": "4",
+      "transition": "RW10R",
+      "legs": [
+        {
+          "sequence": 10,
+          "path_terminator": "VI",
+          "fix": null,
+          "waypoint_description": "    ",
+          "turn_direction": "",
+          "magnetic_course": "1030",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW10R 010         0        VI                     1030                    18000                        856672411",
+          "continuations": []
+        },
+        {
+          "sequence": 20,
+          "path_terminator": "CF",
+          "fix": {
+            "id": "RIVRR",
+            "latitude_deg": 45.567930555555556,
+            "longitude_deg": -122.47283333333334,
+            "raw_record": "SUSAP KPDXK1CRIVRR K10    W     N45340455W122282220                       E0145     NAR           RIVRR                    855782605"
+          },
+          "waypoint_description": "E   ",
+          "turn_direction": "",
+          "magnetic_course": "0779",
+          "distance_or_time": "0038",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW10R 020RIVRRK1PC0E       CF SKA K1      2241233707790038D                                            856682411",
+          "continuations": []
+        },
+        {
+          "sequence": 30,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "COSUG",
+            "latitude_deg": 45.54103055555555,
+            "longitude_deg": -122.32517777777777,
+            "raw_record": "SUSAP KPDXK1CCOSUG K10    W     N45322771W122193064                       E0145     NAR           COSUG                    855172605"
+          },
+          "waypoint_description": "E   ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW10R 030COSUGK1PC0E       TF                                                                          856692411",
+          "continuations": []
+        },
+        {
+          "sequence": 40,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "OKKOR",
+            "latitude_deg": 45.64845277777778,
+            "longitude_deg": -122.16054166666667,
+            "raw_record": "SUSAP KPDXK1COKKOR K10    W     N45385443W122093795                       E0145     NAR           OKKOR                    855662605"
+          },
+          "waypoint_description": "E   ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW10R 040OKKORK1PC0E       TF                                                                          856702411",
+          "continuations": []
+        },
+        {
+          "sequence": 50,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "LAVAA",
+            "latitude_deg": 45.74666666666667,
+            "longitude_deg": -121.85555555555555,
+            "raw_record": "SUSAEAENRT   LAVAA K10    C   H N45444800W121512000                       E0144     NAR           LAVAA                    427442605"
+          },
+          "waypoint_description": "EE  ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW10R 050LAVAAK1EA0EE      TF                                                                          856712411",
+          "continuations": []
+        }
+      ]
+    },
+    {
+      "id": "D/LAVAA7/4/RW28L",
+      "procedure": "LAVAA7",
+      "kind": "departure",
+      "route_type": "4",
+      "transition": "RW28L",
+      "legs": [
+        {
+          "sequence": 10,
+          "path_terminator": "DF",
+          "fix": {
+            "id": "PEGTY",
+            "latitude_deg": 45.61714166666667,
+            "longitude_deg": -122.67157222222222,
+            "raw_record": "SUSAP KPDXK1CPEGTY K10    W     N45370171W122401766                       E0145     NAR           PEGTY                    855682605"
+          },
+          "waypoint_description": "E   ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW28L 010PEGTYK1PC0E       DF                                             18000                        856722411",
+          "continuations": []
+        },
+        {
+          "sequence": 20,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "KELYY",
+            "latitude_deg": 45.67431944444444,
+            "longitude_deg": -122.81263888888888,
+            "raw_record": "SUSAP KPDXK1CKELYY K10    W     N45402755W122484550                       E0146     NAR           KELYY                    855522605"
+          },
+          "waypoint_description": "E   ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW28L 020KELYYK1PC0E       TF                                                                          856732411",
+          "continuations": []
+        },
+        {
+          "sequence": 30,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "ARUPT",
+            "latitude_deg": 45.75833333333333,
+            "longitude_deg": -122.74569444444444,
+            "raw_record": "SUSAP KPDXK1CARUPT K10    W     N45453000W122444450                       E0146     NAR           ARUPT                    854932605"
+          },
+          "waypoint_description": "E   ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "+",
+          "altitude_1": "05000",
+          "altitude_2": "",
+          "speed_limit": "250",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW28L 030ARUPTK1PC0E       TF                                 + 05000          250                     856742411",
+          "continuations": []
+        },
+        {
+          "sequence": 40,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "LAVAA",
+            "latitude_deg": 45.74666666666667,
+            "longitude_deg": -121.85555555555555,
+            "raw_record": "SUSAEAENRT   LAVAA K10    C   H N45444800W121512000                       E0144     NAR           LAVAA                    427442605"
+          },
+          "waypoint_description": "EE  ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW28L 040LAVAAK1EA0EE      TF                                                                          856752411",
+          "continuations": []
+        }
+      ]
+    },
+    {
+      "id": "D/LAVAA7/4/RW28R",
+      "procedure": "LAVAA7",
+      "kind": "departure",
+      "route_type": "4",
+      "transition": "RW28R",
+      "legs": [
+        {
+          "sequence": 10,
+          "path_terminator": "VI",
+          "fix": null,
+          "waypoint_description": "    ",
+          "turn_direction": "",
+          "magnetic_course": "2830",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW28R 010         0        VI                     2830                    18000                        856762411",
+          "continuations": []
+        },
+        {
+          "sequence": 20,
+          "path_terminator": "CF",
+          "fix": {
+            "id": "PEGTY",
+            "latitude_deg": 45.61714166666667,
+            "longitude_deg": -122.67157222222222,
+            "raw_record": "SUSAP KPDXK1CPEGTY K10    W     N45370171W122401766                       E0145     NAR           PEGTY                    855682605"
+          },
+          "waypoint_description": "E   ",
+          "turn_direction": "",
+          "magnetic_course": "2691",
+          "distance_or_time": "0016",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW28R 020PEGTYK1PC0E       CF SKA K1      2258239226910016D                                            856772411",
+          "continuations": []
+        },
+        {
+          "sequence": 30,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "KELYY",
+            "latitude_deg": 45.67431944444444,
+            "longitude_deg": -122.81263888888888,
+            "raw_record": "SUSAP KPDXK1CKELYY K10    W     N45402755W122484550                       E0146     NAR           KELYY                    855522605"
+          },
+          "waypoint_description": "E   ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW28R 030KELYYK1PC0E       TF                                                                          856782411",
+          "continuations": []
+        },
+        {
+          "sequence": 40,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "ARUPT",
+            "latitude_deg": 45.75833333333333,
+            "longitude_deg": -122.74569444444444,
+            "raw_record": "SUSAP KPDXK1CARUPT K10    W     N45453000W122444450                       E0146     NAR           ARUPT                    854932605"
+          },
+          "waypoint_description": "E   ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "+",
+          "altitude_1": "05000",
+          "altitude_2": "",
+          "speed_limit": "250",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW28R 040ARUPTK1PC0E       TF                                 + 05000          250                     856792411",
+          "continuations": []
+        },
+        {
+          "sequence": 50,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "LAVAA",
+            "latitude_deg": 45.74666666666667,
+            "longitude_deg": -121.85555555555555,
+            "raw_record": "SUSAEAENRT   LAVAA K10    C   H N45444800W121512000                       E0144     NAR           LAVAA                    427442605"
+          },
+          "waypoint_description": "EE  ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA74RW28R 050LAVAAK1EA0EE      TF                                                                          856802411",
+          "continuations": []
+        }
+      ]
+    },
+    {
+      "id": "D/LAVAA7/6/PDT",
+      "procedure": "LAVAA7",
+      "kind": "departure",
+      "route_type": "6",
+      "transition": "PDT",
+      "legs": [
+        {
+          "sequence": 10,
+          "path_terminator": "IF",
+          "fix": {
+            "id": "LAVAA",
+            "latitude_deg": 45.74666666666667,
+            "longitude_deg": -121.85555555555555,
+            "raw_record": "SUSAEAENRT   LAVAA K10    C   H N45444800W121512000                       E0144     NAR           LAVAA                    427442605"
+          },
+          "waypoint_description": "E   ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA76PDT   010LAVAAK1EA0E       IF                                             18000                        856812411",
+          "continuations": []
+        },
+        {
+          "sequence": 20,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "PDT",
+            "latitude_deg": 45.69842222222222,
+            "longitude_deg": -118.93871111111112,
+            "raw_record": "SUSAD        PDT   K1011470VTHW N45415432W118561936    N45415432W118561936E0140015752     NARPENDLETON                     256752008"
+          },
+          "waypoint_description": "VE  ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA76PDT   020PDT  K1D 0VE      TF                                                                          856822411",
+          "continuations": []
+        }
+      ]
+    },
+    {
+      "id": "D/LAVAA7/6/SUNED",
+      "procedure": "LAVAA7",
+      "kind": "departure",
+      "route_type": "6",
+      "transition": "SUNED",
+      "legs": [
+        {
+          "sequence": 10,
+          "path_terminator": "IF",
+          "fix": {
+            "id": "LAVAA",
+            "latitude_deg": 45.74666666666667,
+            "longitude_deg": -121.85555555555555,
+            "raw_record": "SUSAEAENRT   LAVAA K10    C   H N45444800W121512000                       E0144     NAR           LAVAA                    427442605"
+          },
+          "waypoint_description": "E   ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA76SUNED 010LAVAAK1EA0E       IF                                             18000                        856832411",
+          "continuations": []
+        },
+        {
+          "sequence": 20,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "SUNED",
+            "latitude_deg": 46.294875,
+            "longitude_deg": -119.96004166666667,
+            "raw_record": "SUSAEAENRT   SUNED K10    C   B N46174155W119573615                       E0142     NAR           SUNED                    503462605"
+          },
+          "waypoint_description": "EE  ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1DLAVAA76SUNED 020SUNEDK1EA0EE      TF                                                                          856842411",
+          "continuations": []
+        }
+      ]
+    },
+    {
+      "id": "F/R10LY/A/HOGUM",
+      "procedure": "R10LY",
+      "kind": "approach",
+      "route_type": "A",
+      "transition": "HOGUM",
+      "legs": [
+        {
+          "sequence": 10,
+          "path_terminator": "IF",
+          "fix": {
+            "id": "HOGUM",
+            "latitude_deg": 45.68588333333333,
+            "longitude_deg": -123.01968055555555,
+            "raw_record": "SUSAEAENRT   HOGUM K10    C   L N45410918W123011085                       E0146     NAR           HOGUM                    379532605"
+          },
+          "waypoint_description": "E  A",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1FR10LY AHOGUM 010HOGUMK1EA0E  A    IF                                             18000                 A JS   860941210",
+          "continuations": []
+        },
+        {
+          "sequence": 20,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "BUXOM",
+            "latitude_deg": 45.69757499999999,
+            "longitude_deg": -122.8606611111111,
+            "raw_record": "SUSAP KPDXK1CBUXOM K10    C     N45415127W122513838                       E0146     NAR           BUXOM                    855012605"
+          },
+          "waypoint_description": "EE B",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "+",
+          "altitude_1": "03000",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1FR10LY AHOGUM 020BUXOMK1PC0EE B 010TF                                 + 03000                           A JS   860952205",
+          "continuations": []
+        }
+      ]
+    },
+    {
+      "id": "F/R10LY/A/PITER",
+      "procedure": "R10LY",
+      "kind": "approach",
+      "route_type": "A",
+      "transition": "PITER",
+      "legs": [
+        {
+          "sequence": 10,
+          "path_terminator": "IF",
+          "fix": {
+            "id": "PITER",
+            "latitude_deg": 45.89615833333333,
+            "longitude_deg": -123.04619722222222,
+            "raw_record": "SUSAEAENRT   PITER K10    C   L N45534617W123024631                       E0147     NAR           PITER                    471602605"
+          },
+          "waypoint_description": "E  A",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1FR10LY APITER 010PITERK1EA0E  A    IF                                             18000                 A JS   860961210",
+          "continuations": []
+        },
+        {
+          "sequence": 20,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "ANINE",
+            "latitude_deg": 45.76735,
+            "longitude_deg": -122.92566944444445,
+            "raw_record": "SUSAP KPDXK1CANINE K10    W     N45460246W122553241                       E0146     NAR           ANINE                    854922605"
+          },
+          "waypoint_description": "E   ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "+",
+          "altitude_1": "04000",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1FR10LY APITER 020ANINEK1PC0E    010TF                                 + 04000                           A JS   860971310",
+          "continuations": []
+        },
+        {
+          "sequence": 30,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "BUXOM",
+            "latitude_deg": 45.69757499999999,
+            "longitude_deg": -122.8606611111111,
+            "raw_record": "SUSAP KPDXK1CBUXOM K10    C     N45415127W122513838                       E0146     NAR           BUXOM                    855012605"
+          },
+          "waypoint_description": "EE B",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "+",
+          "altitude_1": "03000",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1FR10LY APITER 030BUXOMK1PC0EE B 010TF                                 + 03000                           A JS   860982205",
+          "continuations": []
+        }
+      ]
+    },
+    {
+      "id": "F/R10LY/R/",
+      "procedure": "R10LY",
+      "kind": "approach",
+      "route_type": "R",
+      "transition": "",
+      "legs": [
+        {
+          "sequence": 10,
+          "path_terminator": "IF",
+          "fix": {
+            "id": "BUXOM",
+            "latitude_deg": 45.69757499999999,
+            "longitude_deg": -122.8606611111111,
+            "raw_record": "SUSAP KPDXK1CBUXOM K10    C     N45415127W122513838                       E0146     NAR           BUXOM                    855012605"
+          },
+          "waypoint_description": "E  I",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "+",
+          "altitude_1": "03000",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1FR10LY R      010BUXOMK1PC0E  I    IF                                 + 03000     18000                 A JS   860992205",
+          "continuations": []
+        },
+        {
+          "sequence": 11,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "TRAYL",
+            "latitude_deg": 45.66768611111111,
+            "longitude_deg": -122.7833,
+            "raw_record": "SUSAP KPDXK1CTRAYL K10    C     N45400367W122465988                       E0146     NAR           TRAYL                    855952605"
+          },
+          "waypoint_description": "E   ",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "+",
+          "altitude_1": "02900",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1FR10LY R      011TRAYLK1PC0E    010TF                                 + 02900                           A JS   861002311",
+          "continuations": []
+        },
+        {
+          "sequence": 20,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "BLAZR",
+            "latitude_deg": 45.643505555555556,
+            "longitude_deg": -122.7209,
+            "raw_record": "SUSAP KPDXK1CBLAZR K10    C     N45383662W122431524                       E0146     NAR           BLAZR                    854982605"
+          },
+          "waypoint_description": "E  F",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "+",
+          "altitude_1": "02000",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1FR10LY R      020BLAZRK1PC1E  F 010TF                                 + 02000                 RW10L K1PGA JS   861012311",
+          "continuations": [
+            "SUSAP KPDXK1FR10LY R      020BLAZRK1PC2WALPV       ALNAV/VNAV ALNAV                                                   JS   861021310"
+          ]
+        },
+        {
+          "sequence": 30,
+          "path_terminator": "TF",
+          "fix": {
+            "id": "RW10L",
+            "latitude_deg": 45.5948,
+            "longitude_deg": -122.59560833333333,
+            "raw_record": "SUSAP KPDXK1GRW10L   0098251030 N45354128W122354419         -0013700030129049150IIVDG1                                     861591713"
+          },
+          "waypoint_description": "GY M",
+          "turn_direction": "",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "",
+          "altitude_1": "00079",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "-300",
+          "raw_record": "SUSAP KPDXK1FR10LY R      030RW10LK1PG0GY M 031TF                                   00079             -300          A JS   861031210",
+          "continuations": []
+        },
+        {
+          "sequence": 40,
+          "path_terminator": "CA",
+          "fix": null,
+          "waypoint_description": "  M ",
+          "turn_direction": "",
+          "magnetic_course": "1029",
+          "distance_or_time": "",
+          "altitude_description": "+",
+          "altitude_1": "00800",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1FR10LY R      040         0  M     CA                     1029        + 00800                           A JS   861041210",
+          "continuations": []
+        },
+        {
+          "sequence": 50,
+          "path_terminator": "DF",
+          "fix": {
+            "id": "BTG",
+            "latitude_deg": 45.74781111111111,
+            "longitude_deg": -122.59153611111111,
+            "raw_record": "SUSAD        BTG   K1011660VTHW N45445212W122352953    N45445163W122353227E0210002532     NARBATTLE GROUND                 250111605"
+          },
+          "waypoint_description": "VY  ",
+          "turn_direction": "L",
+          "magnetic_course": "",
+          "distance_or_time": "",
+          "altitude_description": "+",
+          "altitude_1": "04200",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1FR10LY R      050BTG  K1D 0VY  L010DF                                 + 04200                           A JS   861052311",
+          "continuations": []
+        },
+        {
+          "sequence": 60,
+          "path_terminator": "HM",
+          "fix": {
+            "id": "BTG",
+            "latitude_deg": 45.74781111111111,
+            "longitude_deg": -122.59153611111111,
+            "raw_record": "SUSAD        BTG   K1011660VTHW N45445212W122352953    N45445163W122353227E0210002532     NARBATTLE GROUND                 250111605"
+          },
+          "waypoint_description": "VE  ",
+          "turn_direction": "R",
+          "magnetic_course": "1650",
+          "distance_or_time": "0050",
+          "altitude_description": "+",
+          "altitude_1": "04200",
+          "altitude_2": "",
+          "speed_limit": "",
+          "vertical_angle": "",
+          "raw_record": "SUSAP KPDXK1FR10LY R      060BTG  K1D 0VE  R   HM                     16500050    + 04200                           A JS   861061210",
+          "continuations": []
+        }
+      ]
+    }
+  ]
+}
