@@ -64,8 +64,8 @@ preserving source provenance and stable IDs.
 The existing topology has node IDs but does not yet define these occupancy areas.
 Scripted mapped movement and replay use the section model. The
 [operational graph](operational-graph.md) now connects clearance points and shared
-resources and supplies read-only conflict explanations. Particle observations
-and policy trials remain the next validation step.
+resources and supplies read-only conflict explanations. Bounded model trials now consume these graph observations; live segmented
+controller pacing remains a separate integration step.
 
 This tracker provides mutual exclusion, not deadlock avoidance. Opposing planes
 can safely block each other; a controller needs enough lookahead and a clear
@@ -123,9 +123,9 @@ scenario preserve the evidence. Version-1 scenarios and recorded benchmarks keep
 the original whole-surface behavior.
 
 This integration is enabled explicitly by selecting the segmented configuration.
-The old map and live-agent configurations stay compatible. Live/agent benchmark
-entry points reject segmented scenarios before any provider calls: their prompt,
-observation size, and decision cadence still need a separate validated update.
+The old map and live-agent configurations stay compatible. The bounded CLI agent benchmark now supports graph observations and an explicit
+decision cadence; see `operational-graph.md`. The live entry point still rejects
+segmented scenarios before provider calls pending checkpoint/pacing integration.
 No public deployment or paid model calls are needed for this preview.
 
 Remaining limitations include conservative grid blocking, route-following rather

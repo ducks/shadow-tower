@@ -10,6 +10,68 @@ use std::future::Future;
 
 pub const INSTRUCTION: &str = "You control a synthetic airport scheduling experiment. Return only JSON: {\"order\":[0,1],\"reason\":\"brief explanation\"}. order is an ordered subset of indices into pending_requests; each index may appear once. Omitted requests wait. An empty order waits for the next movement/release, or one tick if none exists. Requests execute sequentially at the current tick; resource conflicts are rejected by the engine. You cannot advance time or move aircraft yourself. Minimize completion time and waiting while completing ALL flights. Pushback needs the shared surface, retained through taxi-out. Takeoff needs the runway. Landing atomically reserves destination stand and runway. Taxi-in needs surface; runway remains held until exit completes. Parked aircraft retain their stands. Use the provided state, future releases and stage durations to reason about contention. No geography or physical separation beyond these resources is modeled.";
 
+pub const GRAPH_INSTRUCTION: &str = "You control a simulated airport with an operational route graph and tracked ground sections. Return only JSON: {\"order\":[0,1],\"reason\":\"brief explanation\"}. order is an ordered subset of pending_requests indices, with no duplicates. Omitted requests wait. Requests execute sequentially and the engine revalidates each, so individually allowed requests can conflict when combined. Choose sensible sequencing and minimize completion time and waiting while completing ALL flights. Consider adjacent stand movements, shared paths, common holding points and downstream contention; allowed is not a recommendation. Graph relationships describe potential contention, while clearance_checks identify current blockers. Do not treat every shared route as a prohibition on simultaneous movement. You cannot move aircraft or alter resources. Ground reservations cover each pushback or taxi-out; taxi-in reserves exit plus the remaining taxi route. Runway and destination stand constraints remain enforced. Ground sections release behind the aircraft with its configured extent. Departure footprints persist until takeoff completes; arrival entry footprints are held from landing clearance. These are conservative simulation rules, not real airport operating procedures or a rigid-body collision model. Decisions are requested when an available clearance or a flight phase changes. If no request is currently allowed, the engine waits for movement/release without calling you; a resource deadlock stops the run. Omitting an available request while traffic moves waits until the next phase or clearance-availability change, not an arbitrary timed delay. If nothing is moving or scheduled, an empty order waits one tick and can exhaust the call limit. Use airport_graph, traffic, ground_progress and clearance_checks; their coordinates describe clearance endpoints, not live aircraft coordinates.";
+
+pub fn instruction_for(scenario: &Scenario) -> &'static str {
+    if scenario.surface.is_some() {
+        GRAPH_INSTRUCTION
+    } else {
+        INSTRUCTION
+    }
+}
+
+fn pending(state: &State, tick: u64) -> Vec<Action> {
+    state
+        .flights()
+        .iter()
+        .filter_map(|(id, f)| {
+            f.pending_permission(tick).map(|permission| Action::Clear {
+                flight_id: id.clone(),
+                permission,
+            })
+        })
+        .collect()
+}
+fn checks(
+    state: &State,
+    tick: u64,
+    requests: &[Action],
+) -> Vec<crate::operations_graph::Assessment> {
+    requests
+        .iter()
+        .map(|action| match action {
+            Action::Clear {
+                flight_id,
+                permission,
+            } => state.assess_clearance(tick, flight_id, *permission),
+            Action::Advance => unreachable!(),
+        })
+        .collect()
+}
+fn signature(
+    state: &State,
+    requests: &[Action],
+    checks: &[crate::operations_graph::Assessment],
+) -> Value {
+    json!({"requests":requests,"allowed":checks.iter().map(|c|c.allowed).collect::<Vec<_>>(),"phases":state.flights().iter().map(|(id,f)|(id,f.phase())).collect::<Vec<_>>()})
+}
+fn graph_observation(
+    state: &State,
+    scenario: &Scenario,
+    tick: u64,
+    until: u64,
+    requests: &[Action],
+    checks: &[crate::operations_graph::Assessment],
+) -> Value {
+    let plan = scenario.surface.as_ref().expect("segmented observation");
+    json!({"schema":"airport_graph_v1","tick":tick,"horizon":until,"decision_policy":"phase_or_clearance_availability_change",
+        "airport_graph":state.airport_graph().summary(),"traffic":state.flights(),"ground_progress":state.surface_traffic(),
+        "position_reference":"fuselage midpoint distance along assigned ground route; runway handoff claims are conservative",
+        "aircraft_dimensions":plan.dimensions,"clearance_margin_m":plan.margin_m,
+        "runway_owner":state.runway_owner(),"stand_owners":scenario.stands.iter().map(|stand|(stand,state.stand_owner(stand).unwrap())).collect::<std::collections::BTreeMap<_,_>>(),
+        "pending_requests":requests,"clearance_checks":checks})
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Decision {
@@ -65,6 +127,7 @@ pub struct Exchange {
 pub struct Benchmark {
     pub version: u8,
     pub instruction: &'static str,
+    pub decision_policy: &'static str,
     pub until: u64,
     pub max_calls: usize,
     pub stop_reason: String,
@@ -110,10 +173,8 @@ where
     O: FnMut(Journal, Vec<Exchange>, &'static str) -> Observed,
     Observed: Future<Output = anyhow::Result<()>>,
 {
-    anyhow::ensure!(
-        scenario.surface.is_none(),
-        "segmented scenarios require scripted validation before model benchmarking"
-    );
+    let segmented = scenario.surface.is_some();
+    let instruction = instruction_for(&scenario);
     anyhow::ensure!(
         until <= 10_000 && (1..=100).contains(&max_calls) && scenario.flights.len() <= 32,
         "benchmark limits: horizon <= 10000, calls 1..=100, flights <= 32"
@@ -130,6 +191,7 @@ where
     };
     let mut exchanges = vec![];
     let mut tick = 0;
+    let mut last_signature: Option<Value> = None;
     let stop_reason = loop {
         let (next, record) = sim
             .propose::<AirportModel>(tick, Action::Advance)
@@ -140,23 +202,41 @@ where
         if sim.state().complete() {
             break "complete";
         }
-        let requests: Vec<_> = sim
-            .state()
-            .flights()
-            .iter()
-            .filter_map(|(id, f)| {
-                f.pending_permission(tick).map(|permission| Action::Clear {
-                    flight_id: id.clone(),
-                    permission,
-                })
-            })
-            .collect();
-        if !requests.is_empty() {
+        let requests = pending(sim.state(), tick);
+        let assessments = if segmented {
+            checks(sim.state(), tick, &requests)
+        } else {
+            vec![]
+        };
+        let current_signature = segmented.then(|| signature(sim.state(), &requests, &assessments));
+        let future = sim.state().next_activity_tick(tick);
+        let available = assessments.iter().any(|a| a.allowed);
+        if segmented && !requests.is_empty() && !available && future.is_none() {
+            break "resource_deadlock";
+        }
+        let call_model = !requests.is_empty()
+            && (!segmented
+                || (available && (current_signature != last_signature || future.is_none())));
+        if call_model {
             if exchanges.len() == max_calls {
                 break "call_limit";
             }
-            let observation = json!({"tick":tick,"horizon":until,"state":sim.state(),"pending_requests":requests,
-                "previous_attempts":journal.attempts.iter().rev().take(12).collect::<Vec<_>>()});
+            let observation = if segmented {
+                graph_observation(
+                    sim.state(),
+                    &journal.scenario,
+                    tick,
+                    until,
+                    &requests,
+                    &assessments,
+                )
+            } else {
+                json!({"tick":tick,"horizon":until,"state":sim.state(),"pending_requests":requests,
+                    "previous_attempts":journal.attempts.iter().rev().take(12).collect::<Vec<_>>()})
+            };
+            if segmented && serde_json::to_vec(&observation)?.len() > 65_536 {
+                break "observation_limit";
+            }
             observe(journal.clone(), exchanges.clone(), "awaiting_model").await?;
             let response = decide(observation.clone()).await;
             let mut exchange = Exchange {
@@ -212,6 +292,14 @@ where
                 }
             }
         }
+        if segmented && call_model {
+            let remaining = pending(sim.state(), tick);
+            last_signature = Some(signature(
+                sim.state(),
+                &remaining,
+                &checks(sim.state(), tick, &remaining),
+            ));
+        }
         observe(journal.clone(), exchanges.clone(), "decisions_applied").await?;
         if sim.state().complete() {
             break "complete";
@@ -232,8 +320,13 @@ where
         "replay mismatch"
     );
     Ok(Benchmark {
-        version: 2,
-        instruction: INSTRUCTION,
+        version: if segmented { 3 } else { 2 },
+        instruction,
+        decision_policy: if segmented {
+            "phase_or_clearance_availability_change"
+        } else {
+            "every_pending_activity"
+        },
         until,
         max_calls,
         stop_reason: stop_reason.into(),

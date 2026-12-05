@@ -1,0 +1,113 @@
+use serde_json::{json, Value};
+use shadow_tower::{
+    operations::Scenario,
+    operations_benchmark::{run, GRAPH_INSTRUCTION},
+};
+fn scenario() -> Scenario {
+    let mut scenario: Scenario =
+        serde_json::from_str(include_str!("../config/two-flight-schedule.json")).unwrap();
+    scenario.version = 2;
+    let mut sections = vec![];
+    let mut flights = serde_json::Map::new();
+    for f in &mut scenario.flights {
+        f.release_tick = 0;
+        let mut routes = serde_json::Map::new();
+        for (name, first, second) in [
+            ("departure", f.durations.pushback, f.durations.taxi_out),
+            ("arrival", f.durations.runway_exit, f.durations.taxi_in),
+        ] {
+            let id = format!("{}/{name}", f.id);
+            sections.push(json!({"id":id,"clearance_width_m":10}));
+            routes.insert(name.into(),json!({"spans":[[id,0,first+second]],"stages":[(0..=first).collect::<Vec<_>>(),(first..=first+second).collect::<Vec<_>>()]}));
+        }
+        flights.insert(f.id.clone(), Value::Object(routes));
+    }
+    scenario.surface=Some(serde_json::from_value(json!({"dimensions":{"length_m":1,"wingspan_m":1},"margin_m":0,"sections":sections,"flights":flights})).unwrap());
+    scenario
+}
+fn choose(input: &Value) -> String {
+    assert_eq!(input["schema"], "airport_graph_v1");
+    assert!(input.get("state").is_none());
+    assert!(input.get("ground_progress").is_some());
+    assert!(serde_json::to_vec(input).unwrap().len() <= 65536);
+    let checks = input["clearance_checks"].as_array().unwrap();
+    assert!(
+        checks.iter().any(|c| c["allowed"] == true),
+        "called model with no available clearance"
+    );
+    // A transparent reference policy: one available request per decision.
+    let index = checks.iter().position(|c| c["allowed"] == true).unwrap();
+    json!({"order":[index],"reason":"first available graph-checked request"}).to_string()
+}
+#[tokio::test]
+async fn graph_observations_complete_with_bounded_calls_and_exact_audit() {
+    let result = run(
+        scenario(),
+        1000,
+        24,
+        |input| async move { Ok(choose(&input)) },
+    )
+    .await
+    .unwrap();
+    assert!(result.agent.complete);
+    assert_eq!(result.instruction, GRAPH_INSTRUCTION);
+    assert_eq!(result.version, 3);
+    assert_eq!(result.agent.accepted_clearances, 10);
+    assert_eq!(result.agent.held_requests, 0);
+    assert_eq!(result.exchanges.len(), 10);
+    assert!(result.agent_journal.replay().unwrap().state().complete());
+    assert!(result.exchanges.iter().all(|e| e.reply.is_some()));
+}
+#[tokio::test]
+async fn graph_failure_and_idle_waits_stop_without_fallback() {
+    let invalid = run(scenario(), 1000, 24, |_| async {
+        Ok("{\"order\":[999],\"reason\":\"invalid\"}".into())
+    })
+    .await
+    .unwrap();
+    assert_eq!(invalid.stop_reason, "invalid_reply");
+    assert_eq!(invalid.agent.accepted_clearances, 0);
+    let failed = run(scenario(), 1000, 24, |_| async {
+        anyhow::bail!("private provider detail")
+    })
+    .await
+    .unwrap();
+    assert_eq!(failed.stop_reason, "provider_error");
+    assert_eq!(failed.exchanges.len(), 1);
+    let wait = run(scenario(), 1000, 3, |_| async {
+        Ok("{\"order\":[],\"reason\":\"wait\"}".into())
+    })
+    .await
+    .unwrap();
+    assert_eq!(wait.stop_reason, "call_limit");
+    assert_eq!(wait.exchanges.len(), 3);
+    assert!(!wait.agent.complete);
+}
+#[tokio::test]
+async fn graph_resource_deadlock_stops_without_useless_model_calls() {
+    let mut input = scenario();
+    for f in &mut input.flights {
+        f.destination_stand = "A".into();
+    }
+    let result = run(input, 1000, 24, |input| async move { Ok(choose(&input)) })
+        .await
+        .unwrap();
+    assert_eq!(result.stop_reason, "resource_deadlock");
+    assert_eq!(result.agent.parked_flights, 1);
+    assert!(result.exchanges.len() < 24);
+    assert!(result.agent_journal.replay().is_ok());
+}
+
+#[tokio::test]
+async fn individually_allowed_requests_are_revalidated_in_batch_order() {
+    let result=run(scenario(),1000,24,|input|async move {
+        let order=input["clearance_checks"].as_array().unwrap().iter().enumerate().filter(|(_,c)|c["allowed"]==true).map(|(i,_)|i).collect::<Vec<_>>();
+        Ok(json!({"order":order,"reason":"deliberately submit individually allowed requests together"}).to_string())
+    }).await.unwrap();
+    assert!(result.agent.complete);
+    assert!(
+        result.agent.held_requests > 0,
+        "competing runway requests should not both be granted"
+    );
+    assert!(result.agent_journal.replay().is_ok());
+}

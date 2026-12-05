@@ -31,7 +31,9 @@ async fn main() -> anyhow::Result<()> {
         Some(path) => serde_json::from_slice(&std::fs::read(path)?)?,
         None => serde_json::from_str(include_str!("../config/two-flight-schedule.json"))?,
     };
-    let controller = Controller::from_env()?;
+    let controller = Controller::from_env()?.with_instruction(
+        shadow_tower::operations_benchmark::instruction_for(&scenario),
+    );
     let model = controller.model.clone();
     let tokens = controller.max_tokens;
     // Reserve the artifact before spending any model calls. Never overwrite.

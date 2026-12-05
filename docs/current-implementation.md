@@ -15,6 +15,9 @@ changes. Live Particle operations still use the coarse shared surface reservatio
 The [operational graph](operational-graph.md) derives route relationships and
 clearance endpoints from those plans. Its pure assessment query powers scripted
 preflight and map blockage explanations, with read-only graph/history endpoints.
+Bounded CLI graph-controller trials now feed these observations to Particle; the
+first recorded trial matched the stronger scripted baseline at tick 1931. The
+segmented live server remains disabled pending checkpoint/pacing integration.
 
 This document records existing functionality. See [vision](vision.md), [target architecture](architecture.md), and [roadmap](roadmap.md) for intended direction.
 

@@ -289,6 +289,11 @@ impl Tracker {
         Ok(())
     }
 
+    /// Compact physical progress for controller observations; no cell arrays.
+    pub fn traffic_summary(&self) -> serde_json::Value {
+        serde_json::Value::Array(self.aircraft.iter().map(|(id,a)| serde_json::json!({"flight_id":id,"route_progress_m":a.state.progress_m,"occupied_section_count":a.state.occupied.len(),"reserved_section_count":a.state.reserved.len()})).collect())
+    }
+
     /// Claimed sections only, for compact engine observations and event deltas.
     pub fn claims(&self) -> BTreeMap<String, Claim> {
         let mut claims = BTreeMap::new();

@@ -266,3 +266,34 @@ The completed validation artifact is
 (the directory name was prepared before the date rolled over). The public
 single-flight deployment was not changed. This remains assigned-route control
 with a shared surface resource and paused airborne waits.
+
+## Graph-informed mapped Particle trial — 2026-12-04
+
+The first bounded graph-controller run used the same simultaneous C12/C14
+section scenario as the scripted integration. Particle received the compact
+operational graph, flight phases/timings, route progress, dimensions, owners, and
+clearance assessments. A separate graph prompt and event-driven decision cadence
+were used; this is not directly comparable to earlier coarse-surface prompts.
+
+Particle completed both flights at tick 1931 with 478 resolved wait seconds,
+10 accepted clearances, and zero rejected requests: exactly the stronger scripted
+baseline. Nine calls at temperature zero and a 1024-token output cap reported
+$0.00384987 total cost. The largest observation was 15,133 bytes. The cap was
+24 calls. All three journals replay-verified.
+
+At tick zero it selected both pushbacks. The clearances execute sequentially at
+the same tick; this is not a delay between aircraft movements. Its later replies
+identified B's ground reservations as blocking A's taxi-out, and allowed
+concurrent arrival ground movement once the engine reported the sections clear.
+The graph did not cause it to invent an adjacent-stand pushback prohibition.
+
+This establishes integration, not broad controller quality: one trial, with only
+one currently allowed request in eight of nine calls. Rules about adjacent
+pushbacks, spacing, and safe waiting locations need explicit procedures and
+reviewed scenarios before they can be evaluated. No fine-tuning or MCP was used.
+
+Sanitized results: `docs/benchmark-results/2026-12-04-graph-particle.json`. Local
+raw evidence: `~/.local/share/shadow-tower/benchmarks/graph-particle-20261204/`,
+including exported scenario, source patch and hashes, full prompt/observations,
+provider usage, decisions, and journals. The map at local port 8103 replays this
+recorded run without model calls. Public deployment was not changed.

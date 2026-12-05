@@ -87,6 +87,52 @@ For the simultaneous C12/C14 schedule, A's taxi-out is blocked by B at tick 67.
 At tick 438, before that tick's clearances, it is permitted after B's takeoff, while the common holding-point
 relationship remains true. The existing scripted completion remains tick 1931.
 
-No MCP server or model fine-tuning is involved. Particle's segmented-surface
-observation/policy trial is still gated separately; this supplies the shared
-query layer that such a trial can use.
+No MCP server or model fine-tuning is involved. Bounded CLI model trials now
+consume the graph and assessment interface described below. Live segmented
+controller playback remains disabled pending checkpoint/pacing work.
+
+## Bounded graph controller trials
+
+`airport_agent` selects a separate graph prompt for version-2 section scenarios.
+Older coarse scenarios retain their original prompt and decision behavior.
+Graph observations include compact airport relationships, flight phases and
+stage durations, route progress and claim counts, runway/stand owners, configured
+aircraft dimensions, pending requests, and their current clearance assessments.
+They omit the thousands of raw cell claims. Coordinates are clearance endpoints,
+not current aircraft positions. Each serialized observation is capped at 64 KiB.
+The artifact records the exact prompt and every observation/reply used.
+
+The movement engine still updates each simulated second. Model calls happen only
+when at least one pending request is allowed and the pending requests, their
+availability, or a flight phase changes. After a decision, the resulting state
+becomes the comparison point, so a deliberately omitted request is not immediately
+asked again on the next second of unchanged movement. If traffic is moving,
+voluntary waits last until the next such decision opportunity; arbitrary timed
+waits are not exposed in this first interface. With no movement or future release,
+voluntary waits can repeat one tick later until the call cap. If every pending
+request is blocked and no movement/release can change that, the run stops as
+`resource_deadlock` without more model calls.
+
+The same typed clearance indices are used as before. Requests in a returned batch
+are revalidated sequentially: checks computed before the batch do not grant
+reservations. Invalid responses, provider failure, observation limits, horizon,
+and call limits retain an incomplete result with no scripted fallback. Version-3
+benchmark artifacts identify the new decision policy and include both scripted
+baselines with all three journals replay-verified.
+
+Export the mapped scenario without starting a server, then run a capped trial:
+
+```sh
+SHADOW_MAP_CONFIG=config/kpdx-segmented-flight.json \
+SHADOW_MAP_EXPORT=/new/path/scenario.json cargo run --release
+# Supply SHADOW_LLM_ENDPOINT, SHADOW_LLM_MODEL, and SHADOW_LLM_KEY externally.
+cargo run --release --example airport_agent -- \
+  --scenario /new/path/scenario.json --until 10000 --max-calls 24 \
+  --output /new/path/result.json
+```
+
+A completed result can be viewed with `SHADOW_TELEMETRY=operations-map`, the same
+mapped config, and `SHADOW_MAP_JOURNAL=/new/path/result.json`. This is replay of
+actual model decisions, not an ongoing model session. `operations-live` continues
+to reject segmented configs before provider access. There is no automatic retry,
+repeat run, or public deployment.

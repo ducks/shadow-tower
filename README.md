@@ -38,8 +38,9 @@ See [DEPLOY.md](DEPLOY.md) before exposing the server publicly.
 The [surface section tracker](docs/surface-tracker.md) is the next ground-movement
 foundation: independent reservations and occupancy with aircraft-length clearance.
 It has a headless intersection exercise and an opt-in PDX mapped preview with
-concurrent ground movement. See its documentation for the run command; Particle
-trials still use the previously validated coarse surface model. The
+concurrent ground movement. See its documentation for the run command. Bounded
+model trials can now use graph-based observations; live segmented runs remain
+disabled pending checkpoint/pacing integration. The
 [operational graph](docs/operational-graph.md) connects these routes and explains
 current clearance blockers and downstream shared resources.
 

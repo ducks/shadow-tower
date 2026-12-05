@@ -370,6 +370,12 @@ impl State {
         }
     }
 
+    pub fn surface_traffic(&self) -> serde_json::Value {
+        self.surface
+            .as_ref()
+            .map(|s| s.traffic_summary())
+            .unwrap_or_else(|| serde_json::json!([]))
+    }
     pub fn surface_claims(&self) -> BTreeMap<String, crate::surface::Claim> {
         self.surface
             .as_ref()

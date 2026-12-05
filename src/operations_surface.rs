@@ -160,6 +160,9 @@ impl Runtime {
         };
         build().map_err(rejection)
     }
+    pub fn traffic_summary(&self) -> serde_json::Value {
+        self.tracker.traffic_summary()
+    }
     pub fn claims(&self) -> BTreeMap<String, surface::Claim> {
         self.tracker.claims()
     }

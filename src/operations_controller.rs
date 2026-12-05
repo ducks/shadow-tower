@@ -6,6 +6,7 @@ pub struct Controller {
     client: reqwest::Client,
     endpoint: String,
     key: Option<String>,
+    instruction: &'static str,
     pub model: String,
     pub max_tokens: u32,
 }
@@ -39,16 +40,21 @@ impl Controller {
                 .timeout(Duration::from_secs(45))
                 .redirect(reqwest::redirect::Policy::none())
                 .build()?,
+            instruction: crate::operations_benchmark::INSTRUCTION,
             endpoint,
             key: std::env::var("SHADOW_LLM_KEY").ok(),
             model,
             max_tokens,
         })
     }
+    pub fn with_instruction(mut self, instruction: &'static str) -> Self {
+        self.instruction = instruction;
+        self
+    }
     /// Return the bounded provider body, including non-success HTTP status, for
     /// audit. Never include credentials or echo provider errors into UI status.
     pub async fn complete(&self, observation: Value) -> anyhow::Result<Value> {
-        let mut request=self.client.post(&self.endpoint).json(&json!({"model":self.model,"temperature":0,"max_tokens":self.max_tokens,"response_format":{"type":"json_object"},"messages":[{"role":"system","content":crate::operations_benchmark::INSTRUCTION},{"role":"user","content":observation.to_string()}]}));
+        let mut request=self.client.post(&self.endpoint).json(&json!({"model":self.model,"temperature":0,"max_tokens":self.max_tokens,"response_format":{"type":"json_object"},"messages":[{"role":"system","content":self.instruction},{"role":"user","content":observation.to_string()}]}));
         if let Some(key) = &self.key {
             request = request.bearer_auth(key);
         }
