@@ -20,9 +20,23 @@ pub struct Durations {
     pub taxi_in: Tick,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FlightKind {
+    #[default]
+    Return,
+    Departure,
+}
+impl FlightKind {
+    fn is_return(&self) -> bool {
+        *self == Self::Return
+    }
+}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FlightPlan {
+    #[serde(default, skip_serializing_if = "FlightKind::is_return")]
+    pub kind: FlightKind,
     pub id: String,
     pub origin_stand: String,
     pub destination_stand: String,
@@ -53,6 +67,8 @@ pub enum Phase {
     HoldingShort,
     TakingOff,
     Circuit,
+    Departing,
+    Departed,
     AwaitingLanding,
     Landing,
     AwaitingTaxiIn,
@@ -404,7 +420,9 @@ impl State {
         self.resources.owner(&stand_key(stand))
     }
     pub fn complete(&self) -> bool {
-        self.flights.values().all(|f| f.phase == Phase::Parked)
+        self.flights
+            .values()
+            .all(|f| matches!(f.phase, Phase::Parked | Phase::Departed))
     }
     fn next_due(&self) -> Option<(Tick, String)> {
         self.flights
@@ -490,9 +508,17 @@ impl State {
                         surface.departed(&id)?;
                     }
                     self.resource(due, &id, &runway, false, events)?;
-                    (Phase::Circuit, Some(f.plan.durations.circuit))
+                    (
+                        if f.plan.kind == FlightKind::Departure {
+                            Phase::Departing
+                        } else {
+                            Phase::Circuit
+                        },
+                        Some(f.plan.durations.circuit),
+                    )
                 }
                 Phase::Circuit => (Phase::AwaitingLanding, None),
+                Phase::Departing => (Phase::Departed, None),
                 Phase::Landing => (Phase::AwaitingTaxiIn, None),
                 Phase::ExitingRunway => {
                     self.resource(due, &id, &runway, false, events)?;

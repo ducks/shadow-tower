@@ -58,6 +58,7 @@ pub struct Geometry {
     pub config: Config,
     pub scenario: Scenario,
     tracks: BTreeMap<String, Vec<Track>>,
+    departures: BTreeMap<String, shadow_tower::procedure_flight::Trajectory>,
 }
 fn ground(spec: GroundRouteSpec, elevation: f64) -> anyhow::Result<Track> {
     let route = GroundRoute::from_spec(spec).map_err(|e| anyhow::anyhow!("route: {e:?}"))?;
@@ -120,6 +121,23 @@ impl Geometry {
         );
         let root = path.parent().unwrap_or(Path::new("."));
         let package = Package::from_env()?;
+        let procedures = config
+            .procedures
+            .as_ref()
+            .map(
+                |file| -> anyhow::Result<shadow_tower::procedures::Context> {
+                    shadow_tower::procedures::Context::load(
+                        &path.parent().unwrap_or(Path::new(".")).join(file),
+                    )
+                },
+            )
+            .transpose()?;
+        if let Some(context) = &procedures {
+            anyhow::ensure!(
+                context.catalog.airport_id == package.airport.icao,
+                "procedure airport mismatch"
+            );
+        }
         let elevation = package.manifest.elevation_m;
         let air: AirRouteSpec = package.circuit.clone();
         let duration = air.duration_seconds()?.ceil() as u64;
@@ -160,8 +178,11 @@ impl Geometry {
             frames: landing_frames,
         };
         let mut tracks = BTreeMap::new();
+        let mut departures = BTreeMap::new();
         let mut flights = vec![];
         for f in &config.flights {
+            let intent = procedures.as_ref().and_then(|p| p.flight_routes.get(&f.id));
+            let profile = intent.and_then(|i| i.departure_profile.as_ref());
             let from = config
                 .stands
                 .get(&f.origin)
@@ -190,21 +211,73 @@ impl Geometry {
                 separation(takeoff.frames.last().unwrap(), &first) < 1.,
                 "lineup disconnected from takeoff"
             );
-            takeoff.frames.extend(
-                (1..=departure::FINISH_SECONDS).map(|t| departure::frame(&origin, t).observation),
-            );
+            let takeoff_end = if profile.is_some() {
+                60
+            } else {
+                departure::FINISH_SECONDS
+            };
+            takeoff.frames.extend((1..=takeoff_end).map(|t| {
+                let mut frame = departure::frame(&origin, t).observation;
+                if let Some(profile) = profile {
+                    if t >= 35 {
+                        frame.altitude_m =
+                            Some(elevation + (t - 35) as f64 * profile.initial_climb_rate_mps);
+                        frame.vertical_rate_ms = Some(profile.initial_climb_rate_mps);
+                    }
+                }
+                frame
+            }));
+            let airborne = if let Some(profile) = profile {
+                let branch = procedures
+                    .as_ref()
+                    .unwrap()
+                    .catalog
+                    .branch(&intent.unwrap().departure)?;
+                let start = takeoff.frames.last().unwrap();
+                let trajectory = shadow_tower::procedure_flight::Trajectory::compile(
+                    branch,
+                    shadow_tower::ground::Position {
+                        latitude_deg: start.latitude,
+                        longitude_deg: start.longitude,
+                    },
+                    start.altitude_m.unwrap(),
+                    profile,
+                )?;
+                let frames = (0..=trajectory.duration_seconds().ceil() as u64)
+                    .map(|t| {
+                        let sample = trajectory.sample(t as f64).unwrap();
+                        let mut pose = observation(
+                            sample.position.latitude_deg,
+                            sample.position.longitude_deg,
+                            sample.altitude_m_msl,
+                            sample.heading_true_deg,
+                            profile.speed_mps,
+                            false,
+                        );
+                        pose.vertical_rate_ms = Some(sample.vertical_rate_mps);
+                        pose
+                    })
+                    .collect();
+                departures.insert(f.id.clone(), trajectory);
+                Track { frames }
+            } else {
+                circuit.clone()
+            };
             let exit = ground(arrival.exit, elevation)?;
             let taxi_in = ground(arrival.taxi, elevation)?;
             let stages = vec![
                 pushback,
                 taxi,
                 takeoff,
-                circuit.clone(),
+                airborne,
                 landing.clone(),
                 exit,
                 taxi_in,
             ];
             for (stage, pair) in stages.windows(2).enumerate() {
+                if profile.is_some() && stage >= 3 {
+                    break;
+                }
                 anyhow::ensure!(
                     separation(pair[0].frames.last().unwrap(), &pair[1].frames[0]) < 1.,
                     "disconnected phases for {} at stage {}: {}m",
@@ -215,6 +288,11 @@ impl Geometry {
             }
             let d: Vec<_> = stages.iter().map(Track::duration).collect();
             flights.push(FlightPlan {
+                kind: if profile.is_some() {
+                    shadow_tower::operations::FlightKind::Departure
+                } else {
+                    shadow_tower::operations::FlightKind::Return
+                },
                 id: f.id.clone(),
                 origin_stand: f.origin.clone(),
                 destination_stand: f.destination.clone(),
@@ -250,23 +328,6 @@ impl Geometry {
             .as_ref()
             .map(|s| s.build(&tracks))
             .transpose()?;
-        let procedures = config
-            .procedures
-            .as_ref()
-            .map(
-                |file| -> anyhow::Result<shadow_tower::procedures::Context> {
-                    shadow_tower::procedures::Context::load(
-                        &path.parent().unwrap_or(Path::new(".")).join(file),
-                    )
-                },
-            )
-            .transpose()?;
-        if let Some(context) = &procedures {
-            anyhow::ensure!(
-                context.catalog.airport_id == package.airport.icao,
-                "procedure airport mismatch"
-            );
-        }
         let scenario = Scenario {
             procedures,
             version: if surface.is_some() { 2 } else { 1 },
@@ -282,7 +343,14 @@ impl Geometry {
             config,
             scenario,
             tracks,
+            departures,
         })
+    }
+    pub fn departure_overlays(&self) -> Vec<serde_json::Value> {
+        self.departures.iter().map(|(id, trajectory)| {
+            let intent=&self.scenario.procedures.as_ref().unwrap().flight_routes[id];
+            serde_json::json!({"flight_id":id,"branch_id":intent.departure,"handoff_nm":intent.departure_profile.as_ref().unwrap().handoff_distance_nm,"points":trajectory.local_path()})
+        }).collect()
     }
     fn stage(f: &Flight, tick: u64) -> (usize, u64, bool) {
         let elapsed = tick.saturating_sub(f.phase_started_tick());
@@ -293,7 +361,8 @@ impl Geometry {
             Phase::TaxiingOut => (1, elapsed, true),
             Phase::HoldingShort => (1, u64::MAX, false),
             Phase::TakingOff => (2, elapsed, true),
-            Phase::Circuit => (3, elapsed, true),
+            Phase::Circuit | Phase::Departing => (3, elapsed, true),
+            Phase::Departed => (3, u64::MAX, false),
             Phase::AwaitingLanding => (3, u64::MAX, false),
             Phase::Landing => (4, elapsed, true),
             Phase::AwaitingTaxiIn => (4, u64::MAX, false),
@@ -347,12 +416,26 @@ impl Geometry {
         };
         let track = &self.tracks[id][stage];
         let elapsed = time.min(track.duration());
+        let active_published = if flight.phase() == Phase::Departing {
+            self.departures
+                .get(id)
+                .map(|t| t.sample(elapsed as f64).expect("bounded trajectory time"))
+        } else {
+            None
+        };
+        let handoff = if flight.phase() == Phase::Departed {
+            self.departures
+                .get(id)
+                .map(|t| t.sample(t.duration_seconds()).unwrap())
+        } else {
+            None
+        };
         serde_json::json!({
-            "flight_id":id,"tick":tick,"phase":flight.phase(),"pose":aircraft.observation,
+            "flight_id":id,"tick":tick,"phase":flight.phase(),"tracking_status":if flight.phase() == Phase::Departed {"handed_off_last_known_pose"} else {"tracked"},"pose":aircraft.observation,
             "active_movement":movement,"ground_edge":edge,"at_node":at_node,
-            "trajectory_stage":(["pushback","taxi_out","mapped_takeoff","fictional_circuit","mapped_landing","runway_exit","taxi_in"][stage]),
+            "trajectory_stage":if matches!(flight.phase(), Phase::Departing | Phase::Departed) { "published_departure" } else { ["pushback","taxi_out","mapped_takeoff","fictional_circuit","mapped_landing","runway_exit","taxi_in"][stage] },
             "stage_elapsed_seconds":elapsed,"stage_duration_seconds":track.duration(),"moving":moving,
-            "published_intent":graph.flight_routes.get(id),"active_published_edge":null
+            "published_intent":graph.flight_routes.get(id),"active_published_edge":active_published.as_ref().map(|p|&p.edge_id),"edge_fraction":active_published.as_ref().map(|p|p.edge_fraction),"handoff":handoff.map(|p|serde_json::json!({"edge_id":p.edge_id,"edge_fraction":p.edge_fraction,"remaining_route_retained":true}))
         })
     }
     pub fn aircraft(&self, id: &str, f: &Flight, tick: u64) -> Aircraft {
@@ -366,8 +449,12 @@ impl Geometry {
         }
         observation.icao24 = id.into();
         observation.callsign = id.into();
-        observation.observed_at = tick;
-        if !moving {
+        observation.observed_at = if f.phase() == Phase::Departed {
+            f.phase_started_tick()
+        } else {
+            tick
+        };
+        if !moving && f.phase() != Phase::Departed {
             observation.velocity_ms = Some(0.);
             observation.vertical_rate_ms = Some(0.);
         }
@@ -394,6 +481,89 @@ mod tests {
     use super::*;
     use shadow_sim_core::Simulation;
     use shadow_tower::operations::{Action, AirportModel, Permission, State};
+
+    #[test]
+    fn published_departures_handoff_without_returning_or_holding_runway() {
+        let geometry = Geometry::load(Path::new("config/kpdx-published-departures.json")).unwrap();
+        let (finished, journal) =
+            shadow_tower::operations::run_resource_aware(geometry.scenario.clone(), 10000).unwrap();
+        assert!(finished.state().complete());
+        assert!(finished
+            .state()
+            .flights()
+            .values()
+            .all(|f| f.phase() == Phase::Departed));
+        assert!(finished.state().runway_owner().is_none());
+        for stand in &geometry.scenario.stands {
+            assert!(finished.state().stand_owner(stand).unwrap().is_none());
+        }
+        assert!(finished
+            .state()
+            .surface_claims()
+            .values()
+            .all(|c| c.reserved_by.is_none() && c.occupied_by.is_none()));
+        assert_eq!(finished, journal.replay().unwrap());
+        let metrics = shadow_tower::operations_benchmark::metrics(&finished, &journal);
+        assert_eq!(metrics.accepted_clearances, 6);
+        assert_eq!(metrics.departed_flights, 2);
+        assert_eq!(metrics.parked_flights, 0);
+        assert!(!finished
+            .state()
+            .airport_graph()
+            .movements
+            .contains_key("FLIGHT_A/land"));
+        for id in ["FLIGHT_A", "FLIGHT_B"] {
+            let start = journal
+                .attempts
+                .iter()
+                .find_map(|a| match a {
+                    shadow_tower::operations::Attempt::Accepted { record } => {
+                        record.events.iter().find_map(|e| match &e.kind {
+                            shadow_tower::operations::EventKind::PhaseChanged {
+                                to: Phase::Departing,
+                                ..
+                            } if e.flight_id == id => Some(record.tick),
+                            _ => None,
+                        })
+                    }
+                    _ => None,
+                })
+                .unwrap();
+            let sim = journal.replay_at(start).unwrap();
+            assert_ne!(sim.state().runway_owner(), Some(id));
+            let traffic = geometry.traffic(
+                id,
+                &sim.state().flights()[id],
+                start,
+                sim.state().airport_graph(),
+            );
+            let edge = traffic["active_published_edge"].as_str().unwrap();
+            assert!(edge.ends_with("/010") && sim.state().airport_graph().edges.contains_key(edge));
+            assert_eq!(traffic["trajectory_stage"], "published_departure");
+            let final_traffic = geometry.traffic(
+                id,
+                &finished.state().flights()[id],
+                finished.tick(),
+                finished.state().airport_graph(),
+            );
+            assert!(final_traffic["active_published_edge"].is_null());
+            assert_eq!(
+                final_traffic["tracking_status"],
+                "handed_off_last_known_pose"
+            );
+            assert_eq!(
+                final_traffic["pose"]["observed_at"],
+                finished.state().flights()[id].phase_started_tick()
+            );
+            assert!(final_traffic["pose"]["velocity_ms"].as_f64().unwrap() > 0.);
+            assert!(final_traffic["handoff"]["edge_id"]
+                .as_str()
+                .unwrap()
+                .ends_with("/020"));
+            assert!(final_traffic["handoff"]["edge_fraction"].as_f64().unwrap() < 1.);
+        }
+        eprintln!("published departures finish at tick {}", finished.tick());
+    }
 
     #[test]
     fn published_context_resolves_and_survives_scenario_roundtrip() {

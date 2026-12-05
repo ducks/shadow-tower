@@ -38,8 +38,10 @@ See [DEPLOY.md](DEPLOY.md) before exposing the server publicly.
 The [published procedure context](docs/published-procedures.md) adds FAA cycle 2612
 LAVAA SEVEN departure and RNAV (GPS) Y runway 10L approach knowledge, including
 named fixes, ordered legs and restrictions. The optional procedure-context scenario
-passes per-flight route intent to the controller. Actual procedure execution is
-not enabled yet; the replay still uses its explicitly fictional circuit.
+passes per-flight route intent to the controller. The published-departures scenario
+now executes heading/intercept and track-to-fix geometry with explicit simulation
+profiles, handing aircraft off three nautical miles beyond runway release. Approaches
+remain reference data; the original return-loop scenario is unchanged.
 
 The [surface section tracker](docs/surface-tracker.md) is the next ground-movement
 foundation: independent reservations and occupancy with aircraft-length clearance.

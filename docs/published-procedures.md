@@ -1,6 +1,6 @@
 # Published PDX procedure context
 
-The first route-knowledge slice imports FAA cycle **2612**, effective November 26–December 24, 2026. It supplies real procedure relationships to the controller before a future airborne executor replaces the illustrative circuit. It does **not** make the existing two-plane replay fly these procedures.
+The first route-knowledge slice imports FAA cycle **2612**, effective November 26–December 24, 2026. It supplies real procedure relationships to the controller. The optional departure-only scenario now flies the local departure segment with a bounded geometric executor. The existing return-loop scenario remains separate.
 
 Included:
 
@@ -47,10 +47,55 @@ All airborne paths in that replay are **still the existing fictional circuit**. 
 
 ## Leg semantics and execution boundary
 
-Runway 10L's LAVAA branch begins `VI` (heading to intercept), then `CF` (course to RIVRR), then `TF` legs through COSUG, OKKOR and LAVAA. Neither the initial intercept nor a course-to-fix leg is silently converted to direct-to navigation. The guidance query identifies these as requiring implementation.
+Runway 10L's LAVAA branch begins `VI` (heading to intercept), then `CF` (course to RIVRR), then `TF` legs through COSUG, OKKOR and LAVAA. Neither the initial intercept nor a course-to-fix leg is silently converted to direct-to navigation. Reference-only queries retain an implementation boundary. When a departure profile is configured, the connected graph identifies heading-to-intercept and course-to-fix guidance.
 
 The common approach starts at BUXOM, then TRAYL, BLAZR and RW10L. The first missed-approach leg is the subsequent climb-to-altitude (`CA`), followed by direct BTG and a hold. Guidance marks that entire suffix as requiring missed-approach clearance; the runway's missed-approach-point marker is not confused with the start of that suffix.
 
-`IF` and `TF` guidance currently identify lateral targets only. They do not execute movement, smooth turns, select an altitude, satisfy restrictions or authorize landing. Raw `+ 03000` means at least 3000 feet, not an exact profile sample. The 18000-foot transition altitude is not LAVAA's top altitude: ATC assigns that. The chart's heading/course is magnetic; map geometry uses true bearings, so an executor must handle the distinction.
+Approach `IF` and `TF` guidance identify lateral targets only; approach execution is not implemented. Raw `+ 03000` means at least 3000 feet, not an exact profile sample. The 18000-foot transition altitude is not LAVAA's top altitude: ATC assigns that. The chart's heading/course is magnetic; map geometry uses true bearings, so an executor must handle the distinction.
 
-Next movement slice: implement initial heading/intercept guidance, explicit ATC altitude/profile selection, and separate departure/arrival lifecycles. A departure should hand off at its route boundary rather than loop into an unrelated approach. The previously discussed three-nautical-mile despawn rule must be reconciled with that boundary rather than truncating an assigned procedure silently.
+## Executable departure slice
+
+Use `config/kpdx-published-departures.json` to run two departure-only flights:
+
+```sh
+SHADOW_TELEMETRY=operations-map \
+SHADOW_MAP_CONFIG=config/kpdx-published-departures.json \
+SHADOW_LISTEN=127.0.0.1:8104 \
+cargo run --release --bin shadow-tower
+```
+
+The controller still issues pushback, taxi-out and takeoff permissions. The flight then
+transitions through `taking_off` → `departing` → `departed`, without landing or reserving
+a destination stand. The runway and ground footprint release at the end of the takeoff
+stage, before the airborne handoff. Departed aircraft disappear from the map; the traffic
+query retains their final pose, handoff edge and progress. That pose is marked last-known,
+with its handoff timestamp and speed; later queries do not pretend it is a fresh stationary
+aircraft observation. Old flight plans default to the
+return lifecycle and remain replayable. `durations.circuit` is the historical serialized
+field used for the airborne-stage duration in both lifecycles.
+
+`procedure_flight` supports VI → CF → TF sequences. It solves the heading/course intersection,
+requires it to be forward of the aircraft and before the terminating fix, and preserves all
+subsequent published fix coordinates. Unsupported legs, conditional restrictions and impossible
+intercepts fail loading; no fallback circuit or direct-to shortcut is substituted.
+
+`kpdx-departure-intent.json` supplies illustrative settings: +14.6° east magnetic variation,
+100 m/s groundspeed, 5000 ft MSL assigned altitude, 6 m/s climb, and 8 m/s initial climb.
+The takeoff adapter hands off at the existing 60-second runway-end point instead of continuing
+its old 150-second straight extension. Initial climb altitude is adjusted by the explicit
+profile; this is not a validated aircraft-performance simulation. The local equirectangular
+projection, no-wind assumption and instantaneous heading changes are deliberate limits;
+bank-limited turns, terrain and airborne separation are not implemented.
+
+The configured handoff is the first crossing of a **3 NM radius from runway-release position**.
+For runway 10L this occurs on the CF leg toward RIVRR, before reaching the fix. The aircraft has
+left local control, not completed LAVAA SEVEN. The remaining assigned route stays recorded.
+The map's **Departure routes** button shows the actually flown local segment and its handoff
+marker. Extending the radius exercises subsequent TF legs, but the loader rejects a boundary
+beyond the available procedure branch.
+
+The included preview uses scripted resource-aware clearances; it does not make model calls.
+The same exported scenario works with the bounded graph-controller benchmark. Source procedure
+data, resolved timing and the selected profile are retained in its journal.
+
+Next: bank-limited turns and a separate inbound lifecycle following the published approach.

@@ -191,12 +191,14 @@ impl Graph {
                 &format!("{} exit to taxi route", scenario.runway),
                 location(arr, 1),
             );
-            graph.node(
-                &approach,
-                NodeKind::ArrivalBoundary,
-                &format!("{} arrival boundary", flight.id),
-                None,
-            );
+            if flight.kind != crate::operations::FlightKind::Departure {
+                graph.node(
+                    &approach,
+                    NodeKind::ArrivalBoundary,
+                    &format!("{} arrival boundary", flight.id),
+                    None,
+                );
+            }
             let permissions = [
                 Permission::Pushback,
                 Permission::TaxiOut,
@@ -212,6 +214,11 @@ impl Graph {
                 vec![runway.clone(), exit, dest.clone()],
             ];
             for (index, (permission, path)) in permissions.into_iter().zip(paths).enumerate() {
+                if flight.kind == crate::operations::FlightKind::Departure
+                    && matches!(permission, Permission::Land | Permission::TaxiIn)
+                {
+                    continue;
+                }
                 let mut requires = scenario
                     .surface
                     .as_ref()
@@ -243,6 +250,10 @@ impl Graph {
                         requires,
                         next_movement: permissions
                             .get(index + 1)
+                            .filter(|_| {
+                                !(flight.kind == crate::operations::FlightKind::Departure
+                                    && permission == Permission::Takeoff)
+                            })
                             .map(|p| movement_id(&flight.id, *p)),
                     },
                 );

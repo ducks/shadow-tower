@@ -139,3 +139,35 @@ async fn published_routes_reach_controller_without_raw_record_bloat() {
     assert!(result.agent.complete);
     assert!(result.agent_journal.replay().unwrap().state().complete());
 }
+
+#[tokio::test]
+async fn departure_controller_finishes_without_landing_requests() {
+    let mut input = scenario();
+    input.runway = "10L".into();
+    for flight in &mut input.flights {
+        flight.kind = shadow_tower::operations::FlightKind::Departure;
+    }
+    input.procedures = Some(
+        shadow_tower::procedures::Context::load(std::path::Path::new(
+            "config/procedures/kpdx-departure-intent.json",
+        ))
+        .unwrap(),
+    );
+    let result = run(input, 1000, 24, |observation| async move {
+        assert_eq!(
+            observation["published_routes"]["status"],
+            "departure_profiles_configured"
+        );
+        for request in observation["pending_requests"].as_array().unwrap() {
+            assert_ne!(request["permission"], "land");
+        }
+        Ok(choose(&observation))
+    })
+    .await
+    .unwrap();
+    assert!(result.agent.complete);
+    assert_eq!(result.agent.departed_flights, 2);
+    assert_eq!(result.agent.accepted_clearances, 6);
+    assert_eq!(result.agent.parked_flights, 0);
+    assert!(result.agent_journal.replay().unwrap().state().complete());
+}

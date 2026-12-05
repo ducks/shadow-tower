@@ -65,6 +65,8 @@ pub struct Context {
 #[serde(deny_unknown_fields)]
 pub struct Intent {
     pub departure: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub departure_profile: Option<crate::procedure_flight::Profile>,
     pub approach: String,
 }
 #[derive(Debug, Serialize)]
@@ -205,7 +207,17 @@ impl Context {
                 .flight_routes
                 .get(&flight.id)
                 .ok_or_else(|| anyhow::anyhow!("missing flight route"))?;
+            if let Some(profile) = &intent.departure_profile {
+                profile.validate()?;
+                anyhow::ensure!(
+                    flight.kind == crate::operations::FlightKind::Departure,
+                    "executable profile requires departure lifecycle"
+                );
+            }
             let departure = self.catalog.branch(&intent.departure)?;
+            if let Some(profile) = &intent.departure_profile {
+                profile.validate_branch(departure)?;
+            }
             let approach = self.catalog.branch(&intent.approach)?;
             anyhow::ensure!(
                 departure.kind == "departure" && departure.transition == format!("RW{runway}"),
@@ -222,6 +234,27 @@ impl Context {
         }
         Ok(())
     }
+    pub fn departure_configured(&self, branch: &str) -> bool {
+        self.flight_routes
+            .values()
+            .any(|r| r.departure == branch && r.departure_profile.is_some())
+    }
+    pub fn guidance_label(&self, branch: &Branch, index: usize) -> &'static str {
+        if self.departure_configured(&branch.id) {
+            match branch.legs[index].path_terminator.as_str() {
+                "VI" => return "heading_to_intercept",
+                "CF" => return "course_to_fix",
+                _ => {}
+            }
+        }
+        match branch.guidance(index) {
+            Guidance::InitialFix { .. } => "initial_fix",
+            Guidance::TrackToFix { .. } => "track_to_fix",
+            Guidance::RequiresImplementation { .. } => "requires_implementation",
+            Guidance::MissedApproachRequiresClearance => "missed_approach_requires_clearance",
+            Guidance::EndOfBranch => "end_of_branch",
+        }
+    }
     /// Compact, provider-independent model context; raw records remain in catalog.
     pub fn observation(&self) -> serde_json::Value {
         let ids: BTreeSet<_> = self
@@ -230,7 +263,7 @@ impl Context {
             .flat_map(|r| [&r.departure, &r.approach])
             .collect();
         serde_json::json!({
-            "status":"reference_intent_only_not_executed",
+            "status":if self.flight_routes.values().any(|r|r.departure_profile.is_some()) {"departure_profiles_configured"} else {"reference_intent_only_not_executed"},
             "airport_id":self.catalog.airport_id,"cycle":self.catalog.cycle,
             "flight_routes":self.flight_routes,
             "limitations":self.catalog.limitations,"notes":self.catalog.notes,
@@ -241,7 +274,7 @@ impl Context {
                     "altitude_description":l.altitude_description,"altitude_1_ft_or_fl":l.altitude_1,
                     "altitude_2_ft_or_fl":l.altitude_2,"speed_limit_kt":l.speed_limit,
                     "magnetic_course_tenths_deg":l.magnetic_course,
-                    "lateral_guidance":match b.guidance(i) { Guidance::InitialFix {..} => "initial_fix", Guidance::TrackToFix {..} => "track_to_fix", Guidance::RequiresImplementation {..} => "requires_implementation", Guidance::MissedApproachRequiresClearance => "missed_approach_requires_clearance", Guidance::EndOfBranch => "end_of_branch" }
+                    "lateral_guidance":self.guidance_label(b,i)
                 })).collect::<Vec<_>>()
             })).collect::<Vec<_>>()
         })

@@ -166,4 +166,4 @@ as the map, including the corrected pushback nose heading.
 The fictional circuit has no active published edge. Takeoff and landing have active clearance
 movements but no ground-edge claim for their entire sampled trajectory. This preserves the
 distinction between the runway resource, its clearance-scale path, and airborne position.
-The flight executor has not yet been changed to fly the published procedures.
+The departure-only scenario now populates `active_published_edge` and `edge_fraction` while airborne. At its configured handoff boundary it retains final route progress in `handoff` and removes the aircraft from the map. Approaches remain reference-only. See `published-procedures.md`.

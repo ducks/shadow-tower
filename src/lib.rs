@@ -18,3 +18,5 @@ pub mod air_route;
 pub mod procedures;
 
 pub mod navigation_graph;
+
+pub mod procedure_flight;

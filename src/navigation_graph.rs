@@ -4,7 +4,6 @@ use crate::{
     ground::Position,
     operations::Scenario,
     operations_graph::{Graph, NodeKind},
-    procedures::Guidance,
 };
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -53,6 +52,7 @@ pub struct PublishedPath {
 pub struct FlightRoutes {
     pub departure: String,
     pub approach: String,
+    pub departure_execution: String,
 }
 pub fn movement_edge(movement: &str, index: usize) -> String {
     format!("movement/{movement}/{index}")
@@ -145,15 +145,7 @@ impl Graph {
                     );
                     id
                 };
-                let guidance = match branch.guidance(index) {
-                    Guidance::InitialFix { .. } => "initial_fix",
-                    Guidance::TrackToFix { .. } => "track_to_fix",
-                    Guidance::RequiresImplementation { .. } => "requires_implementation",
-                    Guidance::MissedApproachRequiresClearance => {
-                        "missed_approach_requires_clearance"
-                    }
-                    Guidance::EndOfBranch => unreachable!(),
-                };
+                let guidance = context.guidance_label(branch, index);
                 let edge_id = format!("procedure/{}/{:03}", branch.id, leg.sequence);
                 self.edges.insert(
                     edge_id.clone(),
@@ -185,7 +177,11 @@ impl Graph {
                     edges,
                     cycle: catalog.cycle.clone(),
                     source_sha256: catalog.data_sha256.clone(),
-                    execution: "reference_only".into(),
+                    execution: if context.departure_configured(&branch.id) {
+                        "departure_profile_configured".into()
+                    } else {
+                        "reference_only".into()
+                    },
                 },
             );
         }
@@ -198,6 +194,11 @@ impl Graph {
                     FlightRoutes {
                         departure: r.departure.clone(),
                         approach: r.approach.clone(),
+                        departure_execution: if r.departure_profile.is_some() {
+                            "profile_configured".into()
+                        } else {
+                            "reference_only".into()
+                        },
                     },
                 )
             })
