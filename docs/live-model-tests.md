@@ -297,3 +297,38 @@ raw evidence: `~/.local/share/shadow-tower/benchmarks/graph-particle-20261204/`,
 including exported scenario, source patch and hashes, full prompt/observations,
 provider usage, decisions, and journals. The map at local port 8103 replays this
 recorded run without model calls. Public deployment was not changed.
+
+## Six-stand Particle departure trial — 2026-12-06
+
+Particle-1 controlled the C10/C12/C14/C16/C18/C20 departure scenario after
+an offline controller and HTTP-adapter check. The graph observation schema
+changed to v2 to reference movement relationships once instead of duplicating
+them in every clearance assessment. Scheduled spawning is explained explicitly.
+The largest model observation was 60,885 bytes, below the unchanged 65,536-byte
+limit.
+
+All six aircraft departed at tick **1833**, matching the resource-aware scripted
+baseline's completion time and 3,994 resolved wait ticks. Particle used 16 calls,
+18 accepted clearances and **three rejected requests**, versus zero rejections
+for that baseline. Provider-reported total cost was **$0.01549583**, with
+temperature zero, a 1,024-token reply cap and a 32-call run cap. All three journals
+replay exactly.
+
+At tick 790, Particle correctly identified C14 takeoff as the only currently
+allowed request, but submitted C16 taxi-out, C10 taxi-out and C12 pushback in
+the same batch. Its explanation assumed the takeoff clearance immediately
+removed C14's ground occupancy and subsequent taxi clearances immediately
+unblocked following movements. Clearances start movement; they do not complete
+it or advance time. The engine rejected all three blocked requests, then later
+accepted them as physical reservations cleared. The finish time was unaffected.
+
+This is a successful integration trial, not evidence of better sequencing:
+15 of 16 calls had only one currently allowed request. The remaining call
+offered three initial pushbacks. Routes and flight profiles remain configured,
+and airborne separation is not modeled.
+
+Sanitized evidence: `docs/benchmark-results/2026-12-06-six-stand-particle.json`.
+Raw prompt, observations, replies, usage, source revision/patch and journals:
+`~/.local/share/shadow-tower/benchmarks/six-stand-particle-20261206/`.
+Local port **8106** replays the model decisions without ongoing provider calls;
+port 8105 retains the scripted comparison.

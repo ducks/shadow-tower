@@ -493,6 +493,51 @@ mod tests {
     use shadow_sim_core::Simulation;
     use shadow_tower::operations::{Action, AirportModel, Permission, State};
 
+    #[tokio::test]
+    async fn six_stand_graph_controller_observations_fit_and_complete() {
+        let geometry =
+            Geometry::load(Path::new("config/kpdx-multi-stand-departures.json")).unwrap();
+        let result = shadow_tower::operations_benchmark::run(
+            geometry.scenario,
+            10000,
+            32,
+            |input| async move {
+                assert!(serde_json::to_vec(&input).unwrap().len() <= 65536);
+                for request in input["pending_requests"].as_array().unwrap() {
+                    let id = request["flight_id"].as_str().unwrap();
+                    assert_ne!(input["traffic"][id]["phase"], "scheduled");
+                }
+                let index = input["clearance_checks"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .position(|check| check["allowed"] == true)
+                    .unwrap();
+                Ok(
+                    serde_json::json!({"order":[index],"reason":"offline first available request"})
+                        .to_string(),
+                )
+            },
+        )
+        .await
+        .unwrap();
+        assert!(result.agent.complete, "{}", result.stop_reason);
+        assert_eq!(result.agent.departed_flights, 6);
+        assert_eq!(result.agent.accepted_clearances, 18);
+        assert_eq!(result.agent.held_requests, 0);
+        assert_eq!(result.exchanges.len(), 18);
+        assert!(result.agent_journal.replay().unwrap().state().complete());
+        eprintln!(
+            "six-flight observations: max {} bytes",
+            result
+                .exchanges
+                .iter()
+                .map(|e| serde_json::to_vec(&e.observation).unwrap().len())
+                .max()
+                .unwrap()
+        );
+    }
+
     #[test]
     fn multiple_stand_departures_load_and_finish() {
         let geometry =

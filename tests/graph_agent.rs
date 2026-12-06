@@ -26,11 +26,25 @@ fn scenario() -> Scenario {
     scenario
 }
 fn choose(input: &Value) -> String {
-    assert_eq!(input["schema"], "airport_graph_v1");
+    assert_eq!(input["schema"], "airport_graph_v2");
     assert!(input.get("state").is_none());
     assert!(input.get("ground_progress").is_some());
     assert!(serde_json::to_vec(input).unwrap().len() <= 65536);
     let checks = input["clearance_checks"].as_array().unwrap();
+    for check in checks {
+        assert!(check.get("relationships").is_none());
+        assert!(check.get("downstream_relationships").is_none());
+        for key in ["movement_id", "downstream_movement_id"] {
+            if let Some(id) = check[key].as_str() {
+                assert!(input["airport_graph"]["movements"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|m| m["id"] == id));
+                assert!(input["airport_graph"]["relationships"].get(id).is_some());
+            }
+        }
+    }
     assert!(
         checks.iter().any(|c| c["allowed"] == true),
         "called model with no available clearance"

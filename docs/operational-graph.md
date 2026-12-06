@@ -169,3 +169,18 @@ distinction between the runway resource, its clearance-scale path, and airborne 
 The departure-only scenario now populates `active_published_edge` and `edge_fraction` while airborne. At its configured handoff boundary it retains final route progress in `handoff` and removes the aircraft from the map. Approaches remain reference-only. See `published-procedures.md`.
 
 Bank-limited departure arcs also expose `transitioning_to` and signed `bank_deg`. A transition references both existing procedure edges; it does not invent another published fix or mark a fly-by fix as physically overflown.
+
+### Six-stand controller inputs
+
+The controller observation schema is now `airport_graph_v2`. Clearance checks
+retain their current allowed/rejected result, blockers and explanation, but
+reference `movement_id` and `downstream_movement_id` instead of duplicating
+movement summaries and relationship lists. Resolve these IDs through
+`airport_graph.movements` and `airport_graph.relationships`. The complete
+graph and read-only clearance endpoints retain their existing representation.
+The 64 KiB controller observation cap remains enforced.
+
+The controller instruction explains automatic occupancy-aware spawning:
+scheduled flights own no physical space and cannot receive clearances until
+the engine spawns them. This state is distinct from an aircraft already parked
+at its stand but waiting for its release time.
