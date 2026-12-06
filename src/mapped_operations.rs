@@ -435,7 +435,7 @@ impl Geometry {
             "active_movement":movement,"ground_edge":edge,"at_node":at_node,
             "trajectory_stage":if matches!(flight.phase(), Phase::Departing | Phase::Departed) { "published_departure" } else { ["pushback","taxi_out","mapped_takeoff","fictional_circuit","mapped_landing","runway_exit","taxi_in"][stage] },
             "stage_elapsed_seconds":elapsed,"stage_duration_seconds":track.duration(),"moving":moving,
-            "published_intent":graph.flight_routes.get(id),"active_published_edge":active_published.as_ref().map(|p|&p.edge_id),"edge_fraction":active_published.as_ref().map(|p|p.edge_fraction),"handoff":handoff.map(|p|serde_json::json!({"edge_id":p.edge_id,"edge_fraction":p.edge_fraction,"remaining_route_retained":true}))
+            "published_intent":graph.flight_routes.get(id),"active_published_edge":active_published.as_ref().map(|p|&p.edge_id),"edge_fraction":active_published.as_ref().map(|p|p.edge_fraction),"bank_deg":active_published.as_ref().map(|p|p.bank_deg),"transitioning_to":active_published.as_ref().and_then(|p|p.transitioning_to.as_ref()),"handoff":handoff.map(|p|serde_json::json!({"edge_id":p.edge_id,"edge_fraction":p.edge_fraction,"transitioning_to":p.transitioning_to,"bank_deg":p.bank_deg,"remaining_route_retained":true}))
         })
     }
     pub fn aircraft(&self, id: &str, f: &Flight, tick: u64) -> Aircraft {

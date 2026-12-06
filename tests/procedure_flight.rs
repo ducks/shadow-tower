@@ -1,10 +1,14 @@
 use shadow_tower::{ground::Position, procedure_flight::Trajectory, procedures::Context};
 fn setup() -> (Context, Position) {
+    let mut context = Context::load(std::path::Path::new(
+        "config/procedures/kpdx-departure-intent.json",
+    ))
+    .unwrap();
+    for route in context.flight_routes.values_mut() {
+        route.departure_profile.as_mut().unwrap().max_bank_deg = None;
+    }
     (
-        Context::load(std::path::Path::new(
-            "config/procedures/kpdx-departure-intent.json",
-        ))
-        .unwrap(),
+        context,
         Position {
             latitude_deg: 45.583428,
             longitude_deg: -122.566444,
@@ -101,4 +105,94 @@ fn extending_control_area_follows_published_track_to_fix_legs() {
         .unwrap()
         .edge_id
         .ends_with("/050"));
+}
+
+#[test]
+fn bank_limited_intercept_has_continuous_heading_and_real_transition_state() {
+    let (c, start) = setup();
+    let intent = &c.flight_routes["FLIGHT_A"];
+    let mut profile = intent.departure_profile.clone().unwrap();
+    profile.max_bank_deg = Some(25.);
+    let route = Trajectory::compile(
+        c.catalog.branch(&intent.departure).unwrap(),
+        start,
+        210.,
+        &profile,
+    )
+    .unwrap();
+    let max_rate = (9.80665 * 25_f64.to_radians().tan() / profile.speed_mps).to_degrees();
+    let mut turns = 0;
+    let dt = 0.02;
+    for i in 0..(route.duration_seconds() / dt).floor() as usize {
+        let a = route.sample(i as f64 * dt).unwrap();
+        let b = route.sample((i + 1) as f64 * dt).unwrap();
+        let heading_delta =
+            (b.heading_true_deg - a.heading_true_deg + 180.).rem_euclid(360.) - 180.;
+        assert!(heading_delta.abs() / dt <= max_rate + 1e-6);
+        let north = (b.position.latitude_deg - a.position.latitude_deg) * 111195.08;
+        let east = (b.position.longitude_deg - a.position.longitude_deg)
+            * 111195.08
+            * start.latitude_deg.to_radians().cos();
+        assert!((north.hypot(east) / dt - profile.speed_mps).abs() < 0.01);
+        let heading = east.atan2(north).to_degrees().rem_euclid(360.);
+        let tangent_error = (heading - a.heading_true_deg + 180.).rem_euclid(360.) - 180.;
+        assert!(tangent_error.abs() < 0.1, "nose and velocity disagree");
+        if a.bank_deg.abs() > 0. {
+            turns += 1;
+            assert_eq!(a.bank_deg, -25.);
+            assert!(a.edge_id.ends_with("/010"));
+            assert!(a.transitioning_to.as_ref().unwrap().ends_with("/020"));
+        }
+    }
+    assert!(turns > 100);
+    let end = route.sample(route.duration_seconds()).unwrap();
+    assert!(end.transitioning_to.is_none() && end.bank_deg == 0.);
+    assert!((end.heading_true_deg - 96.8).abs() < 1e-8);
+    let radius = ((end.position.latitude_deg - start.latitude_deg) * 111195.08).hypot(
+        (end.position.longitude_deg - start.longitude_deg)
+            * 111195.08
+            * start.latitude_deg.to_radians().cos(),
+    );
+    assert!((radius - 5556.).abs() < 1e-6);
+    assert!(route.local_path().len() > 100);
+}
+
+#[test]
+fn bank_profile_rejects_unhandled_passage_flags_and_preserves_legacy_serialization() {
+    let (c, start) = setup();
+    let intent = &c.flight_routes["FLIGHT_A"];
+    let mut profile = intent.departure_profile.clone().unwrap();
+    assert!(!serde_json::to_string(&profile)
+        .unwrap()
+        .contains("max_bank_deg"));
+    profile.max_bank_deg = Some(25.);
+    let mut branch = c.catalog.branch(&intent.departure).unwrap().clone();
+    branch.legs[1].waypoint_description = "EY  ".into();
+    assert!(Trajectory::compile(&branch, start, 210., &profile).is_err());
+    profile.max_bank_deg = Some(90.);
+    assert!(profile.validate().is_err());
+}
+
+#[test]
+fn control_boundary_can_end_inside_an_intercept_turn() {
+    let (c, start) = setup();
+    let intent = &c.flight_routes["FLIGHT_A"];
+    let mut profile = intent.departure_profile.clone().unwrap();
+    profile.max_bank_deg = Some(25.);
+    profile.handoff_distance_nm = 1.2;
+    let route = Trajectory::compile(
+        c.catalog.branch(&intent.departure).unwrap(),
+        start,
+        210.,
+        &profile,
+    )
+    .unwrap();
+    let sample = route.sample(route.duration_seconds()).unwrap();
+    assert!(sample.complete && sample.bank_deg != 0. && sample.transitioning_to.is_some());
+    let radius = ((sample.position.latitude_deg - start.latitude_deg) * 111195.08).hypot(
+        (sample.position.longitude_deg - start.longitude_deg)
+            * 111195.08
+            * start.latitude_deg.to_radians().cos(),
+    );
+    assert!((radius - 1.2 * 1852.).abs() < 1e-6);
 }

@@ -80,12 +80,15 @@ subsequent published fix coordinates. Unsupported legs, conditional restrictions
 intercepts fail loading; no fallback circuit or direct-to shortcut is substituted.
 
 `kpdx-departure-intent.json` supplies illustrative settings: +14.6° east magnetic variation,
-100 m/s groundspeed, 5000 ft MSL assigned altitude, 6 m/s climb, and 8 m/s initial climb.
+100 m/s groundspeed, 5000 ft MSL assigned altitude, 6 m/s climb, 8 m/s initial climb,
+and a 25-degree bank limit for airborne procedure turns.
 The takeoff adapter hands off at the existing 60-second runway-end point instead of continuing
 its old 150-second straight extension. Initial climb altitude is adjusted by the explicit
 profile; this is not a validated aircraft-performance simulation. The local equirectangular
-projection, no-wind assumption and instantaneous heading changes are deliberate limits;
-bank-limited turns, terrain and airborne separation are not implemented.
+projection and no-wind assumption remain deliberate limits. Procedure turns now use
+tangent circular arcs with radius `speed² / (9.80665 × tan(bank))`; heading is continuous
+and tangent to motion. Roll-in/roll-out dynamics, terrain and airborne separation are
+not implemented. The illustrative takeoff/landing adapters are not bank-controlled.
 
 The configured handoff is the first crossing of a **3 NM radius from runway-release position**.
 For runway 10L this occurs on the CF leg toward RIVRR, before reaching the fix. The aircraft has
@@ -98,4 +101,23 @@ The included preview uses scripted resource-aware clearances; it does not make m
 The same exported scenario works with the bounded graph-controller benchmark. Source procedure
 data, resolved timing and the selected profile are retained in its journal.
 
-Next: bank-limited turns and a separate inbound lifecycle following the published approach.
+The computed intercept and eligible fly-by fixes anticipate turns. Published fix coordinates
+remain unchanged in the graph; the flown curve can pass beside a fly-by fix. The current
+adapter accepts only an unmarked waypoint-passage flag for those curves and rejects
+fly-over or other marked passage semantics. Turns that overlap or cannot fit are rejected
+instead of reducing the radius beyond the configured bank limit. FAA's distinction between
+[fly-by and fly-over waypoints](https://www.faa.gov/air_traffic/publications/atpubs/aip_html/part2_enr_section_4.1.html)
+explains why these must remain different behaviors.
+
+During an arc, traffic reports the incoming `active_published_edge`, `transitioning_to`,
+and signed `bank_deg` (right positive), rather than pretending the plane passed directly
+over the corner. `edge_fraction` is the clamped projection onto the incoming nominal leg,
+not arc-length progress. The handoff solver checks line/circle and circle/circle intersections,
+including handoffs inside a turn. The map overlay samples the flown curve and the selected
+aircraft's details show bank angle.
+
+Omitting `max_bank_deg` preserves the earlier straight-segment sampler and serialization
+for old recordings. A recorded journal still requires matching scenario/profile configuration
+for mapped replay; the profile is embedded in the journal.
+
+Next: a separate inbound lifecycle following the published approach.

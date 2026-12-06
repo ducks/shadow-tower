@@ -10,7 +10,8 @@
         "assigned_altitude_m_msl": 1524.0,
         "climb_rate_mps": 6.0,
         "initial_climb_rate_mps": 8.0,
-        "handoff_distance_nm": 3.0
+        "handoff_distance_nm": 3.0,
+        "max_bank_deg": 25.0
       }
     },
     "FLIGHT_B": {
@@ -22,7 +23,8 @@
         "assigned_altitude_m_msl": 1524.0,
         "climb_rate_mps": 6.0,
         "initial_climb_rate_mps": 8.0,
-        "handoff_distance_nm": 3.0
+        "handoff_distance_nm": 3.0,
+        "max_bank_deg": 25.0
       }
     }
   }

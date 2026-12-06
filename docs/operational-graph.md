@@ -167,3 +167,5 @@ The fictional circuit has no active published edge. Takeoff and landing have act
 movements but no ground-edge claim for their entire sampled trajectory. This preserves the
 distinction between the runway resource, its clearance-scale path, and airborne position.
 The departure-only scenario now populates `active_published_edge` and `edge_fraction` while airborne. At its configured handoff boundary it retains final route progress in `handoff` and removes the aircraft from the map. Approaches remain reference-only. See `published-procedures.md`.
+
+Bank-limited departure arcs also expose `transitioning_to` and signed `bank_deg`. A transition references both existing procedure edges; it does not invent another published fix or mark a fly-by fix as physically overflown.
