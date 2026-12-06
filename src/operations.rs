@@ -35,6 +35,8 @@ impl FlightKind {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FlightPlan {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub spawn_on_release: bool,
     #[serde(default, skip_serializing_if = "FlightKind::is_return")]
     pub kind: FlightKind,
     pub id: String,
@@ -60,6 +62,7 @@ pub struct Scenario {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Phase {
+    Scheduled,
     AtStand,
     PushingBack,
     AwaitingTaxi,
@@ -174,7 +177,9 @@ impl State {
     pub fn next_activity_tick(&self, tick: Tick) -> Option<Tick> {
         self.flights
             .values()
-            .filter(|f| f.phase == Phase::AtStand && f.plan.release_tick > tick)
+            .filter(|f| {
+                matches!(f.phase, Phase::AtStand | Phase::Scheduled) && f.plan.release_tick > tick
+            })
             .map(|f| f.plan.release_tick)
             .chain(self.next_due().map(|(due, _)| due))
             .chain(self.surface.as_ref().and_then(|_| {
@@ -251,13 +256,18 @@ impl State {
                     "invalid flight ID, stand reference, or zero movement duration",
                 ));
             }
-            // Scheduled aircraft physically occupy their origin stands from tick zero.
-            resources.acquire(&stand_key(&plan.origin_stand), &plan.id)?;
+            if !plan.spawn_on_release {
+                resources.acquire(&stand_key(&plan.origin_stand), &plan.id)?;
+            }
             flights.insert(
                 plan.id.clone(),
                 Flight {
                     plan: plan.clone(),
-                    phase: Phase::AtStand,
+                    phase: if plan.spawn_on_release {
+                        Phase::Scheduled
+                    } else {
+                        Phase::AtStand
+                    },
                     phase_started_tick: 0,
                     due_tick: None,
                 },
@@ -535,6 +545,32 @@ impl State {
         if let Some(surface) = &mut self.surface {
             for (id, flight) in &self.flights {
                 surface.advance(id, flight, tick)?;
+            }
+        }
+        let ready: Vec<_> = self
+            .flights
+            .iter()
+            .filter(|(_, f)| f.phase == Phase::Scheduled && f.plan.release_tick <= tick)
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in ready {
+            let mut proposal = self.clone();
+            let mut spawned = Vec::new();
+            let stand = stand_key(&proposal.flights[&id].plan.origin_stand);
+            let result = (|| {
+                proposal.resource(tick, &id, &stand, true, &mut spawned)?;
+                if let Some(surface) = &mut proposal.surface {
+                    surface.spawn(&id)?;
+                }
+                proposal.phase(tick, &id, Phase::AtStand, None, &mut spawned)
+            })();
+            match result {
+                Ok(()) => {
+                    *self = proposal;
+                    events.extend(spawned);
+                }
+                Err(Rejection::ResourceBusy { .. }) => {}
+                Err(error) => return Err(error),
             }
         }
         Ok(())

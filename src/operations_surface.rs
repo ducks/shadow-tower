@@ -146,12 +146,14 @@ impl Runtime {
                     let mut check = Tracker::new(plan.sections.clone())?;
                     check.add_spans(id, route.spans.clone(), plan.dimensions, plan.margin_m)?;
                 }
-                tracker.add_spans(
-                    id,
-                    paths.departure.spans.clone(),
-                    plan.dimensions,
-                    plan.margin_m,
-                )?;
+                if flight.phase() != Phase::Scheduled {
+                    tracker.add_spans(
+                        id,
+                        paths.departure.spans.clone(),
+                        plan.dimensions,
+                        plan.margin_m,
+                    )?;
+                }
             }
             Ok(Self {
                 plan: Arc::new(plan.clone()),
@@ -159,6 +161,16 @@ impl Runtime {
             })
         };
         build().map_err(rejection)
+    }
+    pub fn spawn(&mut self, id: &str) -> Result<(), Rejection> {
+        self.tracker
+            .add_spans(
+                id,
+                self.plan.flights[id].departure.spans.clone(),
+                self.plan.dimensions,
+                self.plan.margin_m,
+            )
+            .map_err(rejection)
     }
     pub fn traffic_summary(&self) -> serde_json::Value {
         self.tracker.traffic_summary()

@@ -30,6 +30,8 @@ pub struct Config {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Assignment {
+    #[serde(default)]
+    spawn_on_release: bool,
     id: String,
     origin: String,
     destination: String,
@@ -39,7 +41,7 @@ struct Assignment {
 #[serde(deny_unknown_fields)]
 struct StandFiles {
     departure: String,
-    arrival: String,
+    arrival: Option<String>,
 }
 #[derive(Clone)]
 pub(crate) struct Track {
@@ -113,7 +115,7 @@ impl Geometry {
         let config: Config = serde_json::from_slice(&std::fs::read(path)?)?;
         anyhow::ensure!(
             config.version == 1
-                && config.flights.len() == 2
+                && (1..=16).contains(&config.flights.len())
                 && config.horizon <= 10000
                 && (1..=15).contains(&config.seconds_per_frame)
                 && (50..=2000).contains(&config.frame_ms),
@@ -193,8 +195,11 @@ impl Geometry {
                 .ok_or_else(|| anyhow::anyhow!("missing destination"))?;
             let dep: serde_json::Value =
                 serde_json::from_slice(&std::fs::read(root.join(&from.departure))?)?;
-            let arrival: crate::arrival_taxi::Plan =
-                serde_json::from_slice(&std::fs::read(root.join(&to.arrival))?)?;
+            let arrival: crate::arrival_taxi::Plan = serde_json::from_slice(&std::fs::read(
+                root.join(to.arrival.as_ref().ok_or_else(|| {
+                    anyhow::anyhow!("destination stand has no mapped arrival route")
+                })?),
+            )?)?;
             arrival.validate()?;
             anyhow::ensure!(
                 arrival.stand == f.destination && arrival.runway == package.manifest.radio.runway,
@@ -288,6 +293,7 @@ impl Geometry {
             }
             let d: Vec<_> = stages.iter().map(Track::duration).collect();
             flights.push(FlightPlan {
+                spawn_on_release: f.spawn_on_release,
                 kind: if profile.is_some() {
                     shadow_tower::operations::FlightKind::Departure
                 } else {
@@ -355,7 +361,7 @@ impl Geometry {
     fn stage(f: &Flight, tick: u64) -> (usize, u64, bool) {
         let elapsed = tick.saturating_sub(f.phase_started_tick());
         match f.phase() {
-            Phase::AtStand => (0, 0, false),
+            Phase::Scheduled | Phase::AtStand => (0, 0, false),
             Phase::PushingBack => (0, elapsed, true),
             Phase::AwaitingTaxi => (0, u64::MAX, false),
             Phase::TaxiingOut => (1, elapsed, true),
@@ -381,6 +387,11 @@ impl Geometry {
     ) -> serde_json::Value {
         use shadow_tower::operations::{Permission, Phase};
         use shadow_tower::operations_graph::movement_id;
+        if flight.phase() == Phase::Scheduled {
+            return serde_json::json!({"flight_id":id,"origin_stand":flight.plan().origin_stand,
+                "tick":tick,"phase":flight.phase(),"tracking_status":"scheduled","pose":null,
+                "release_tick":flight.plan().release_tick,"moving":false});
+        }
         let aircraft = self.aircraft(id, flight, tick);
         let (stage, time, moving) = Self::stage(flight, tick);
         let permission = match flight.phase() {
@@ -431,7 +442,7 @@ impl Geometry {
             None
         };
         serde_json::json!({
-            "flight_id":id,"tick":tick,"phase":flight.phase(),"tracking_status":if flight.phase() == Phase::Departed {"handed_off_last_known_pose"} else {"tracked"},"pose":aircraft.observation,
+            "flight_id":id,"origin_stand":flight.plan().origin_stand,"tick":tick,"phase":flight.phase(),"tracking_status":if flight.phase() == Phase::Departed {"handed_off_last_known_pose"} else {"tracked"},"pose":aircraft.observation,
             "active_movement":movement,"ground_edge":edge,"at_node":at_node,
             "trajectory_stage":if matches!(flight.phase(), Phase::Departing | Phase::Departed) { "published_departure" } else { ["pushback","taxi_out","mapped_takeoff","fictional_circuit","mapped_landing","runway_exit","taxi_in"][stage] },
             "stage_elapsed_seconds":elapsed,"stage_duration_seconds":track.duration(),"moving":moving,
@@ -481,6 +492,78 @@ mod tests {
     use super::*;
     use shadow_sim_core::Simulation;
     use shadow_tower::operations::{Action, AirportModel, Permission, State};
+
+    #[test]
+    fn multiple_stand_departures_load_and_finish() {
+        let geometry =
+            Geometry::load(Path::new("config/kpdx-multi-stand-departures.json")).unwrap();
+        assert_eq!(geometry.scenario.flights.len(), 6);
+        let initial = Simulation::new(State::from_scenario(&geometry.scenario).unwrap());
+        assert!(initial
+            .state()
+            .surface_claims()
+            .values()
+            .all(|c| c.occupied_by.is_none()));
+        assert!(initial
+            .state()
+            .flights()
+            .values()
+            .all(|f| f.phase() == Phase::Scheduled));
+        let (spawned, _) = initial.propose::<AirportModel>(0, Action::Advance).unwrap();
+        let waiting: Vec<_> = spawned
+            .state()
+            .flights()
+            .iter()
+            .filter(|(_, f)| f.phase() == Phase::Scheduled)
+            .collect();
+        assert!(
+            !waiting.is_empty(),
+            "adjacent footprints should delay spawning"
+        );
+        for (id, flight) in waiting {
+            assert_eq!(
+                spawned
+                    .state()
+                    .stand_owner(&flight.plan().origin_stand)
+                    .unwrap(),
+                None
+            );
+            assert!(spawned
+                .state()
+                .surface_claims()
+                .values()
+                .all(|c| c.occupied_by.as_ref() != Some(id) && c.reserved_by.as_ref() != Some(id)));
+            let traffic = geometry.traffic(id, flight, 0, spawned.state().airport_graph());
+            assert!(traffic["pose"].is_null());
+            assert_eq!(traffic["tracking_status"], "scheduled");
+        }
+        assert_eq!(
+            spawned
+                .propose::<AirportModel>(0, Action::Advance)
+                .unwrap()
+                .0
+                .state(),
+            spawned.state()
+        );
+        let (sim, journal) =
+            shadow_tower::operations::run_resource_aware(geometry.scenario.clone(), 10000).unwrap();
+        assert!(
+            sim.state().complete(),
+            "unfinished: {:?}",
+            sim.state()
+                .flights()
+                .iter()
+                .map(|(id, f)| (id, f.phase()))
+                .collect::<Vec<_>>()
+        );
+        assert!(sim
+            .state()
+            .flights()
+            .values()
+            .all(|f| f.phase() == Phase::Departed));
+        assert_eq!(sim, journal.replay().unwrap());
+        eprintln!("six stands: completed at tick {}", sim.tick());
+    }
 
     #[test]
     fn published_departures_handoff_without_returning_or_holding_runway() {

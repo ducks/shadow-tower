@@ -306,3 +306,28 @@ fn scenario_validation_time_overflow_and_large_steps_are_atomic() {
     );
     assert_eq!(sim.state().surface_owner(), Some("FLIGHT_A"));
 }
+
+#[test]
+fn scheduled_flights_wait_for_release_and_reuse_a_vacated_stand() {
+    let mut scenario = fixture();
+    for plan in &mut scenario.flights {
+        plan.spawn_on_release = true;
+        plan.kind = FlightKind::Departure;
+        plan.origin_stand = "A".into();
+        plan.release_tick = 5;
+    }
+    let mut sim = Simulation::new(State::from_scenario(&scenario).unwrap());
+    assert_eq!(sim.state().next_activity_tick(0), Some(5));
+    apply(&mut sim, 4, Action::Advance);
+    assert!(sim
+        .state()
+        .flights()
+        .values()
+        .all(|f| f.phase() == Phase::Scheduled));
+    apply(&mut sim, 5, Action::Advance);
+    assert_eq!(sim.state().stand_owner("A"), Ok(Some("FLIGHT_A")));
+    assert_eq!(sim.state().flights()["FLIGHT_B"].phase(), Phase::Scheduled);
+    let (finished, journal) = run_resource_aware(scenario, 1000).unwrap();
+    assert!(finished.state().complete());
+    assert_eq!(finished, journal.replay().unwrap());
+}

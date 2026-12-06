@@ -381,3 +381,33 @@ clock. Unique run directories, atomic synced checkpoints and bounded calls keep
 run identity and evidence explicit. Provider/validation/storage failures stop
 incomplete without fallback. Completed artifacts can be loaded in the recorded
 map for review. This local mode has not replaced the public single-flight service.
+
+### Six-stand departure preview
+
+The opt-in `config/kpdx-multi-stand-departures.json` scenario adds departures
+from C10, C16, C18 and C20 alongside C12/C14. Each has a stand-specific pushback
+and a connector to the existing taxi-out route, followed by the configured
+published departure and 3 NM handoff. Run it with:
+
+```sh
+SHADOW_TELEMETRY=operations-map SHADOW_MAP_CONFIG=config/kpdx-multi-stand-departures.json SHADOW_LISTEN=127.0.0.1:8105 cargo run --release
+```
+
+Assignments may opt into `spawn_on_release`: a scheduled flight has no physical
+occupancy until its release time and both its stand and initial surface footprint
+are free. Each advance retries ready flights in flight-ID order, atomically
+acquiring both resources. Blocked spawns remain scheduled, with a null traffic
+pose and no map aircraft. Existing scenarios retain their tick-zero aircraft.
+This permits conservative adjacent-stand reservations without weakening
+aircraft dimensions or margins; it does not model how an aircraft arrived at
+the stand, turnaround, or airline scheduling.
+
+All six departures finish at tick 1833 under the resource-aware scripted
+controller, with exact journal replay. This is a local recorded demonstration,
+not a six-aircraft live model result. The four new stands are departure-only.
+Their connectors are simulation proposals reviewed against historical Oregon
+imagery and pinned OSM geometry, with runway/building centerline checks; these
+are not surveyed routes or full aircraft-envelope clearance checks.
+Regenerate them using `python3 tools/airports/pdx/build_stand_departures.py`;
+source hashes, selected features and review bounds live in
+`config/kpdx-stand-expansion.json`.

@@ -116,7 +116,13 @@ pub(crate) fn frames(
             .state()
             .flights()
             .iter()
-            .filter(|(_, f)| f.phase() != shadow_tower::operations::Phase::Departed)
+            .filter(|(_, f)| {
+                !matches!(
+                    f.phase(),
+                    shadow_tower::operations::Phase::Departed
+                        | shadow_tower::operations::Phase::Scheduled
+                )
+            })
             .map(|(id, f)| geometry.aircraft(id, f, tick))
             .collect();
         let blocked: Vec<String> = sim
@@ -169,7 +175,7 @@ pub(crate) fn frames(
         frames.push(json!({"departure_routes":departure_routes,"traffic":traffic,"surface_cells":surface_cells,"segmented_surface":geometry.config.surface.is_some(),"tick":tick,"mode":"operations_map","generation":0,"playing":tick<finished.tick(),
             "aircraft":aircraft,"transmissions":messages.iter().rev().take(12).collect::<Vec<_>>(),"cockpit_transmissions":[],
             "runway_occupancy":sim.state().runway_owner().unwrap_or("Available"),
-            "status":format!("{label} · {phases}{}", if blocked.is_empty() {String::new()} else {format!(" · {}",blocked.join(" · "))}),"map_playback":{"start_tick":start_tick,"end_tick":finished.tick(),"step":geometry.config.seconds_per_frame,"frame_ms":geometry.config.frame_ms,"label":label,"complete":finished.state().complete()},
+            "status":format!("{label} · {phases}{}", if blocked.is_empty() {String::new()} else {format!(" · {}",blocked.join(" · "))}),"map_playback":{"flight_count":geometry.scenario.flights.len(),"start_tick":start_tick,"end_tick":finished.tick(),"step":geometry.config.seconds_per_frame,"frame_ms":geometry.config.frame_ms,"label":label,"complete":finished.state().complete()},
             "resource_state":resource_state,"held_requests":holds,"blocked_clearances":blocked}));
     }
     Ok(frames)
