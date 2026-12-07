@@ -332,3 +332,29 @@ Raw prompt, observations, replies, usage, source revision/patch and journals:
 `~/.local/share/shadow-tower/benchmarks/six-stand-particle-20261206/`.
 Local port **8106** replays the model decisions without ongoing provider calls;
 port 8105 retains the scripted comparison.
+
+## Explicit batch timing follow-up — 2026-12-06
+
+A single follow-up changed only the graph controller instruction: all requests
+in a response occur at the same tick, and clearances start movements rather
+than instantly releasing occupied resources. The scenario bytes, model,
+temperature, token limit and 32-call budget were unchanged.
+
+Particle completed all six departures at tick **1833**, using 16 calls and
+18 accepted clearances with **zero rejected requests**. Completion time and
+3,994 resolved wait ticks match the resource-aware baseline. Accepted clearance
+order and timestamps are identical to the first model trial; the difference is
+that the three blocked requests were omitted. All three journals replay exactly.
+Provider-reported cost was **$0.01453293**.
+
+At tick 790 it requested only C14 takeoff and identified C10/C16 taxi-outs
+as still blocked by C14, with C12 pushback blocked by C10. This is evidence that
+the clearer interface helped in this run, not proof of reliable behavior:
+the same scenario exposed and tested the issue, with one run per prompt.
+The original replay on port 8106 retains the first trial and its rejections;
+its aircraft movement matches this follow-up.
+
+Sanitized evidence:
+`docs/benchmark-results/2026-12-06-six-stand-timing-particle.json`.
+Raw evidence:
+`~/.local/share/shadow-tower/benchmarks/six-stand-timing-particle-20261206/`.

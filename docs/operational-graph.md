@@ -184,3 +184,14 @@ The controller instruction explains automatic occupancy-aware spawning:
 scheduled flights own no physical space and cannot receive clearances until
 the engine spawns them. This state is distinct from an aircraft already parked
 at its stand but waiting for its release time.
+
+### Clearance batches and elapsed time
+
+Every request in one controller response executes at the same simulation tick.
+Accepting a clearance starts the movement; its occupied space remains held
+until the movement reaches the corresponding release point. In particular,
+issuing takeoff does not immediately free the aircraft's ground footprint or
+runway. A following request in the same batch cannot assume that movement has
+already happened. The controller instruction states this explicitly following
+the six-stand trial's blocked batch at tick 790. The engine's enforcement and
+decision cadence are unchanged.
