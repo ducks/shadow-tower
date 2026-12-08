@@ -1,0 +1,57 @@
+[
+  {
+    "agent": {
+      "accepted_clearances": 42,
+      "complete": true,
+      "departed_flights": 6,
+      "final_tick": 2436,
+      "held_requests": 0,
+      "parked_flights": 1,
+      "resolved_wait_ticks": 3844
+    },
+    "all_journals_replay_verified": true,
+    "arrival_phase": "parked",
+    "calls": 42,
+    "case": {
+      "expected_arrival_phase": "parked",
+      "expected_complete": true,
+      "id": "destination-reopens",
+      "initially_parked": [
+        "FLIGHT_C12"
+      ],
+      "maximum_holding_seconds": null,
+      "minimum_holding_seconds": 900,
+      "release_ticks": {
+        "FLIGHT_C12": 900,
+        "INBOUND_1": 0
+      },
+      "required_landing_blocker": "stand/C12",
+      "required_release_before_landing": {
+        "flight_id": "FLIGHT_C12",
+        "resource": "stand/C12"
+      }
+    },
+    "controller": "offline_first_available",
+    "final_approach_tick": 1720,
+    "hold_instructions": 22,
+    "holding_seconds": 1620,
+    "land_clearance_tick": 1583,
+    "landing_blockers_observed": [
+      "runway/10L",
+      "stand/C12"
+    ],
+    "maximum_observation_bytes": 61353,
+    "passed": true,
+    "required_release_tick": 967,
+    "resource_aware_baseline": {
+      "accepted_clearances": 20,
+      "complete": true,
+      "departed_flights": 6,
+      "final_tick": 2436,
+      "held_requests": 0,
+      "parked_flights": 1,
+      "resolved_wait_ticks": 3997
+    },
+    "stop_reason": "complete"
+  }
+]

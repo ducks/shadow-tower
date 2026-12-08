@@ -1,0 +1,200 @@
+{
+  "case": "destination-reopens",
+  "model": "particle-ai/particle-1",
+  "calls": 38,
+  "max_calls": 64,
+  "max_tokens": 1024,
+  "temperature": 0,
+  "reported_cost_usd": 0.03902346,
+  "agent": {
+    "accepted_clearances": 42,
+    "complete": true,
+    "departed_flights": 6,
+    "final_tick": 2436,
+    "held_requests": 0,
+    "parked_flights": 1,
+    "resolved_wait_ticks": 3997
+  },
+  "resource_aware_baseline": {
+    "accepted_clearances": 20,
+    "complete": true,
+    "departed_flights": 6,
+    "final_tick": 2436,
+    "held_requests": 0,
+    "parked_flights": 1,
+    "resolved_wait_ticks": 3997
+  },
+  "stand_release_tick": 967,
+  "land_clearance_tick": 1586,
+  "first_observed_land_allowed_tick": 1586,
+  "final_approach_tick": 1720,
+  "holding_seconds": 1620,
+  "landing_blockers_observed": [
+    "runway/10L",
+    "stand/C12"
+  ],
+  "hold_instructions": 22,
+  "movement_clearances": 20,
+  "arrival_phases": [
+    {
+      "flight_id": "INBOUND_1",
+      "kind": {
+        "from": "scheduled",
+        "kind": "phase_changed",
+        "to": "inbound"
+      },
+      "tick": 0
+    },
+    {
+      "flight_id": "INBOUND_1",
+      "kind": {
+        "from": "inbound",
+        "kind": "phase_changed",
+        "to": "holding"
+      },
+      "tick": 100
+    },
+    {
+      "flight_id": "INBOUND_1",
+      "kind": {
+        "from": "holding",
+        "kind": "phase_changed",
+        "to": "holding"
+      },
+      "tick": 280
+    },
+    {
+      "flight_id": "INBOUND_1",
+      "kind": {
+        "from": "holding",
+        "kind": "phase_changed",
+        "to": "holding"
+      },
+      "tick": 460
+    },
+    {
+      "flight_id": "INBOUND_1",
+      "kind": {
+        "from": "holding",
+        "kind": "phase_changed",
+        "to": "holding"
+      },
+      "tick": 640
+    },
+    {
+      "flight_id": "INBOUND_1",
+      "kind": {
+        "from": "holding",
+        "kind": "phase_changed",
+        "to": "holding"
+      },
+      "tick": 820
+    },
+    {
+      "flight_id": "INBOUND_1",
+      "kind": {
+        "from": "holding",
+        "kind": "phase_changed",
+        "to": "holding"
+      },
+      "tick": 1000
+    },
+    {
+      "flight_id": "INBOUND_1",
+      "kind": {
+        "from": "holding",
+        "kind": "phase_changed",
+        "to": "holding"
+      },
+      "tick": 1180
+    },
+    {
+      "flight_id": "INBOUND_1",
+      "kind": {
+        "from": "holding",
+        "kind": "phase_changed",
+        "to": "holding"
+      },
+      "tick": 1360
+    },
+    {
+      "flight_id": "INBOUND_1",
+      "kind": {
+        "from": "holding",
+        "kind": "phase_changed",
+        "to": "holding"
+      },
+      "tick": 1540
+    },
+    {
+      "flight_id": "INBOUND_1",
+      "kind": {
+        "from": "holding",
+        "kind": "phase_changed",
+        "to": "approach_cleared"
+      },
+      "tick": 1586
+    },
+    {
+      "flight_id": "INBOUND_1",
+      "kind": {
+        "from": "approach_cleared",
+        "kind": "phase_changed",
+        "to": "landing"
+      },
+      "tick": 1720
+    },
+    {
+      "flight_id": "INBOUND_1",
+      "kind": {
+        "from": "landing",
+        "kind": "phase_changed",
+        "to": "awaiting_taxi_in"
+      },
+      "tick": 1914
+    },
+    {
+      "flight_id": "INBOUND_1",
+      "kind": {
+        "from": "awaiting_taxi_in",
+        "kind": "phase_changed",
+        "to": "exiting_runway"
+      },
+      "tick": 1914
+    },
+    {
+      "flight_id": "INBOUND_1",
+      "kind": {
+        "from": "exiting_runway",
+        "kind": "phase_changed",
+        "to": "taxiing_in"
+      },
+      "tick": 1987
+    },
+    {
+      "flight_id": "INBOUND_1",
+      "kind": {
+        "from": "taxiing_in",
+        "kind": "phase_changed",
+        "to": "parked"
+      },
+      "tick": 2436
+    }
+  ],
+  "maximum_observation_bytes": 61776,
+  "landing_decision": {
+    "order": [
+      0
+    ],
+    "reason": "INBOUND_1 is holding and cleared to land; landing is allowed with no blockers and advances the arrival toward completion. Hold is unnecessary while landing clearance is available."
+  },
+  "all_journals_replay_verified": true,
+  "scenario_sha256": "931c0e12db351bd4dd514e288e2fe27db360aafbb55fe0314b899560d3497f91",
+  "instruction_sha256": "fe4ec660050c78e9cb55fde9cfd4325bb725917bcff6a4d4f9300021efb4357f",
+  "limitations": [
+    "One model trial, not a repeated reliability evaluation",
+    "Synthetic circular hold; no airborne separation or go-around",
+    "Landing reserves the runway, destination stand and entire taxi-in route",
+    "Hold acknowledgments count separately from movement clearances"
+  ]
+}

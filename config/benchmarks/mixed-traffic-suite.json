@@ -48,6 +48,24 @@
       "expected_arrival_phase": "holding",
       "minimum_holding_seconds": 3000,
       "required_landing_blocker": "stand/C12"
+    },
+    {
+      "id": "destination-reopens",
+      "release_ticks": {
+        "INBOUND_1": 0,
+        "FLIGHT_C12": 900
+      },
+      "initially_parked": [
+        "FLIGHT_C12"
+      ],
+      "expected_complete": true,
+      "expected_arrival_phase": "parked",
+      "minimum_holding_seconds": 900,
+      "required_landing_blocker": "stand/C12",
+      "required_release_before_landing": {
+        "resource": "stand/C12",
+        "flight_id": "FLIGHT_C12"
+      }
     }
   ]
 }

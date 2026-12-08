@@ -509,3 +509,35 @@ Raw evidence:
 `~/.local/share/shadow-tower/benchmarks/mixed-arrival-suite-20261208-verified/`.
 The CLI was also checked for unknown flight references and refusal to overwrite
 an existing artifact directory.
+
+The suite now also includes `destination-reopens`: C12 starts physically
+occupied, its departure is released at tick 900, and the arrival must recover
+from holding and park before the horizon. The evaluator requires the specified
+occupant's stand-release event to occur no later than landing clearance, in
+addition to observing the stand as a blocker.
+
+Run one case with `--case destination-reopens`. Unknown case IDs fail before
+creating output artifacts. The expected release ordering is evaluation metadata
+and is not supplied to the controller.
+
+The recovery case passed with both the offline policy and one capped Particle
+trial on 2026-12-08. C12 was released at tick 967. Particle first observed landing
+as allowed and issued clearance at tick 1586; the arrival finished its current
+hold loop, began final approach at 1720, and parked at 2436. Between stand release
+and landing clearance, ground/runway resource checks continued to constrain the
+arrival. Stand availability alone is insufficient.
+
+Particle completed all six departures and one arrival with zero rejected
+requests. Its final tick (2436) and total resolved wait (3997 ticks) matched the
+resource-aware baseline. Its 42 accepted clearances include 22 Hold acknowledgments
+and 20 movement clearances. The run used 38 of 64 allowed calls, cost $0.03902346,
+and reached a maximum observation size of 61,776 bytes. All three journals were
+replay-verified. This is one successful integration trial, not a reliability rate.
+The offline policy cleared landing at 1583 and reached the same approach/parking
+times, with 3844 resolved wait ticks across flights.
+
+Sanitized evidence:
+`docs/benchmark-results/2026-12-08-destination-reopens-offline.json` and
+`docs/benchmark-results/2026-12-08-destination-reopens-particle.json`.
+Full local artifacts, source patch and model input metadata:
+`~/.local/share/shadow-tower/benchmarks/destination-reopens-20261208/`.

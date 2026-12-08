@@ -21,6 +21,12 @@ struct Suite {
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+struct RequiredRelease {
+    resource: String,
+    flight_id: String,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 struct Case {
     id: String,
     release_ticks: BTreeMap<String, u64>,
@@ -30,6 +36,7 @@ struct Case {
     minimum_holding_seconds: u64,
     maximum_holding_seconds: Option<u64>,
     required_landing_blocker: Option<String>,
+    required_release_before_landing: Option<RequiredRelease>,
 }
 fn write(path: &Path, value: &impl Serialize) -> anyhow::Result<()> {
     let file = std::fs::OpenOptions::new()
@@ -68,6 +75,7 @@ async fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
     let mut scenario = None;
     let mut output = None;
+    let mut selected_case = None;
     let mut suite = PathBuf::from("config/benchmarks/mixed-traffic-suite.json");
     while let Some(arg) = args.next() {
         let value = args
@@ -76,9 +84,10 @@ async fn main() -> anyhow::Result<()> {
         match arg.as_str() {
             "--scenario" => scenario = Some(PathBuf::from(value)),
             "--suite" => suite = value.into(),
+            "--case" => selected_case = Some(value),
             "--output" => output = Some(PathBuf::from(value)),
             _ => anyhow::bail!(
-                "usage: mixed_traffic_suite --scenario FILE --output NEW_DIRECTORY [--suite FILE]"
+                "usage: mixed_traffic_suite --scenario FILE --output NEW_DIRECTORY [--suite FILE] [--case ID]"
             ),
         }
     }
@@ -106,6 +115,12 @@ async fn main() -> anyhow::Result<()> {
         );
         vary(&base, case)?;
     }
+    anyhow::ensure!(
+        selected_case
+            .as_ref()
+            .is_none_or(|id| ids.iter().any(|known| *known == id)),
+        "unknown selected case"
+    );
     let arrivals: Vec<_> = base
         .flights
         .iter()
@@ -117,7 +132,11 @@ async fn main() -> anyhow::Result<()> {
     std::fs::create_dir(&output)?;
     write(&output.join("base-scenario.json"), &base)?;
     let mut rows = Vec::new();
-    for case in suite.cases {
+    for case in suite
+        .cases
+        .into_iter()
+        .filter(|case| selected_case.as_ref().is_none_or(|id| id == &case.id))
+    {
         let scenario = vary(&base, &case)?;
         write(
             &output.join(format!("{}.scenario.json", case.id)),
@@ -134,9 +153,17 @@ async fn main() -> anyhow::Result<()> {
         let mut land_clearance = None;
         let mut final_approach = None;
         let mut holds = 0;
+        let mut required_release_tick = None;
         for attempt in &result.agent_journal.attempts {
             if let Attempt::Accepted { record } = attempt {
                 for e in &record.events {
+                    if let (Some(required), EventKind::ResourceReleased { resource }) =
+                        (&case.required_release_before_landing, &e.kind)
+                    {
+                        if e.flight_id == required.flight_id && resource == &required.resource {
+                            required_release_tick.get_or_insert(e.tick);
+                        }
+                    }
                     if e.flight_id != arrival_id {
                         continue;
                     }
@@ -196,6 +223,10 @@ async fn main() -> anyhow::Result<()> {
                 .required_landing_blocker
                 .as_ref()
                 .is_none_or(|r| landing_blockers.contains(r))
+            && (case.required_release_before_landing.is_none()
+                || required_release_tick
+                    .zip(land_clearance)
+                    .is_some_and(|(released, land)| released <= land))
             && result.agent.held_requests == 0
             && matches!(result.stop_reason.as_str(), "complete" | "horizon");
         let row = json!({"case":case,"passed":passed,"controller":"offline_first_available",
@@ -203,6 +234,7 @@ async fn main() -> anyhow::Result<()> {
             "stop_reason":result.stop_reason,"calls":result.exchanges.len(),
             "arrival_phase":final_phase,"holding_seconds":holding_seconds,
             "landing_blockers_observed":landing_blockers,
+            "required_release_tick":required_release_tick,
             "hold_instructions":holds,"land_clearance_tick":land_clearance,"final_approach_tick":final_approach,
             "maximum_observation_bytes":result.exchanges.iter().map(|e|e.observation.to_string().len()).max(),
             "all_journals_replay_verified":true});
