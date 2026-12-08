@@ -103,6 +103,7 @@ pub struct Summary<'a> {
 }
 pub fn permission_name(permission: Permission) -> &'static str {
     match permission {
+        Permission::Hold => "hold",
         Permission::Pushback => "pushback",
         Permission::TaxiOut => "taxi_out",
         Permission::Takeoff => "takeoff",
@@ -214,8 +215,13 @@ impl Graph {
                 vec![runway.clone(), exit, dest.clone()],
             ];
             for (index, (permission, path)) in permissions.into_iter().zip(paths).enumerate() {
-                if flight.kind == crate::operations::FlightKind::Departure
-                    && matches!(permission, Permission::Land | Permission::TaxiIn)
+                if (flight.kind == crate::operations::FlightKind::Arrival
+                    && matches!(
+                        permission,
+                        Permission::Pushback | Permission::TaxiOut | Permission::Takeoff
+                    ))
+                    || (flight.kind == crate::operations::FlightKind::Departure
+                        && matches!(permission, Permission::Land | Permission::TaxiIn))
                 {
                     continue;
                 }
@@ -233,6 +239,15 @@ impl Graph {
                             BTreeSet::new()
                         }
                     });
+                if flight.kind == crate::operations::FlightKind::Arrival
+                    && permission == Permission::Land
+                {
+                    if let Some(plan) = &scenario.surface {
+                        requires.extend(plan.required_sections(&flight.id, Permission::TaxiIn));
+                    } else {
+                        requires.insert("surface".into());
+                    }
+                }
                 if matches!(permission, Permission::Takeoff | Permission::Land) {
                     requires.insert(runway.clone());
                 }
@@ -255,6 +270,32 @@ impl Graph {
                                     && permission == Permission::Takeoff)
                             })
                             .map(|p| movement_id(&flight.id, *p)),
+                    },
+                );
+            }
+        }
+        for flight in &scenario.flights {
+            if let Some(profile) = &flight.arrival_profile {
+                let fix = format!("arrival_boundary/{}", flight.id);
+                graph.node(
+                    &fix,
+                    NodeKind::ArrivalBoundary,
+                    "Synthetic hold / approach entry",
+                    Some(crate::ground::Position {
+                        latitude_deg: profile.entry_latitude_deg,
+                        longitude_deg: profile.entry_longitude_deg,
+                    }),
+                );
+                let id = movement_id(&flight.id, Permission::Hold);
+                graph.movements.insert(
+                    id.clone(),
+                    Movement {
+                        id,
+                        flight_id: flight.id.clone(),
+                        permission: Permission::Hold,
+                        path: vec![fix.clone(), fix],
+                        requires: Default::default(),
+                        next_movement: Some(movement_id(&flight.id, Permission::Land)),
                     },
                 );
             }

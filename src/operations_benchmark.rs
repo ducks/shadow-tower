@@ -10,7 +10,7 @@ use std::future::Future;
 
 pub const INSTRUCTION: &str = "You control a synthetic airport scheduling experiment. Return only JSON: {\"order\":[0,1],\"reason\":\"brief explanation\"}. order is an ordered subset of indices into pending_requests; each index may appear once. Omitted requests wait. An empty order waits for the next movement/release, or one tick if none exists. Requests execute sequentially at the current tick; resource conflicts are rejected by the engine. You cannot advance time or move aircraft yourself. Minimize completion time and waiting while completing ALL flights. Pushback needs the shared surface, retained through taxi-out. Takeoff needs the runway. Landing atomically reserves destination stand and runway. Taxi-in needs surface; runway remains held until exit completes. Parked aircraft retain their stands. Use the provided state, future releases and stage durations to reason about contention. No geography or physical separation beyond these resources is modeled.";
 
-pub const GRAPH_INSTRUCTION: &str = "You control a simulated airport with an operational route graph and tracked ground sections. Return only JSON: {\"order\":[0,1],\"reason\":\"brief explanation\"}. order is an ordered subset of pending_requests indices, with no duplicates. Omitted requests wait. All requests in your order execute at the SAME simulation tick, with no movement or elapsed time between them. A clearance starts a movement; it does not complete it or immediately free the stand, taxiway, or runway occupied by that aircraft. Do not include a currently blocked request on the assumption that an earlier clearance in the batch will move its blocker out of the way. Wait for a later observation to confirm the resource has cleared. The engine revalidates each request sequentially, so individually allowed requests can still conflict when combined. Choose sensible sequencing and minimize completion time and waiting while completing ALL flights. Consider adjacent stand movements, shared paths, common holding points and downstream contention; allowed is not a recommendation. Graph relationships describe potential contention, while clearance_checks identify current blockers. Each check references movement_id and downstream_movement_id in airport_graph.movements; their relationships are stored once in airport_graph.relationships. Do not treat every shared route as a prohibition on simultaneous movement. You cannot move aircraft or alter resources. Ground reservations cover each pushback or taxi-out; taxi-in reserves exit plus the remaining taxi route. Runway and destination stand constraints remain enforced. Ground sections release behind the aircraft with its configured extent. Flights with spawn_on_release start scheduled and have no physical occupancy until the engine can acquire their origin stand and initial footprint at or after release_tick. Spawning is automatic; scheduled flights cannot receive clearances. Departure footprints persist until takeoff completes; arrival entry footprints are held from landing clearance. These are conservative simulation rules, not real airport operating procedures or a rigid-body collision model. Decisions are requested when an available clearance or a flight phase changes. If no request is currently allowed, the engine waits for movement/release without calling you; a resource deadlock stops the run. Omitting an available request while traffic moves waits until the next phase or clearance-availability change, not an arbitrary timed delay. If nothing is moving or scheduled, an empty order waits one tick and can exhaust the call limit. Use airport_graph, traffic, ground_progress and clearance_checks; their coordinates describe clearance endpoints, not live aircraft coordinates. Return flights use the illustrative circuit. Departure flights with a configured departure_profile follow that route until handoff, then finish as departed without landing or parking. Their runway releases before airborne handoff. Published approaches remain reference only. Published restrictions are not selected flight levels or new clearances; explicit simulation profiles supply altitude and speed. Unsupported legs and missed approaches must not be inferred as direct connections.";
+pub const GRAPH_INSTRUCTION: &str = "You control a simulated airport with an operational route graph and tracked ground sections. Return only JSON: {\"order\":[0,1],\"reason\":\"brief explanation\"}. order is an ordered subset of pending_requests indices, with no duplicates. Omitted requests wait. All requests in your order execute at the SAME simulation tick, with no movement or elapsed time between them. A clearance starts a movement; it does not complete it or immediately free the stand, taxiway, or runway occupied by that aircraft. Do not include a currently blocked request on the assumption that an earlier clearance in the batch will move its blocker out of the way. Wait for a later observation to confirm the resource has cleared. The engine revalidates each request sequentially, so individually allowed requests can still conflict when combined. Choose sensible sequencing and minimize completion time and waiting while completing ALL flights. Consider adjacent stand movements, shared paths, common holding points and downstream contention; allowed is not a recommendation. Graph relationships describe potential contention, while clearance_checks identify current blockers. Each check references movement_id and downstream_movement_id in airport_graph.movements; their relationships are stored once in airport_graph.relationships. Do not treat every shared route as a prohibition on simultaneous movement. You cannot move aircraft or alter resources. Ground reservations cover each pushback or taxi-out; taxi-in reserves exit plus the remaining taxi route. Runway and destination stand constraints remain enforced. Ground sections release behind the aircraft with its configured extent. Flights with spawn_on_release start scheduled and have no physical occupancy until the engine can acquire their origin stand and initial footprint at or after release_tick. Spawning is automatic; scheduled flights cannot receive clearances. Departure footprints persist until takeoff completes; arrival entry footprints are held from landing clearance. These are conservative simulation rules, not real airport operating procedures or a rigid-body collision model. Decisions are requested when an available clearance or a flight phase changes. If no request is currently allowed, the engine waits for movement/release without calling you; a resource deadlock stops the run. Omitting an available request while traffic moves waits until the next phase or clearance-availability change, not an arbitrary timed delay. If nothing is moving or scheduled, an empty order waits one tick and can exhaust the call limit. Use airport_graph, traffic, ground_progress and clearance_checks; their coordinates describe clearance endpoints, not live aircraft coordinates. Return flights use the illustrative circuit. Arrival flights spawn airborne, fly inbound, and automatically keep circling in Holding until cleared to Land. Hold explicitly continues the existing loop without resetting it. Choose at most one request per flight in a response. Landing clearance reserves the runway, destination stand, and complete exit/taxi-in path immediately; if issued mid-loop, the aircraft finishes that loop before beginning final approach. A configured synthetic arrival is not the published reference approach, and airborne separation is not enforced. Departure flights with a configured departure_profile follow that route until handoff, then finish as departed without landing or parking. Their runway releases before airborne handoff. Published approaches remain reference only. Published restrictions are not selected flight levels or new clearances; explicit simulation profiles supply altitude and speed. Unsupported legs and missed approaches must not be inferred as direct connections.";
 
 pub fn instruction_for(scenario: &Scenario) -> &'static str {
     if scenario.surface.is_some() {
@@ -24,11 +24,13 @@ fn pending(state: &State, tick: u64) -> Vec<Action> {
     state
         .flights()
         .iter()
-        .filter_map(|(id, f)| {
-            f.pending_permission(tick).map(|permission| Action::Clear {
-                flight_id: id.clone(),
-                permission,
-            })
+        .flat_map(|(id, f)| {
+            f.pending_permissions(tick)
+                .into_iter()
+                .map(|permission| Action::Clear {
+                    flight_id: id.clone(),
+                    permission,
+                })
         })
         .collect()
 }
@@ -53,7 +55,7 @@ fn signature(
     requests: &[Action],
     checks: &[crate::operations_graph::Assessment],
 ) -> Value {
-    json!({"requests":requests,"allowed":checks.iter().map(|c|c.allowed).collect::<Vec<_>>(),"phases":state.flights().iter().map(|(id,f)|(id,f.phase())).collect::<Vec<_>>()})
+    json!({"requests":requests,"allowed":checks.iter().map(|c|c.allowed).collect::<Vec<_>>(),"phases":state.flights().iter().map(|(id,f)|(id,f.phase(), if f.phase() == Phase::Holding {f.phase_started_tick()} else {0})).collect::<Vec<_>>()})
 }
 fn graph_observation(
     state: &State,
@@ -64,20 +66,33 @@ fn graph_observation(
     checks: &[crate::operations_graph::Assessment],
 ) -> Value {
     let plan = scenario.surface.as_ref().expect("segmented observation");
+    // Counts and movement links preserve every relationship. Example cell IDs
+    // are diagnostics available from the full graph, not controller decisions.
+    let mut graph =
+        serde_json::to_value(state.airport_graph().summary()).expect("serializable graph");
+    for relations in graph["relationships"].as_object_mut().unwrap().values_mut() {
+        for relation in relations.as_array_mut().unwrap() {
+            relation.as_object_mut().unwrap().remove("examples");
+        }
+    }
     let compact_checks: Vec<_> = checks
         .iter()
         .map(|check| {
             json!({
-                "tick":check.tick,"flight_id":check.flight_id,"permission":check.permission,
-                "allowed":check.allowed,"rejection":check.rejection,"blockers":check.blockers,
-                "movement_id":check.movement.as_ref().map(|m| &m.id),
-                "downstream_movement_id":check.downstream.as_ref().map(|m| &m.id),
-                "explanation":check.explanation
-            })
+                    "tick":check.tick,"flight_id":check.flight_id,"permission":check.permission,
+                    "allowed":check.allowed,"rejection":check.rejection,
+            "blockers":check.blockers.iter().map(|b|json!({"owner":b.owner,
+                "occupied_section_count":b.occupied_section_count,
+                "reserved_section_count":b.reserved_section_count,
+                "other_resources":b.other_resources})).collect::<Vec<_>>(),
+                    "movement_id":check.movement.as_ref().map(|m| &m.id),
+                    "downstream_movement_id":check.downstream.as_ref().map(|m| &m.id),
+                    "explanation":check.explanation
+                })
         })
         .collect();
-    json!({"schema":"airport_graph_v2","tick":tick,"horizon":until,"decision_policy":"phase_or_clearance_availability_change",
-        "airport_graph":state.airport_graph().summary(),"published_routes":scenario.procedures.as_ref().map(|p|p.observation()),"traffic":state.flights(),"ground_progress":state.surface_traffic(),
+    json!({"schema":"airport_graph_v3","tick":tick,"horizon":until,"decision_policy":"phase_or_clearance_availability_change",
+        "airport_graph":graph,"published_routes":scenario.procedures.as_ref().map(|p|p.observation()),"traffic":state.flights(),"ground_progress":state.surface_traffic(),
         "position_reference":"fuselage midpoint distance along assigned ground route; runway handoff claims are conservative",
         "aircraft_dimensions":plan.dimensions,"clearance_margin_m":plan.margin_m,
         "runway_owner":state.runway_owner(),"stand_owners":scenario.stands.iter().map(|stand|(stand,state.stand_owner(stand).unwrap())).collect::<std::collections::BTreeMap<_,_>>(),
@@ -277,6 +292,16 @@ where
                 d.reason.len() <= 2000
                     && d.order.len() <= requests.len()
                     && d.order.iter().all(|i| *i < requests.len())
+                    && d.order
+                        .iter()
+                        .filter_map(|i| requests.get(*i))
+                        .filter_map(|a| match a {
+                            Action::Clear { flight_id, .. } => Some(flight_id),
+                            _ => None,
+                        })
+                        .collect::<std::collections::BTreeSet<_>>()
+                        .len()
+                        == d.order.len()
                     && d.order
                         .iter()
                         .collect::<std::collections::BTreeSet<_>>()

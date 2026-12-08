@@ -25,6 +25,7 @@ pub enum EdgeKind {
     },
     /// Relates a physical threshold to its runway resource, not a flight leg.
     RunwayThreshold,
+    SyntheticInbound,
     ProcedureLeg(Box<ProcedureLeg>),
 }
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -71,6 +72,31 @@ impl Graph {
                         kind: EdgeKind::ClearanceMovement {
                             movement_id: m.id.clone(),
                         },
+                    },
+                );
+            }
+        }
+        for flight in &scenario.flights {
+            if let Some(profile) = &flight.arrival_profile {
+                let entry = profile.inbound(0.0);
+                let from = format!("inbound_entry/{}", flight.id);
+                self.node(
+                    &from,
+                    NodeKind::ArrivalBoundary,
+                    "Synthetic inbound spawn",
+                    Some(Position {
+                        latitude_deg: entry.latitude_deg,
+                        longitude_deg: entry.longitude_deg,
+                    }),
+                );
+                let id = format!("inbound/{}", flight.id);
+                self.edges.insert(
+                    id.clone(),
+                    Edge {
+                        id,
+                        from,
+                        to: format!("arrival_boundary/{}", flight.id),
+                        kind: EdgeKind::SyntheticInbound,
                     },
                 );
             }

@@ -26,7 +26,7 @@ fn scenario() -> Scenario {
     scenario
 }
 fn choose(input: &Value) -> String {
-    assert_eq!(input["schema"], "airport_graph_v2");
+    assert_eq!(input["schema"], "airport_graph_v3");
     assert!(input.get("state").is_none());
     assert!(input.get("ground_progress").is_some());
     assert!(serde_json::to_vec(input).unwrap().len() <= 65536);

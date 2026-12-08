@@ -411,3 +411,43 @@ are not surveyed routes or full aircraft-envelope clearance checks.
 Regenerate them using `python3 tools/airports/pdx/build_stand_departures.py`;
 source hashes, selected features and review bounds live in
 `config/kpdx-stand-expansion.json`.
+
+### One inbound aircraft mixed with six departures
+
+The opt-in `config/kpdx-mixed-traffic.json` adds INBOUND_1 to the six-stand
+departure scenario. It spawns airborne at tick 250, reaches its holding/approach
+entry 100 seconds later, and flies a continuous circular hold while waiting.
+The configuration in `config/kpdx-inbound-hold.json` defines speed, altitude,
+entry heading, inbound duration, loop period and turn direction. The entry is
+an illustrative point about 6 NM before the configured touchdown point, aligned
+with the runway. This is a synthetic approach and circular waiting loop, not
+execution of the catalogued RNAV approach or a published racetrack hold.
+
+The controller can choose Land or Hold for the arrival, at most one request per
+flight in a response. Hold preserves position and loop timing. With no clearance,
+the simulator continues holding automatically. Landing requires the runway,
+destination stand and complete runway-exit/taxi-in route to be available,
+acquired atomically. A mid-loop clearance reserves them immediately and waits
+until the next entry crossing before beginning final approach. This conservative
+reservation prevents landing into a blocked exit, but can leave the runway
+reserved while the aircraft completes the loop.
+
+Inbound flights acquire no origin stand or ground footprint at spawn. The older
+adapter's origin/duration fields remain internal compatibility placeholders;
+the aircraft is displayed with its destination, not a fictitious stand origin.
+The graph connects its inbound boundary, holding entry, hold loop, landing
+movement and taxi route. Playback exposes the actual airborne edge and holding
+progress. The Flight routes toggle shows inbound, holding and final geometry.
+
+Holding position and heading are continuous, with a configured constant speed
+and bank bounded to 30 degrees. Bank transitions are instantaneous; wind,
+aircraft performance, hold-entry procedures, missed approaches, go-arounds and
+airborne separation remain unmodeled. The mapped adapter accepts only one
+independent inbound aircraft for this first slice. No new arrival ground routes
+were invented: it uses the existing C12 taxi-in path.
+
+The scripted fixture completes at tick 2326, with six departed and one parked.
+Controller observation schema `airport_graph_v3` omits diagnostic example cell
+IDs from relationship and blocker lists, retaining all relationship links,
+counts, owners and other resources. Full graph/clearance APIs retain those IDs.
+The 64 KiB input limit remains unchanged.

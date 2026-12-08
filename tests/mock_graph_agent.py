@@ -19,7 +19,7 @@ class Provider(http.server.BaseHTTPRequestHandler):
         assert self.headers['Authorization']=='Bearer offline-test'
         assert 'operational route graph' in payload['messages'][0]['content']
         observation=json.loads(payload['messages'][1]['content'])
-        assert observation['schema']=='airport_graph_v2'
+        assert observation['schema']=='airport_graph_v3'
         assert len(payload['messages'][1]['content'].encode())<=65536
         assert 'state' not in observation
         selected=[];movements=set()

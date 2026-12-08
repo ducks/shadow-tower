@@ -358,3 +358,39 @@ Sanitized evidence:
 `docs/benchmark-results/2026-12-06-six-stand-timing-particle.json`.
 Raw evidence:
 `~/.local/share/shadow-tower/benchmarks/six-stand-timing-particle-20261206/`.
+
+## Mixed arrival/departure Particle trial — 2026-12-06
+
+The first independent arrival trial adds INBOUND_1 to all six stand departures.
+It spawns airborne at tick 250, reaches the synthetic holding entry at 350, and
+keeps flying while ground/runway resources are unavailable. Particle explicitly
+instructed it to Hold 18 times, then requested Land at tick 1586. The aircraft
+completed its current loop and began final approach at tick 1610, exited the
+runway at 1877, and parked at C12 at tick 2326.
+
+All seven flights completed with zero rejected requests, matching the
+resource-aware baseline's finish tick and 5,423 resolved wait ticks.
+Particle used 32 calls (64-call cap), temperature zero and a 1,024-token reply
+cap; provider-reported cost was **$0.03303776**. Its 38 accepted instructions
+include 18 Hold acknowledgments and 20 movement clearances. The scripted
+baseline holds automatically and therefore records only the 20 movement
+clearances. Hold does not reset the aircraft's position or accumulated wait.
+
+Observation schema v3 retains all relationships, counts and blockers while
+omitting diagnostic example cell IDs; the full graph API retains those details.
+The largest observation was 62,374 bytes.
+All three journals replay exactly. Unit/integration tests cover airborne
+spawning, continuous loop geometry, no-clearance holding, mid-loop landing
+clearance, atomic runway rejection, cumulative holding wait, mapped continuity,
+completion and bounded controller inputs.
+
+This is one integration trial. The circular hold and final approach are explicit
+simulation geometry, not published approach execution. Landing conservatively
+reserves the runway, stand and full taxi-in route before leaving the hold.
+Airborne separation, realistic hold entry, wind, go-arounds and aircraft
+performance limits beyond the configured bank bound remain unmodeled.
+
+The recorded model preview runs at local port **8107**. Select **Flight routes**
+to see the inbound path and holding loop. No provider calls occur during replay.
+Sanitized evidence: `docs/benchmark-results/2026-12-06-mixed-arrival-particle.json`.
+Raw evidence: `~/.local/share/shadow-tower/benchmarks/mixed-arrival-particle-20261206/`.

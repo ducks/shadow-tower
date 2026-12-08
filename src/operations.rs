@@ -26,15 +26,18 @@ pub enum FlightKind {
     #[default]
     Return,
     Departure,
+    Arrival,
 }
 impl FlightKind {
     fn is_return(&self) -> bool {
         *self == Self::Return
     }
 }
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FlightPlan {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arrival_profile: Option<crate::arrival_flight::Profile>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub spawn_on_release: bool,
     #[serde(default, skip_serializing_if = "FlightKind::is_return")]
@@ -63,6 +66,9 @@ pub struct Scenario {
 #[serde(rename_all = "snake_case")]
 pub enum Phase {
     Scheduled,
+    Inbound,
+    Holding,
+    ApproachCleared,
     AtStand,
     PushingBack,
     AwaitingTaxi,
@@ -83,6 +89,7 @@ pub enum Phase {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Permission {
+    Hold,
     Pushback,
     TaxiOut,
     Takeoff,
@@ -90,12 +97,14 @@ pub enum Permission {
     TaxiIn,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Flight {
     plan: FlightPlan,
     phase: Phase,
     phase_started_tick: Tick,
     due_tick: Option<Tick>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    holding_started_tick: Option<Tick>,
 }
 impl Flight {
     pub fn plan(&self) -> &FlightPlan {
@@ -104,15 +113,25 @@ impl Flight {
     pub fn phase_started_tick(&self) -> Tick {
         self.phase_started_tick
     }
+    pub fn due_tick(&self) -> Option<Tick> {
+        self.due_tick
+    }
     pub fn phase(&self) -> Phase {
         self.phase
+    }
+    pub fn pending_permissions(&self, tick: Tick) -> Vec<Permission> {
+        let mut permissions: Vec<_> = self.pending_permission(tick).into_iter().collect();
+        if self.phase == Phase::Holding {
+            permissions.push(Permission::Hold);
+        }
+        permissions
     }
     pub fn pending_permission(&self, tick: Tick) -> Option<Permission> {
         match self.phase {
             Phase::AtStand if tick >= self.plan.release_tick => Some(Permission::Pushback),
             Phase::AwaitingTaxi => Some(Permission::TaxiOut),
             Phase::HoldingShort => Some(Permission::Takeoff),
-            Phase::AwaitingLanding => Some(Permission::Land),
+            Phase::AwaitingLanding | Phase::Holding => Some(Permission::Land),
             Phase::AwaitingTaxiIn => Some(Permission::TaxiIn),
             _ => None,
         }
@@ -256,6 +275,17 @@ impl State {
                     "invalid flight ID, stand reference, or zero movement duration",
                 ));
             }
+            if (plan.kind == FlightKind::Arrival) != plan.arrival_profile.is_some() {
+                return Err(invalid("arrival lifecycle requires an arrival profile"));
+            }
+            if let Some(profile) = &plan.arrival_profile {
+                profile.validate().map_err(|e| invalid(&e.to_string()))?;
+                if !plan.spawn_on_release || d.circuit != profile.inbound_seconds {
+                    return Err(invalid(
+                        "arrival must spawn on release with matching inbound duration",
+                    ));
+                }
+            }
             if !plan.spawn_on_release {
                 resources.acquire(&stand_key(&plan.origin_stand), &plan.id)?;
             }
@@ -270,6 +300,7 @@ impl State {
                     },
                     phase_started_tick: 0,
                     due_tick: None,
+                    holding_started_tick: None,
                 },
             );
         }
@@ -491,6 +522,9 @@ impl State {
                 to: phase,
             },
         });
+        if phase == Phase::Holding && flight.phase == Phase::Inbound {
+            flight.holding_started_tick = Some(tick);
+        }
         flight.phase = phase;
         flight.phase_started_tick = tick;
         flight.due_tick = due_tick;
@@ -527,6 +561,11 @@ impl State {
                         Some(f.plan.durations.circuit),
                     )
                 }
+                Phase::Inbound | Phase::Holding => (
+                    Phase::Holding,
+                    Some(f.plan.arrival_profile.as_ref().unwrap().holding_seconds),
+                ),
+                Phase::ApproachCleared => (Phase::Landing, Some(f.plan.durations.landing)),
                 Phase::Circuit => (Phase::AwaitingLanding, None),
                 Phase::Departing => (Phase::Departed, None),
                 Phase::Landing => (Phase::AwaitingTaxiIn, None),
@@ -556,6 +595,13 @@ impl State {
         for id in ready {
             let mut proposal = self.clone();
             let mut spawned = Vec::new();
+            if proposal.flights[&id].plan.kind == FlightKind::Arrival {
+                let duration = proposal.flights[&id].plan.durations.circuit;
+                proposal.phase(tick, &id, Phase::Inbound, Some(duration), &mut spawned)?;
+                *self = proposal;
+                events.extend(spawned);
+                continue;
+            }
             let stand = stand_key(&proposal.flights[&id].plan.origin_stand);
             let result = (|| {
                 proposal.resource(tick, &id, &stand, true, &mut spawned)?;
@@ -594,7 +640,7 @@ impl State {
                 release_tick: flight.plan.release_tick,
             });
         }
-        if flight.pending_permission(tick) != Some(permission) {
+        if !flight.pending_permissions(tick).contains(&permission) {
             return Err(Rejection::WrongPhase {
                 phase: flight.phase,
                 permission,
@@ -602,10 +648,24 @@ impl State {
         }
         if let Some(surface) = &mut self.surface {
             surface.clear(id, permission)?;
+            if flight.plan.kind == FlightKind::Arrival && permission == Permission::Land {
+                surface.reserve_arrival_exit(id)?;
+            }
         }
         let d = &flight.plan.durations;
         let runway = self.runway.clone();
         let (phase, duration) = match permission {
+            Permission::Hold => {
+                events.push(Event {
+                    tick,
+                    flight_id: id.into(),
+                    kind: EventKind::ClearanceAccepted {
+                        permission,
+                        wait_ticks: 0,
+                    },
+                });
+                return Ok(());
+            }
             Permission::Pushback => {
                 self.resource(tick, id, "surface", true, events)?;
                 (Phase::PushingBack, d.pushback)
@@ -616,6 +676,9 @@ impl State {
                 (Phase::TakingOff, d.takeoff)
             }
             Permission::Land => {
+                if flight.plan.kind == FlightKind::Arrival {
+                    self.resource(tick, id, "surface", true, events)?;
+                }
                 // Reserve a destination before entering the runway. Both acquisitions
                 // are atomic because the model works on a private cloned proposal.
                 self.resource(
@@ -626,10 +689,16 @@ impl State {
                     events,
                 )?;
                 self.resource(tick, id, &runway, true, events)?;
-                (Phase::Landing, d.landing)
+                if flight.phase == Phase::Holding && tick > flight.phase_started_tick {
+                    (Phase::ApproachCleared, flight.due_tick.unwrap() - tick)
+                } else {
+                    (Phase::Landing, d.landing)
+                }
             }
             Permission::TaxiIn => {
-                self.resource(tick, id, "surface", true, events)?;
+                if flight.plan.kind != FlightKind::Arrival {
+                    self.resource(tick, id, "surface", true, events)?;
+                }
                 (Phase::ExitingRunway, d.runway_exit)
             }
         };
@@ -638,7 +707,12 @@ impl State {
             flight_id: id.into(),
             kind: EventKind::ClearanceAccepted {
                 permission,
-                wait_ticks: tick - flight.phase_started_tick.max(flight.plan.release_tick),
+                wait_ticks: tick
+                    - flight
+                        .holding_started_tick
+                        .filter(|_| permission == Permission::Land)
+                        .unwrap_or(flight.phase_started_tick)
+                        .max(flight.plan.release_tick),
             },
         });
         self.phase(tick, id, phase, Some(duration), events)

@@ -195,3 +195,17 @@ runway. A following request in the same batch cannot assume that movement has
 already happened. The controller instruction states this explicitly following
 the six-stand trial's blocked batch at tick 790. The engine's enforcement and
 decision cadence are unchanged.
+
+### Independent arrivals and holding
+
+The mixed scenario adds a synthetic inbound edge and a Hold loop at the approach
+entry. Hold is an explicit controller option; omitting a clearance also leaves
+the aircraft circling. Land requires a free runway, destination stand and complete
+taxi-in route, all acquired atomically. A mid-loop landing clearance waits for
+the next approach-entry crossing while retaining those reservations. The graph
+does not imply airborne separation or execution of the published approach.
+
+Controller observations now use `airport_graph_v3`: example cell IDs are omitted
+from graph relationships and clearance blockers, with all links, owners and
+counts retained. Diagnostic APIs retain the full examples. Responses may choose
+at most one permission per flight, since Hold and Land are alternatives.

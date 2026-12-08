@@ -31,6 +31,8 @@ pub struct Config {
 #[serde(deny_unknown_fields)]
 struct Assignment {
     #[serde(default)]
+    arrival_profile: Option<String>,
+    #[serde(default)]
     spawn_on_release: bool,
     id: String,
     origin: String,
@@ -121,6 +123,8 @@ impl Geometry {
                 && (50..=2000).contains(&config.frame_ms),
             "invalid mapped scenario bounds"
         );
+        anyhow::ensure!(config.flights.iter().filter(|f|f.arrival_profile.is_some()).count()<=1,
+            "this mixed-traffic adapter supports one inbound aircraft; airborne separation is not modeled");
         let root = path.parent().unwrap_or(Path::new("."));
         let package = Package::from_env()?;
         let procedures = config
@@ -185,6 +189,20 @@ impl Geometry {
         for f in &config.flights {
             let intent = procedures.as_ref().and_then(|p| p.flight_routes.get(&f.id));
             let profile = intent.and_then(|i| i.departure_profile.as_ref());
+            let inbound_profile: Option<shadow_tower::arrival_flight::Profile> = f
+                .arrival_profile
+                .as_ref()
+                .map(|file| -> anyhow::Result<_> {
+                    Ok(serde_json::from_slice(&std::fs::read(root.join(file))?)?)
+                })
+                .transpose()?;
+            if let Some(inbound) = &inbound_profile {
+                inbound.validate()?;
+                anyhow::ensure!(
+                    profile.is_none(),
+                    "arrival cannot have a departure execution profile"
+                );
+            }
             let from = config
                 .stands
                 .get(&f.origin)
@@ -270,7 +288,7 @@ impl Geometry {
             };
             let exit = ground(arrival.exit, elevation)?;
             let taxi_in = ground(arrival.taxi, elevation)?;
-            let stages = vec![
+            let mut stages = vec![
                 pushback,
                 taxi,
                 takeoff,
@@ -279,7 +297,61 @@ impl Geometry {
                 exit,
                 taxi_in,
             ];
+            if let Some(inbound) = &inbound_profile {
+                stages[3] = Track {
+                    frames: (0..=inbound.inbound_seconds)
+                        .map(|tick| {
+                            let p = inbound.inbound(tick as f64);
+                            observation(
+                                p.latitude_deg,
+                                p.longitude_deg,
+                                inbound.altitude_m_msl,
+                                p.heading_deg,
+                                inbound.speed_mps,
+                                false,
+                            )
+                        })
+                        .collect(),
+                };
+                let mut arrival_plan = plan.clone();
+                arrival_plan.entry = landing::Point {
+                    latitude_deg: inbound.entry_latitude_deg,
+                    longitude_deg: inbound.entry_longitude_deg,
+                    altitude_m_msl: inbound.altitude_m_msl,
+                };
+                arrival_plan.entry_speed_mps = inbound.speed_mps;
+                arrival_plan.entry_vertical_rate_mps = 0.0;
+                let heading = ((arrival_plan.touchdown.longitude_deg
+                    - arrival_plan.entry.longitude_deg)
+                    * ((arrival_plan.touchdown.latitude_deg + arrival_plan.entry.latitude_deg)
+                        / 2.0)
+                        .to_radians()
+                        .cos())
+                .atan2(arrival_plan.touchdown.latitude_deg - arrival_plan.entry.latitude_deg)
+                .to_degrees()
+                .rem_euclid(360.0);
+                anyhow::ensure!(
+                    ((heading - inbound.inbound_heading_deg + 180.0).rem_euclid(360.0) - 180.0)
+                        .abs()
+                        < 1.0,
+                    "arrival entry heading must align with final approach"
+                );
+                stages[4].frames.clear();
+                for tick in 0..=10000 {
+                    let frame =
+                        arrival_plan.frame(departure::frame(&package.runway, 0), tick, 0, 1)?;
+                    let done = frame.phase == "landing complete";
+                    stages[4].frames.push(frame.observation);
+                    if done {
+                        break;
+                    }
+                }
+                anyhow::ensure!(stages[4].duration() < 10000, "arrival landing too long");
+            }
             for (stage, pair) in stages.windows(2).enumerate() {
+                if inbound_profile.is_some() && stage < 3 {
+                    continue;
+                }
                 if profile.is_some() && stage >= 3 {
                     break;
                 }
@@ -293,8 +365,11 @@ impl Geometry {
             }
             let d: Vec<_> = stages.iter().map(Track::duration).collect();
             flights.push(FlightPlan {
+                arrival_profile: inbound_profile.clone(),
                 spawn_on_release: f.spawn_on_release,
-                kind: if profile.is_some() {
+                kind: if inbound_profile.is_some() {
+                    shadow_tower::operations::FlightKind::Arrival
+                } else if profile.is_some() {
                     shadow_tower::operations::FlightKind::Departure
                 } else {
                     shadow_tower::operations::FlightKind::Return
@@ -352,6 +427,18 @@ impl Geometry {
             departures,
         })
     }
+    pub fn arrival_overlays(&self) -> Vec<serde_json::Value> {
+        let mut routes = Vec::new();
+        for f in &self.scenario.flights {
+            if let Some(p) = &f.arrival_profile {
+                let point = |s: shadow_tower::arrival_flight::Sample| serde_json::json!({"latitude_deg":s.latitude_deg,"longitude_deg":s.longitude_deg});
+                routes.push(serde_json::json!({"flight_id":f.id,"label":"INBOUND","label_at_start":true,"points":[point(p.inbound(0.0)),point(p.inbound(p.inbound_seconds as f64))]}));
+                routes.push(serde_json::json!({"flight_id":f.id,"label":"HOLD / APPROACH ENTRY","points":(0..=120).map(|i|point(p.holding(i as f64*p.holding_seconds as f64/120.0))).collect::<Vec<_>>()}));
+                routes.push(serde_json::json!({"flight_id":f.id,"label":"FINAL / ROLLOUT","points":self.tracks[&f.id][4].frames.iter().step_by(3).map(|o|serde_json::json!({"latitude_deg":o.latitude,"longitude_deg":o.longitude})).collect::<Vec<_>>()}));
+            }
+        }
+        routes
+    }
     pub fn departure_overlays(&self) -> Vec<serde_json::Value> {
         self.departures.iter().map(|(id, trajectory)| {
             let intent=&self.scenario.procedures.as_ref().unwrap().flight_routes[id];
@@ -367,7 +454,11 @@ impl Geometry {
             Phase::TaxiingOut => (1, elapsed, true),
             Phase::HoldingShort => (1, u64::MAX, false),
             Phase::TakingOff => (2, elapsed, true),
-            Phase::Circuit | Phase::Departing => (3, elapsed, true),
+            Phase::Inbound
+            | Phase::Holding
+            | Phase::ApproachCleared
+            | Phase::Circuit
+            | Phase::Departing => (3, elapsed, true),
             Phase::Departed => (3, u64::MAX, false),
             Phase::AwaitingLanding => (3, u64::MAX, false),
             Phase::Landing => (4, elapsed, true),
@@ -388,7 +479,7 @@ impl Geometry {
         use shadow_tower::operations::{Permission, Phase};
         use shadow_tower::operations_graph::movement_id;
         if flight.phase() == Phase::Scheduled {
-            return serde_json::json!({"flight_id":id,"origin_stand":flight.plan().origin_stand,
+            return serde_json::json!({"flight_id":id,"origin_stand":if flight.plan().arrival_profile.is_some() {None} else {Some(&flight.plan().origin_stand)},"destination_stand":flight.plan().destination_stand,
                 "tick":tick,"phase":flight.phase(),"tracking_status":"scheduled","pose":null,
                 "release_tick":flight.plan().release_tick,"moving":false});
         }
@@ -442,17 +533,49 @@ impl Geometry {
             None
         };
         serde_json::json!({
-            "flight_id":id,"origin_stand":flight.plan().origin_stand,"tick":tick,"phase":flight.phase(),"tracking_status":if flight.phase() == Phase::Departed {"handed_off_last_known_pose"} else {"tracked"},"pose":aircraft.observation,
+            "flight_id":id,"origin_stand":if flight.plan().arrival_profile.is_some() {None} else {Some(&flight.plan().origin_stand)},"destination_stand":flight.plan().destination_stand,"tick":tick,"phase":flight.phase(),"tracking_status":if flight.phase() == Phase::Departed {"handed_off_last_known_pose"} else {"tracked"},"pose":aircraft.observation,
             "active_movement":movement,"ground_edge":edge,"at_node":at_node,
-            "trajectory_stage":if matches!(flight.phase(), Phase::Departing | Phase::Departed) { "published_departure" } else { ["pushback","taxi_out","mapped_takeoff","fictional_circuit","mapped_landing","runway_exit","taxi_in"][stage] },
-            "stage_elapsed_seconds":elapsed,"stage_duration_seconds":track.duration(),"moving":moving,
-            "published_intent":graph.flight_routes.get(id),"active_published_edge":active_published.as_ref().map(|p|&p.edge_id),"edge_fraction":active_published.as_ref().map(|p|p.edge_fraction),"bank_deg":active_published.as_ref().map(|p|p.bank_deg),"transitioning_to":active_published.as_ref().and_then(|p|p.transitioning_to.as_ref()),"handoff":handoff.map(|p|serde_json::json!({"edge_id":p.edge_id,"edge_fraction":p.edge_fraction,"transitioning_to":p.transitioning_to,"bank_deg":p.bank_deg,"remaining_route_retained":true}))
+            "arrival_profile":flight.plan().arrival_profile,
+            "airborne_edge":match flight.phase() {
+                Phase::Inbound => Some(format!("inbound/{id}")),
+                Phase::Holding | Phase::ApproachCleared => Some(shadow_tower::navigation_graph::movement_edge(&movement_id(id,Permission::Hold),0)),
+                Phase::Landing => Some(shadow_tower::navigation_graph::movement_edge(&movement_id(id,Permission::Land),0)),
+                _ => None
+            },
+            "holding_elapsed_seconds":if matches!(flight.phase(),Phase::Holding | Phase::ApproachCleared) {Some(Self::holding_elapsed(flight,tick))} else {None},
+            "trajectory_stage":if matches!(flight.phase(), Phase::Inbound) {"synthetic_inbound"}
+                else if matches!(flight.phase(), Phase::Holding | Phase::ApproachCleared) {"synthetic_holding"}
+                else if matches!(flight.phase(), Phase::Departing | Phase::Departed) { "published_departure" } else { ["pushback","taxi_out","mapped_takeoff","fictional_circuit","mapped_landing","runway_exit","taxi_in"][stage] },
+            "stage_elapsed_seconds":if matches!(flight.phase(),Phase::Holding | Phase::ApproachCleared) {Self::holding_elapsed(flight,tick) as u64} else {elapsed},"stage_duration_seconds":if matches!(flight.phase(),Phase::Holding | Phase::ApproachCleared) {flight.plan().arrival_profile.as_ref().unwrap().holding_seconds} else {track.duration()},"moving":moving,
+            "published_intent":graph.flight_routes.get(id),"active_published_edge":active_published.as_ref().map(|p|&p.edge_id),"edge_fraction":active_published.as_ref().map(|p|p.edge_fraction),"bank_deg":if matches!(flight.phase(),Phase::Holding | Phase::ApproachCleared) {flight.plan().arrival_profile.as_ref().map(|p|p.bank_deg())} else {active_published.as_ref().map(|p|p.bank_deg)},"transitioning_to":active_published.as_ref().and_then(|p|p.transitioning_to.as_ref()),"handoff":handoff.map(|p|serde_json::json!({"edge_id":p.edge_id,"edge_fraction":p.edge_fraction,"transitioning_to":p.transitioning_to,"bank_deg":p.bank_deg,"remaining_route_retained":true}))
         })
+    }
+    fn holding_elapsed(f: &Flight, tick: u64) -> f64 {
+        let elapsed = tick.saturating_sub(f.phase_started_tick());
+        if f.phase() == Phase::ApproachCleared {
+            let period = f.plan().arrival_profile.as_ref().unwrap().holding_seconds;
+            (elapsed + period - (f.due_tick().unwrap() - f.phase_started_tick())) as f64
+        } else {
+            elapsed as f64
+        }
     }
     pub fn aircraft(&self, id: &str, f: &Flight, tick: u64) -> Aircraft {
         let tracks = &self.tracks[id];
         let (stage, time, moving) = Self::stage(f, tick);
         let mut observation = tracks[stage].at(time);
+        if matches!(f.phase(), Phase::Holding | Phase::ApproachCleared) {
+            let profile = f.plan().arrival_profile.as_ref().unwrap();
+            let elapsed = Self::holding_elapsed(f, tick);
+            let p = profile.holding(elapsed);
+            observation = self::observation(
+                p.latitude_deg,
+                p.longitude_deg,
+                profile.altitude_m_msl,
+                p.heading_deg,
+                profile.speed_mps,
+                false,
+            );
+        }
         // Pushback route headings describe travel, opposite the aircraft nose.
         // Keep the same nose orientation while parked before pushback or awaiting taxi.
         if stage == 0 {
@@ -492,6 +615,157 @@ mod tests {
     use super::*;
     use shadow_sim_core::Simulation;
     use shadow_tower::operations::{Action, AirportModel, Permission, State};
+
+    #[tokio::test]
+    async fn mixed_arrival_controller_completes_with_bounded_observations() {
+        let geometry = Geometry::load(Path::new("config/kpdx-mixed-traffic.json")).unwrap();
+        let result = shadow_tower::operations_benchmark::run(
+            geometry.scenario,
+            10000,
+            64,
+            |input| async move {
+                let index = input["clearance_checks"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .position(|c| c["allowed"] == true)
+                    .unwrap();
+                Ok(
+                    serde_json::json!({"order":[index],"reason":"offline first available request"})
+                        .to_string(),
+                )
+            },
+        )
+        .await
+        .unwrap();
+        assert!(result.agent.complete, "{}", result.stop_reason);
+        assert_eq!(result.agent.departed_flights, 6);
+        assert_eq!(result.agent.parked_flights, 1);
+        assert_eq!(result.agent.held_requests, 0);
+        assert!(result
+            .exchanges
+            .iter()
+            .any(|e| e.observation["pending_requests"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|r| r["permission"] == "hold")));
+        eprintln!(
+            "mixed controller: {} calls, max {} bytes",
+            result.exchanges.len(),
+            result
+                .exchanges
+                .iter()
+                .map(|e| e.observation.to_string().len())
+                .max()
+                .unwrap()
+        );
+    }
+
+    #[test]
+    fn mixed_arrival_holds_moves_and_parks_without_teleports() {
+        use shadow_tower::operations::{Attempt, EventKind};
+        let geometry = Geometry::load(Path::new("config/kpdx-mixed-traffic.json")).unwrap();
+        let (finished, journal) =
+            shadow_tower::operations::run_resource_aware(geometry.scenario.clone(), 10000).unwrap();
+        assert!(
+            finished.state().complete(),
+            "unfinished: {:?}",
+            finished
+                .state()
+                .flights()
+                .iter()
+                .map(|(id, f)| (id, f.phase()))
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(
+            finished.state().flights()["INBOUND_1"].phase(),
+            Phase::Parked
+        );
+        assert_eq!(
+            finished.state().stand_owner("C12").unwrap(),
+            Some("INBOUND_1")
+        );
+        assert!(finished.state().runway_owner().is_none());
+        assert_eq!(finished, journal.replay().unwrap());
+        let mut sim = Simulation::new(State::from_scenario(&geometry.scenario).unwrap());
+        let mut hold_cycles = 0;
+        let mut queued_approach = false;
+        for attempt in &journal.attempts {
+            if let Attempt::Accepted { record } = attempt {
+                let before = &sim.state().flights()["INBOUND_1"];
+                let pose_before = geometry
+                    .aircraft("INBOUND_1", before, record.tick)
+                    .observation;
+                let next = sim
+                    .propose::<AirportModel>(record.tick, record.action.clone())
+                    .unwrap()
+                    .0;
+                let after = &next.state().flights()["INBOUND_1"];
+                if before.phase() != Phase::Scheduled {
+                    let pose_after = geometry
+                        .aircraft("INBOUND_1", after, record.tick)
+                        .observation;
+                    assert!(
+                        separation(&pose_before, &pose_after) < 1.0,
+                        "teleport at {} {:?}->{:?}",
+                        record.tick,
+                        before.phase(),
+                        after.phase()
+                    );
+                }
+                for event in &record.events {
+                    if event.flight_id == "INBOUND_1" {
+                        if matches!(
+                            event.kind,
+                            EventKind::PhaseChanged {
+                                to: Phase::Holding,
+                                ..
+                            }
+                        ) {
+                            hold_cycles += 1;
+                        }
+                        if matches!(
+                            event.kind,
+                            EventKind::PhaseChanged {
+                                to: Phase::ApproachCleared,
+                                ..
+                            }
+                        ) {
+                            queued_approach = true;
+                        }
+                    }
+                }
+                if after.phase() == Phase::Holding {
+                    let a = geometry
+                        .aircraft("INBOUND_1", after, record.tick)
+                        .observation;
+                    let b = geometry
+                        .aircraft("INBOUND_1", after, record.tick + 1)
+                        .observation;
+                    assert!((79.0..81.0).contains(&separation(&a, &b)));
+                    assert_eq!(a.on_ground, Some(false));
+                    assert_ne!(next.state().runway_owner(), Some("INBOUND_1"));
+                    assert!(next
+                        .state()
+                        .surface_claims()
+                        .values()
+                        .all(|c| c.occupied_by.as_deref() != Some("INBOUND_1")));
+                }
+                sim = next;
+            }
+        }
+        assert!(
+            hold_cycles >= 2,
+            "expected a real wait through at least one loop"
+        );
+        assert!(queued_approach, "expected mid-loop landing clearance");
+        eprintln!(
+            "mixed traffic finished at {}, holding cycles {}",
+            finished.tick(),
+            hold_cycles
+        );
+    }
 
     #[tokio::test]
     async fn six_stand_graph_controller_observations_fit_and_complete() {

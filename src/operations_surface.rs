@@ -56,7 +56,7 @@ impl Plan {
                 0.0,
                 *paths.arrival.stages[1].last().unwrap(),
             ),
-            Permission::Takeoff => return Default::default(),
+            Permission::Takeoff | Permission::Hold => return Default::default(),
         };
         crate::surface::covered_sections(
             &route.spans,
@@ -198,9 +198,14 @@ impl Runtime {
             Permission::TaxiIn => self
                 .tracker
                 .reserve_to(id, *paths.arrival.stages[1].last().unwrap()),
-            Permission::Takeoff => Ok(()),
+            Permission::Takeoff | Permission::Hold => Ok(()),
         };
         result.map_err(rejection)
+    }
+    pub fn reserve_arrival_exit(&mut self, id: &str) -> Result<(), Rejection> {
+        self.tracker
+            .reserve_to(id, *self.plan.flights[id].arrival.stages[1].last().unwrap())
+            .map_err(rejection)
     }
     pub fn advance(&mut self, id: &str, flight: &Flight, tick: u64) -> Result<(), Rejection> {
         let paths = &self.plan.flights[id];

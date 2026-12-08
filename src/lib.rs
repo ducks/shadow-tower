@@ -22,3 +22,5 @@ pub mod navigation_graph;
 pub mod procedure_flight;
 
 mod turn_path;
+
+pub mod arrival_flight;

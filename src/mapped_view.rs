@@ -79,6 +79,7 @@ pub(crate) fn frames(
     let mut messages = vec![];
     let mut holds = BTreeMap::new();
     let departure_routes = geometry.departure_overlays();
+    let arrival_routes = geometry.arrival_overlays();
     for tick in 0..=finished.tick() {
         while let Some(attempt) = journal.attempts.get(cursor) {
             let at = match attempt {
@@ -172,7 +173,7 @@ pub(crate) fn frames(
             .iter()
             .map(|(id, f)| geometry.traffic(id, f, tick, sim.state().airport_graph()))
             .collect();
-        frames.push(json!({"departure_routes":departure_routes,"traffic":traffic,"surface_cells":surface_cells,"segmented_surface":geometry.config.surface.is_some(),"tick":tick,"mode":"operations_map","generation":0,"playing":tick<finished.tick(),
+        frames.push(json!({"arrival_routes":arrival_routes,"departure_routes":departure_routes,"traffic":traffic,"surface_cells":surface_cells,"segmented_surface":geometry.config.surface.is_some(),"tick":tick,"mode":"operations_map","generation":0,"playing":tick<finished.tick(),
             "aircraft":aircraft,"transmissions":messages.iter().rev().take(12).collect::<Vec<_>>(),"cockpit_transmissions":[],
             "runway_occupancy":sim.state().runway_owner().unwrap_or("Available"),
             "status":format!("{label} · {phases}{}", if blocked.is_empty() {String::new()} else {format!(" · {}",blocked.join(" · "))}),"map_playback":{"flight_count":geometry.scenario.flights.len(),"start_tick":start_tick,"end_tick":finished.tick(),"step":geometry.config.seconds_per_frame,"frame_ms":geometry.config.frame_ms,"label":label,"complete":finished.state().complete()},
