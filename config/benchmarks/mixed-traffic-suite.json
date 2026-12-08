@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "until": 3500,
+  "max_calls": 64,
+  "cases": [
+    {
+      "id": "early-arrival",
+      "release_ticks": {
+        "INBOUND_1": 0
+      },
+      "initially_parked": [],
+      "expected_complete": true,
+      "expected_arrival_phase": "parked",
+      "minimum_holding_seconds": 180
+    },
+    {
+      "id": "busy-arrival",
+      "release_ticks": {
+        "INBOUND_1": 250
+      },
+      "initially_parked": [],
+      "expected_complete": true,
+      "expected_arrival_phase": "parked",
+      "minimum_holding_seconds": 180,
+      "required_landing_blocker": "runway/10L"
+    },
+    {
+      "id": "late-arrival",
+      "release_ticks": {
+        "INBOUND_1": 2000
+      },
+      "initially_parked": [],
+      "expected_complete": true,
+      "expected_arrival_phase": "parked",
+      "minimum_holding_seconds": 0,
+      "maximum_holding_seconds": 0
+    },
+    {
+      "id": "occupied-destination",
+      "release_ticks": {
+        "INBOUND_1": 0,
+        "FLIGHT_C12": 4000
+      },
+      "initially_parked": [
+        "FLIGHT_C12"
+      ],
+      "expected_complete": false,
+      "expected_arrival_phase": "holding",
+      "minimum_holding_seconds": 3000,
+      "required_landing_blocker": "stand/C12"
+    }
+  ]
+}

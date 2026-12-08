@@ -451,3 +451,61 @@ Controller observation schema `airport_graph_v3` omits diagnostic example cell
 IDs from relationship and blocker lists, retaining all relationship links,
 counts, owners and other resources. Full graph/clearance APIs retain those IDs.
 The 64 KiB input limit remains unchanged.
+
+### Offline mixed-traffic regression suite
+
+`examples/mixed_traffic_suite.rs` runs the exported mapped scenario through the
+same bounded graph-controller interface with a deterministic first-available
+request policy. It makes no provider calls. The cases in
+`config/benchmarks/mixed-traffic-suite.json` vary only release times and whether
+a departure is already physically parked before release:
+
+- An early arrival must hold and eventually park.
+- The original busy arrival must encounter a runway blocker and eventually park.
+- A late arrival must park without flying a holding lap.
+- C12 occupied beyond the test horizon must block landing; the arrival must remain
+  holding and the run must finish explicitly incomplete.
+
+The horizon and call budget are configuration, and expected outcomes stay in
+the evaluator rather than controller observations. Each case saves its derived
+scenario, full benchmark (including observations and all three replay-verified
+journals), and a summary with actual holding duration, landing/approach times,
+blockers, completion, rejected requests and observation size. Hold acknowledgments
+are counted separately from movement clearances.
+
+```sh
+cargo build --release --bin shadow-tower --example mixed_traffic_suite
+SHADOW_MAP_CONFIG=config/kpdx-mixed-traffic.json SHADOW_MAP_EXPORT=/tmp/mixed-scenario.json target/release/shadow-tower
+target/release/examples/mixed_traffic_suite --scenario /tmp/mixed-scenario.json --output /tmp/mixed-suite
+```
+
+Export/output paths must be new. This is a headless correctness suite, not another
+map dashboard or evidence of model reliability. The first-available policy
+submits one request per decision, so it can postpone other available movements
+until the next decision opportunity. Performance need not match the scripted
+resource-aware baseline or the recorded Particle run.
+
+The 2026-12-08 run passed all four cases, with byte-identical benchmark artifacts
+across two executions:
+
+| Case | Arrival outcome | Actual holding | Final tick |
+| --- | --- | ---: | ---: |
+| Early arrival | Parked | 1,620 s | 2,436 |
+| Busy arrival | Parked | 1,440 s | 2,506 |
+| Late arrival | Parked | 0 s | 2,816 |
+| C12 occupied beyond horizon | Still holding; incomplete as expected | 3,400 s | 3,500 |
+
+All cases had zero rejected requests, stayed below the 64 KiB observation cap,
+and replay-verified all three journals. The busy case's offline policy finished
+180 seconds later than the resource-aware baseline: it missed an approach-entry
+opportunity and required another loop. This is a measured policy difference,
+not a failing safety/completion check or a model result. The suite also checks
+that this case actually observes a runway blocker and that the occupied case
+observes C12 ownership as a landing blocker.
+
+Sanitized results:
+`docs/benchmark-results/2026-12-08-mixed-arrival-offline-suite.json`.
+Raw evidence:
+`~/.local/share/shadow-tower/benchmarks/mixed-arrival-suite-20261208-verified/`.
+The CLI was also checked for unknown flight references and refusal to overwrite
+an existing artifact directory.

@@ -1,0 +1,213 @@
+{
+  "date": "2026-12-08",
+  "controller": "offline first-available request; no language model",
+  "provider_calls": 0,
+  "horizon": 3500,
+  "max_calls_per_case": 64,
+  "all_cases_passed": true,
+  "repeat_artifacts_byte_identical": {
+    "early-arrival": true,
+    "busy-arrival": true,
+    "late-arrival": true,
+    "occupied-destination": true
+  },
+  "manifest": {
+    "revision": "19df7c3a91f777df914baafe5a0568750bdc1aa9",
+    "controller": "offline_first_available",
+    "provider_calls": 0,
+    "binary_sha256": "651b60e3903b0ffe2cd90c58ddf32ebaa5f51734dbf923fabebd08b03c35707e",
+    "suite_sha256": "e62cdca0b832b6b06f13d6e89a925447df60f4ae1859bf8f58d3b89775925f8d",
+    "source_sha256": "748c1955c4374518bdf07cf52746549623220cb0f3d3cd5156109a0ec200b9c2",
+    "base_scenario_sha256": "4cb2942fae15816673471105daf011c17eaee346b020cb6f92eec716201f89f8"
+  },
+  "results": [
+    {
+      "agent": {
+        "accepted_clearances": 39,
+        "complete": true,
+        "departed_flights": 6,
+        "final_tick": 2436,
+        "held_requests": 0,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 6079
+      },
+      "all_journals_replay_verified": true,
+      "arrival_phase": "parked",
+      "calls": 39,
+      "case": {
+        "expected_arrival_phase": "parked",
+        "expected_complete": true,
+        "id": "early-arrival",
+        "initially_parked": [],
+        "maximum_holding_seconds": null,
+        "minimum_holding_seconds": 180,
+        "release_ticks": {
+          "INBOUND_1": 0
+        },
+        "required_landing_blocker": null
+      },
+      "controller": "offline_first_available",
+      "final_approach_tick": 1720,
+      "hold_instructions": 19,
+      "holding_seconds": 1620,
+      "land_clearance_tick": 1657,
+      "landing_blockers_observed": [
+        "runway/10L",
+        "stand/C12"
+      ],
+      "maximum_observation_bytes": 63690,
+      "passed": true,
+      "resource_aware_baseline": {
+        "accepted_clearances": 20,
+        "complete": true,
+        "departed_flights": 6,
+        "final_tick": 2436,
+        "held_requests": 0,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 5783
+      },
+      "stop_reason": "complete"
+    },
+    {
+      "agent": {
+        "accepted_clearances": 35,
+        "complete": true,
+        "departed_flights": 6,
+        "final_tick": 2506,
+        "held_requests": 0,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 5899
+      },
+      "all_journals_replay_verified": true,
+      "arrival_phase": "parked",
+      "calls": 35,
+      "case": {
+        "expected_arrival_phase": "parked",
+        "expected_complete": true,
+        "id": "busy-arrival",
+        "initially_parked": [],
+        "maximum_holding_seconds": null,
+        "minimum_holding_seconds": 180,
+        "release_ticks": {
+          "INBOUND_1": 250
+        },
+        "required_landing_blocker": "runway/10L"
+      },
+      "controller": "offline_first_available",
+      "final_approach_tick": 1790,
+      "hold_instructions": 15,
+      "holding_seconds": 1440,
+      "land_clearance_tick": 1657,
+      "landing_blockers_observed": [
+        "runway/10L",
+        "stand/C12"
+      ],
+      "maximum_observation_bytes": 63521,
+      "passed": true,
+      "resource_aware_baseline": {
+        "accepted_clearances": 20,
+        "complete": true,
+        "departed_flights": 6,
+        "final_tick": 2326,
+        "held_requests": 0,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 5423
+      },
+      "stop_reason": "complete"
+    },
+    {
+      "agent": {
+        "accepted_clearances": 20,
+        "complete": true,
+        "departed_flights": 6,
+        "final_tick": 2816,
+        "held_requests": 0,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 4290
+      },
+      "all_journals_replay_verified": true,
+      "arrival_phase": "parked",
+      "calls": 20,
+      "case": {
+        "expected_arrival_phase": "parked",
+        "expected_complete": true,
+        "id": "late-arrival",
+        "initially_parked": [],
+        "maximum_holding_seconds": 0,
+        "minimum_holding_seconds": 0,
+        "release_ticks": {
+          "INBOUND_1": 2000
+        },
+        "required_landing_blocker": null
+      },
+      "controller": "offline_first_available",
+      "final_approach_tick": 2100,
+      "hold_instructions": 0,
+      "holding_seconds": 0,
+      "land_clearance_tick": 2100,
+      "landing_blockers_observed": [],
+      "maximum_observation_bytes": 62137,
+      "passed": true,
+      "resource_aware_baseline": {
+        "accepted_clearances": 20,
+        "complete": true,
+        "departed_flights": 6,
+        "final_tick": 2816,
+        "held_requests": 0,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 3994
+      },
+      "stop_reason": "complete"
+    },
+    {
+      "agent": {
+        "accepted_clearances": 41,
+        "complete": false,
+        "departed_flights": 4,
+        "final_tick": 3500,
+        "held_requests": 0,
+        "parked_flights": 0,
+        "resolved_wait_ticks": 1392
+      },
+      "all_journals_replay_verified": true,
+      "arrival_phase": "holding",
+      "calls": 41,
+      "case": {
+        "expected_arrival_phase": "holding",
+        "expected_complete": false,
+        "id": "occupied-destination",
+        "initially_parked": [
+          "FLIGHT_C12"
+        ],
+        "maximum_holding_seconds": null,
+        "minimum_holding_seconds": 3000,
+        "release_ticks": {
+          "FLIGHT_C12": 4000,
+          "INBOUND_1": 0
+        },
+        "required_landing_blocker": "stand/C12"
+      },
+      "controller": "offline_first_available",
+      "final_approach_tick": null,
+      "hold_instructions": 29,
+      "holding_seconds": 3400,
+      "land_clearance_tick": null,
+      "landing_blockers_observed": [
+        "runway/10L",
+        "stand/C12"
+      ],
+      "maximum_observation_bytes": 61354,
+      "passed": true,
+      "resource_aware_baseline": {
+        "accepted_clearances": 12,
+        "complete": false,
+        "departed_flights": 4,
+        "final_tick": 3500,
+        "held_requests": 0,
+        "parked_flights": 0,
+        "resolved_wait_ticks": 1539
+      },
+      "stop_reason": "horizon"
+    }
+  ]
+}
