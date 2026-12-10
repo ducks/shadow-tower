@@ -541,3 +541,82 @@ Sanitized evidence:
 `docs/benchmark-results/2026-12-08-destination-reopens-particle.json`.
 Full local artifacts, source patch and model input metadata:
 `~/.local/share/shadow-tower/benchmarks/destination-reopens-20261208/`.
+
+### Repeated model evaluation
+
+`mixed_traffic_suite` now accepts `--controller model` and `--repeats 1..10`.
+The default remains the offline first-available policy, with one trial per case;
+it does not load provider settings or contact a model. Model mode uses the same
+`SHADOW_LLM_ENDPOINT`, `SHADOW_LLM_MODEL`, `SHADOW_LLM_KEY` and optional
+`SHADOW_LLM_MAX_TOKENS` settings as `airport_agent`.
+
+For example, with provider settings already supplied in the environment:
+
+```sh
+target/release/examples/mixed_traffic_suite \
+  --scenario /tmp/mixed-scenario.json \
+  --controller model --case destination-reopens --repeats 2 \
+  --output /tmp/recovery-model-trials
+```
+
+Each repetition starts from the same scenario with a fresh benchmark run and
+provider audit. The prompt and temperature remain fixed; there is no feedback
+from previous trials and no expected-outcome metadata in model observations.
+Temperature zero does not guarantee identical provider responses.
+
+The output directory must be new. Configuration and scenario validation happen
+before provider calls. `run-config.json` records the suite, selected case,
+repetition count, model settings and maximum total call count. The per-trial call
+cap remains the suite's `max_calls`, so the example above allows at most 128 calls.
+There is no automatic retry or scripted fallback for a failed model reply.
+
+With multiple repeats, artifacts use names such as
+`destination-reopens.run-1.json` (benchmark and three verified journals),
+`.provider.json` (provider responses), and `.summary.json` (evaluation).
+Each trial's summary is saved immediately; `summary.json` collects all rows when
+the suite finishes. A failed evaluation produces a nonzero exit after saving its
+evidence. An intentionally unfinished occupied-stand case can pass only if it
+meets its expected holding outcome; provider errors and call-limit stops fail.
+
+Summaries include model identity, repetition number and summed provider-reported
+cost. Cost is null if a response lacks cost data or no response was recorded;
+it is not an estimate. Local provider artifacts can contain model reasoning and
+should stay with the raw benchmark evidence rather than being published wholesale.
+
+`python3 tests/mock_mixed_traffic_suite.py EXPORTED_SCENARIO.json` exercises all
+five cases twice through a local HTTP provider, checks fresh-run determinism for
+that mock policy, and checks offline isolation, expectation exclusion, malformed
+reply evidence, cost reporting and refusal to overwrite existing output.
+
+Two fresh Particle recovery trials on 2026-12-09 passed with the same instruction
+hash as the original trial. Both completed six departures and parked the arrival,
+with zero rejected requests and 20 movement clearances:
+
+| Trial | Calls | Landing clearance | Final approach | Parked / final tick | Resolved wait ticks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Resource-aware baseline | — | — | — | 2436 | 3997 |
+| Particle repeat 1 | 38 | 1586 | 1720 | 2436 | 3997 |
+| Particle repeat 2 | 40 | 1776 | 1900 | 2616 | 3884 |
+
+The second repeat could have cleared landing at 1586 but chose to keep the
+arrival holding and prioritize C10's departure. It cleared that departure for
+takeoff at 1684; the runway became available again at 1776. The arrival then
+finished its current loop before approaching at 1900. This added one 180-second
+lap compared with the baseline, while reducing summed recorded clearance wait by
+113 ticks. Completion time and total clearance waiting are different objectives;
+this does not establish an optimum or measure fuel use.
+
+The first repeat issued 26 Hold acknowledgments and the second 19; these explain
+the different accepted-clearance counts without changing the 20 actual movement
+clearances. The two trials used 78 calls and cost $0.07330628 in total. This is two
+additional trials on one scenario, not a reliability rate. No movement rules or
+controller prompt changed for these runs, and the article's original replay
+remains the original trial.
+
+Sanitized results and the decisions made when landing was available:
+`docs/benchmark-results/2026-12-09-destination-reopens-repeats.json`.
+Raw artifacts and source/binary provenance:
+`~/.local/share/shadow-tower/benchmarks/destination-reopens-repeats-20261209/`.
+All ten local HTTP mock trials passed, including the intentionally incomplete
+occupied-destination case twice; malformed replies stopped with evidence and no
+fallback. Release build, formatting and strict workspace Clippy checks passed.
