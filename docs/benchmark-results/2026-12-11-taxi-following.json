@@ -1,0 +1,111 @@
+{
+  "elapsed_seconds": 275.0,
+  "final_aircraft": {
+    "LEAD": {
+      "follow": null,
+      "hold_position": false,
+      "hold_short": "runway_hold",
+      "position_m": 629.2149999900009,
+      "speed_mps": 0.0,
+      "status": "holding_short"
+    },
+    "SECOND": {
+      "follow": "LEAD",
+      "hold_position": false,
+      "hold_short": "runway_hold",
+      "position_m": 576.6449999800014,
+      "speed_mps": 0.0,
+      "status": "queued"
+    },
+    "THIRD": {
+      "follow": "SECOND",
+      "hold_position": false,
+      "hold_short": "runway_hold",
+      "position_m": 524.0749999700021,
+      "speed_mps": 0.0,
+      "status": "queued"
+    }
+  },
+  "final_tick": 1100,
+  "maximum_simultaneously_moving": 3,
+  "minimum_nose_tail_gap_m": 15.000000009999376,
+  "queued": 2,
+  "replay_verified": true,
+  "stopped": 3,
+  "case": "three aircraft queue on one shared taxi lane, then advance to runway hold point",
+  "controller": "scripted instructions; deterministic pilot motion",
+  "checkpoint_before_leader_release": {
+    "LEAD": {
+      "follow": null,
+      "hold_position": false,
+      "hold_short": "intermediate",
+      "position_m": 329.2149999900006,
+      "speed_mps": 0.0,
+      "status": "holding_short"
+    },
+    "SECOND": {
+      "follow": "LEAD",
+      "hold_position": false,
+      "hold_short": "runway_hold",
+      "position_m": 276.6449999800007,
+      "speed_mps": 0.0,
+      "status": "queued"
+    },
+    "THIRD": {
+      "follow": "SECOND",
+      "hold_position": false,
+      "hold_short": "runway_hold",
+      "position_m": 224.07499997000085,
+      "speed_mps": 0.0,
+      "status": "queued"
+    }
+  },
+  "maximum_reserved_sections_per_aircraft": 15,
+  "config": {
+    "acceleration_mps2": 0.5,
+    "aircraft": [
+      {
+        "dimensions": {
+          "length_m": 37.57,
+          "wingspan_m": 35.8
+        },
+        "id": "LEAD",
+        "start_m": 240.0
+      },
+      {
+        "dimensions": {
+          "length_m": 37.57,
+          "wingspan_m": 35.8
+        },
+        "id": "SECOND",
+        "start_m": 140.0
+      },
+      {
+        "dimensions": {
+          "length_m": 37.57,
+          "wingspan_m": 35.8
+        },
+        "id": "THIRD",
+        "start_m": 40.0
+      }
+    ],
+    "braking_mps2": 1.0,
+    "cell_m": 5.0,
+    "clearance_width_m": 60.0,
+    "following_gap_m": 15.0,
+    "hold_points": {
+      "intermediate": 350.0,
+      "runway_hold": 650.0
+    },
+    "lane_id": "departure_queue",
+    "length_m": 700.0,
+    "margin_m": 2.0,
+    "speed_limit_mps": 7.0,
+    "step_seconds": 0.25
+  },
+  "limitations": [
+    "Single forward-only lane, no merges or opposing traffic",
+    "No runway crossing/entry, departure, pushback or airport-map integration",
+    "Following gap and motion parameters are explicit simulation assumptions, not FAA minima"
+  ]
+}

@@ -137,7 +137,7 @@
         "faa_ground",
         "faa_pilot"
       ],
-      "missing_capability": "Continuous following distance, braking, merge and opposing-traffic controls."
+      "missing_capability": "AirportModel/map integration of taxi-following motion; merge and opposing-traffic controls. The separate single-lane pilot benchmark is implemented."
     },
     "hold_position": {
       "availability": "planned",
@@ -156,7 +156,7 @@
       "source_refs": [
         "faa_ground"
       ],
-      "missing_capability": "Interruptible taxi motion with braking and a persistent ground-stop state."
+      "missing_capability": "AirportModel/map integration of the single-lane pilot braking and ground-stop state."
     },
     "hold_short": {
       "availability": "planned",
@@ -177,7 +177,7 @@
       "source_refs": [
         "faa_ground"
       ],
-      "missing_capability": "Arbitrary route stop points; current taxi-out only supports its fixed runway hold point."
+      "missing_capability": "AirportModel/map integration of named pilot stop points; current airport taxi-out still has its fixed runway hold point."
     },
     "continue_taxi": {
       "availability": "planned",
@@ -195,7 +195,7 @@
       "source_refs": [
         "faa_ground"
       ],
-      "missing_capability": "Resumable taxi motion and persistent movement limits."
+      "missing_capability": "AirportModel/map integration of resumable pilot motion and persistent movement limits."
     },
     "cross_runway": {
       "availability": "planned",

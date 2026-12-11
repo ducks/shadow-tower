@@ -42,11 +42,12 @@ not support changing that stop point, interrupting taxi movement, or following
 another aircraft along a shared taxiway. Likewise, airborne `hold` is not a way
 to stop a taxiing aircraft.
 
-The next movement work is a deterministic taxi follower: retained route progress,
-braking, aircraft footprint and clear space ahead, merge/opposing-traffic control,
-and persistent hold-short limits. A controller instruction chooses the route,
-leader or movement limit; the simulated pilot must enforce spacing at every step.
-Only after those transitions exist should their catalog entries become executable.
+A deterministic single-lane taxi follower now implements retained route progress,
+braking, aircraft footprint, spacing and named hold-short limits in the separate
+`TaxiModel` benchmark. See `docs/taxi-following.md`. The remaining work is to connect
+that motion to `AirportModel` and map progress, then cover merges and opposing
+traffic. The airport catalog entries remain unavailable until that integration
+exists; the benchmark's commands do not silently enable airport permissions.
 
 ## Procedure references and simulation assumptions
 

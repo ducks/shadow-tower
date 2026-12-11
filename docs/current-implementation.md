@@ -721,3 +721,31 @@ The latter retained 55 calls and final tick 3355 under the same offline policy;
 its largest observation grew to 59,967 bytes, below the 65,536-byte limit. Strict
 workspace Clippy and formatting checks passed. No new paid model trial was used
 to claim a policy improvement, and existing recorded map replays were unchanged.
+
+### Taxi-following pilot foundation
+
+The controller-action chain was merged into local `main` as `1633b65`; subsequent
+pilot work is on `feat/taxi-following`. No push or deployment accompanied the merge.
+
+`src/taxi_following.rs` adds a separate deterministic same-lane pilot model using
+the existing section tracker and replay core. Its typed instructions support taxi
+to a named hold point, following the immediate aircraft ahead, hold-position with
+braking, and continue-taxi with the original movement limit retained. It uses
+rolling footprint/stopping-distance reservations, not whole-lane ownership.
+
+The configured three-aircraft example moved all three simultaneously, formed a
+queue, and advanced the followers automatically when the leader moved again.
+Measured spacing stayed at or above the configured 15 m nose-to-tail gap. All
+three ended stopped at the runway hold-point queue. The largest forward reservation
+was 15 five-metre sections per aircraft. Every accepted record replay-verified.
+
+Five new tests cover queuing, acceleration/braking, stopping limits, atomic
+rejection, serialized replay, time-step equivalence and multiple dimensions/braking
+settings. The selected catalog, graph, legacy benchmark and surface-tracker suites
+also passed: 28 tests total. Release example build, strict workspace Clippy,
+formatting and artifact overwrite protection passed.
+
+This is a headless foundation; the six-stand airport still uses its previous taxi
+motion. No merges, opposing traffic, runway entry or pushback are implemented in
+the pilot model. Catalog capability notes preserve this boundary. Details and
+reproduction instructions: `docs/taxi-following.md`.

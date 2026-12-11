@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "config": {
+    "lane_id": "departure_queue",
+    "length_m": 700,
+    "clearance_width_m": 60,
+    "cell_m": 5,
+    "margin_m": 2,
+    "following_gap_m": 15,
+    "step_seconds": 0.25,
+    "speed_limit_mps": 7,
+    "acceleration_mps2": 0.5,
+    "braking_mps2": 1,
+    "hold_points": {
+      "intermediate": 350,
+      "runway_hold": 650
+    },
+    "aircraft": [
+      {
+        "id": "LEAD",
+        "start_m": 240,
+        "dimensions": {
+          "length_m": 37.57,
+          "wingspan_m": 35.8
+        }
+      },
+      {
+        "id": "SECOND",
+        "start_m": 140,
+        "dimensions": {
+          "length_m": 37.57,
+          "wingspan_m": 35.8
+        }
+      },
+      {
+        "id": "THIRD",
+        "start_m": 40,
+        "dimensions": {
+          "length_m": 37.57,
+          "wingspan_m": 35.8
+        }
+      }
+    ]
+  },
+  "until": 1100,
+  "commands": [
+    {
+      "tick": 0,
+      "action": {
+        "kind": "taxi",
+        "flight_id": "LEAD",
+        "hold_short": "intermediate"
+      }
+    },
+    {
+      "tick": 0,
+      "action": {
+        "kind": "follow",
+        "flight_id": "SECOND",
+        "leader_id": "LEAD",
+        "hold_short": "runway_hold"
+      }
+    },
+    {
+      "tick": 0,
+      "action": {
+        "kind": "follow",
+        "flight_id": "THIRD",
+        "leader_id": "SECOND",
+        "hold_short": "runway_hold"
+      }
+    },
+    {
+      "tick": 500,
+      "action": {
+        "kind": "taxi",
+        "flight_id": "LEAD",
+        "hold_short": "runway_hold"
+      }
+    }
+  ]
+}
