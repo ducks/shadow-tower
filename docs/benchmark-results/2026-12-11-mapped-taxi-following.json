@@ -1,0 +1,25 @@
+{
+  "scenario": "config/kpdx-following-departures.json",
+  "controller": "scripted resource-aware",
+  "complete": true,
+  "departed_flights": 6,
+  "final_tick": 889,
+  "max_simultaneous_taxi_out": 5,
+  "queued_flights_at_tick_300": [
+    "FLIGHT_C10",
+    "FLIGHT_C20"
+  ],
+  "gap_buffer_m": 15,
+  "speed_limit_mps": 7,
+  "acceleration_mps2": 0.5,
+  "braking_mps2": 1,
+  "validation": [
+    "JSON round-trip journal replay",
+    "per-step bounds and exclusive section ownership",
+    "stopped map poses",
+    "time-jump equivalence",
+    "desktop and mobile browser",
+    "autoplay"
+  ],
+  "scope": "Departure-only rolling taxi reservations; pushback and takeoff retain conservative claims; no model call"
+}

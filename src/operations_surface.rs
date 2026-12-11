@@ -25,6 +25,8 @@ pub struct Paths {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Plan {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub following: Option<Following>,
     pub dimensions: Dimensions,
     pub margin_m: f64,
     pub sections: Vec<Section>,
@@ -66,10 +68,25 @@ impl Plan {
         )
     }
 }
+/// Opt-in departure-only rolling reservations. Units are metres and seconds.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Following {
+    pub gap_m: f64,
+    pub speed_limit_mps: f64,
+    pub acceleration_mps2: f64,
+    pub braking_mps2: f64,
+}
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct TaxiMotion {
+    pub progress_m: f64,
+    pub speed_mps: f64,
+}
 #[derive(Clone, Debug, PartialEq)]
 pub struct Runtime {
     plan: Arc<Plan>,
     tracker: Tracker,
+    pub(crate) tick: u64,
 }
 impl Serialize for Runtime {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -95,6 +112,21 @@ impl Runtime {
                 plan.flights.len() == flights.len(),
                 "surface flight count mismatch"
             );
+            if let Some(c) = &plan.following {
+                anyhow::ensure!(
+                    (1.0..=100.0).contains(&c.gap_m)
+                        && (0.1..=20.0).contains(&c.speed_limit_mps)
+                        && (0.01..=5.0).contains(&c.acceleration_mps2)
+                        && (0.01..=5.0).contains(&c.braking_mps2),
+                    "invalid following configuration"
+                );
+                anyhow::ensure!(
+                    flights
+                        .values()
+                        .all(|f| f.plan().kind == crate::operations::FlightKind::Departure),
+                    "rolling taxi currently supports departure-only scenarios"
+                );
+            }
             let mut tracker = Tracker::new(plan.sections.clone())?;
             for (id, flight) in flights {
                 let paths = plan
@@ -158,9 +190,103 @@ impl Runtime {
             Ok(Self {
                 plan: Arc::new(plan.clone()),
                 tracker,
+                tick: 0,
             })
         };
         build().map_err(rejection)
+    }
+    pub fn following(&self) -> bool {
+        self.plan.following.is_some()
+    }
+    pub fn clearance_sections(
+        &self,
+        id: &str,
+        permission: Permission,
+    ) -> std::collections::BTreeSet<String> {
+        if permission == Permission::TaxiOut {
+            if let Some(c) = &self.plan.following {
+                let route = &self.plan.flights[id].departure;
+                let start = route.stages[1][0];
+                return surface::covered_sections(
+                    &route.spans,
+                    start,
+                    start + c.gap_m,
+                    self.plan.dimensions.length_m / 2.0 + self.plan.margin_m,
+                );
+            }
+        }
+        self.plan.required_sections(id, permission)
+    }
+    pub fn initial_motion(&self, id: &str) -> Option<TaxiMotion> {
+        self.plan.following.as_ref().map(|_| TaxiMotion {
+            progress_m: self.plan.flights[id].departure.stages[1][0],
+            speed_mps: 0.0,
+        })
+    }
+    pub fn taxi_end(&self, id: &str) -> f64 {
+        *self.plan.flights[id].departure.stages[1].last().unwrap()
+    }
+    /// Claim both current and braking footprints. Old claims prevent relying on
+    /// another aircraft's predicted movement; new claims arbitrate merges.
+    pub fn step_taxi(
+        &mut self,
+        flights: &BTreeMap<String, Flight>,
+    ) -> Result<BTreeMap<String, TaxiMotion>, Rejection> {
+        let c = self.plan.following.as_ref().expect("following enabled");
+        let old = self.claims();
+        let mut order: Vec<_> = flights
+            .iter()
+            .filter(|(_, f)| f.phase() == Phase::TaxiingOut)
+            .map(|(id, f)| (id.clone(), f.taxi_motion().unwrap().clone()))
+            .collect();
+        order.sort_by(|(a, x), (b, y)| {
+            (self.taxi_end(a) - x.progress_m)
+                .total_cmp(&(self.taxi_end(b) - y.progress_m))
+                .then(a.cmp(b))
+        });
+        let half = self.plan.dimensions.length_m / 2.0 + self.plan.margin_m;
+        let mut result = BTreeMap::new();
+        for (id, previous) in order {
+            let current = self.claims();
+            let route = &self.plan.flights[&id].departure;
+            let mut limit = self.taxi_end(&id);
+            for (section, start, end) in &route.spans {
+                if *end < previous.progress_m - half {
+                    continue;
+                }
+                if [&old, &current].iter().any(|claims| {
+                    claims
+                        .get(section)
+                        .and_then(|claim| claim.reserved_by.as_ref())
+                        .is_some_and(|owner| owner != &id)
+                }) {
+                    limit = limit.min(start - half - c.gap_m - 1e-6);
+                }
+            }
+            let (distance, speed) = crate::taxi_following::braking_step(
+                previous.speed_mps,
+                (limit - previous.progress_m).max(0.0),
+                1.0,
+                c.speed_limit_mps,
+                c.acceleration_mps2,
+                c.braking_mps2,
+                false,
+            )
+            .map_err(rejection)?;
+            let progress = previous.progress_m + distance;
+            let reserved = (progress + speed * speed / (2.0 * c.braking_mps2) + c.gap_m)
+                .min(self.taxi_end(&id) + c.gap_m);
+            self.tracker.reserve_to(&id, reserved).map_err(rejection)?;
+            self.tracker.advance(&id, progress).map_err(rejection)?;
+            result.insert(
+                id,
+                TaxiMotion {
+                    progress_m: progress,
+                    speed_mps: speed,
+                },
+            );
+        }
+        Ok(result)
     }
     pub fn spawn(&mut self, id: &str) -> Result<(), Rejection> {
         self.tracker
@@ -184,9 +310,14 @@ impl Runtime {
             Permission::Pushback => self
                 .tracker
                 .reserve_to(id, *paths.departure.stages[0].last().unwrap()),
-            Permission::TaxiOut => self
-                .tracker
-                .reserve_to(id, *paths.departure.stages[1].last().unwrap()),
+            Permission::TaxiOut => self.tracker.reserve_to(
+                id,
+                if let Some(c) = &self.plan.following {
+                    paths.departure.stages[1][0] + c.gap_m
+                } else {
+                    *paths.departure.stages[1].last().unwrap()
+                },
+            ),
             Permission::Land => self.tracker.add_spans(
                 id,
                 paths.arrival.spans.clone(),
@@ -211,6 +342,7 @@ impl Runtime {
         let paths = &self.plan.flights[id];
         let samples = match flight.phase() {
             Phase::PushingBack => &paths.departure.stages[0],
+            Phase::TaxiingOut if self.following() => return Ok(()),
             Phase::TaxiingOut => &paths.departure.stages[1],
             Phase::ExitingRunway => &paths.arrival.stages[0],
             Phase::TaxiingIn => &paths.arrival.stages[1],

@@ -483,6 +483,7 @@ impl Geometry {
         }
         let aircraft = self.aircraft(id, flight, tick);
         let (stage, time, moving) = Self::stage(flight, tick);
+        let moving = flight.taxi_motion().map_or(moving, |m| m.speed_mps > 0.0);
         let permission = match flight.phase() {
             Phase::PushingBack => Some(Permission::Pushback),
             Phase::TaxiingOut => Some(Permission::TaxiOut),
@@ -532,7 +533,7 @@ impl Geometry {
         };
         serde_json::json!({
             "flight_id":id,"origin_stand":if flight.plan().arrival_profile.is_some() {None} else {Some(&flight.plan().origin_stand)},"destination_stand":flight.plan().destination_stand,"tick":tick,"phase":flight.phase(),"tracking_status":if flight.phase() == Phase::Departed {"handed_off_last_known_pose"} else {"tracked"},"pose":aircraft.observation,
-            "active_movement":movement,"ground_edge":edge,"at_node":at_node,
+            "taxi_motion":flight.taxi_motion(),"active_movement":movement,"ground_edge":edge,"at_node":at_node,
             "arrival_profile":flight.plan().arrival_profile,
             "airborne_edge":match flight.phase() {
                 Phase::Inbound => Some(format!("inbound/{id}")),
@@ -544,7 +545,7 @@ impl Geometry {
             "trajectory_stage":if matches!(flight.phase(), Phase::Inbound) {"synthetic_inbound"}
                 else if matches!(flight.phase(), Phase::Holding | Phase::ApproachCleared) {"synthetic_holding"}
                 else if matches!(flight.phase(), Phase::Departing | Phase::Departed) { "published_departure" } else { ["pushback","taxi_out","mapped_takeoff","fictional_circuit","mapped_landing","runway_exit","taxi_in"][stage] },
-            "stage_elapsed_seconds":if matches!(flight.phase(),Phase::Holding | Phase::ApproachCleared) {Self::holding_elapsed(flight,tick) as u64} else {elapsed},"stage_duration_seconds":if matches!(flight.phase(),Phase::Holding | Phase::ApproachCleared) {flight.plan().arrival_profile.as_ref().unwrap().holding_seconds} else {track.duration()},"moving":moving,
+            "stage_elapsed_seconds":if matches!(flight.phase(),Phase::Holding | Phase::ApproachCleared) {Self::holding_elapsed(flight,tick) as u64} else if flight.taxi_motion().is_some() {tick.saturating_sub(flight.phase_started_tick())} else {elapsed},"stage_duration_seconds":if flight.taxi_motion().is_some() {None} else if matches!(flight.phase(),Phase::Holding | Phase::ApproachCleared) {Some(flight.plan().arrival_profile.as_ref().unwrap().holding_seconds)} else {Some(track.duration())},"moving":moving,
             "published_intent":graph.flight_routes.get(id),"active_published_edge":active_published.as_ref().map(|p|&p.edge_id),"edge_fraction":active_published.as_ref().map(|p|p.edge_fraction),"bank_deg":if matches!(flight.phase(),Phase::Holding | Phase::ApproachCleared) {flight.plan().arrival_profile.as_ref().map(|p|p.bank_deg())} else {active_published.as_ref().map(|p|p.bank_deg)},"transitioning_to":active_published.as_ref().and_then(|p|p.transitioning_to.as_ref()),"handoff":handoff.map(|p|serde_json::json!({"edge_id":p.edge_id,"edge_fraction":p.edge_fraction,"transitioning_to":p.transitioning_to,"bank_deg":p.bank_deg,"remaining_route_retained":true}))
         })
     }
@@ -561,6 +562,32 @@ impl Geometry {
         let tracks = &self.tracks[id];
         let (stage, time, moving) = Self::stage(f, tick);
         let mut observation = tracks[stage].at(time);
+        if stage == 1 {
+            if let Some(motion) = f.taxi_motion() {
+                let samples = &self.scenario.surface.as_ref().unwrap().flights[id]
+                    .departure
+                    .stages[1];
+                let upper = samples
+                    .partition_point(|p| *p <= motion.progress_m)
+                    .min(samples.len() - 1);
+                let lower = upper.saturating_sub(1);
+                let fraction = if samples[upper] > samples[lower] {
+                    ((motion.progress_m - samples[lower]) / (samples[upper] - samples[lower]))
+                        .clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                let a = &tracks[1].frames[lower];
+                let b = &tracks[1].frames[upper];
+                observation = a.clone();
+                observation.latitude = a.latitude + (b.latitude - a.latitude) * fraction;
+                observation.longitude = a.longitude + (b.longitude - a.longitude) * fraction;
+                observation.heading_deg = a.heading_deg.zip(b.heading_deg).map(|(a, b)| {
+                    (a + ((b - a + 180.0).rem_euclid(360.0) - 180.0) * fraction).rem_euclid(360.0)
+                });
+                observation.velocity_ms = Some(motion.speed_mps);
+            }
+        }
         if matches!(f.phase(), Phase::Holding | Phase::ApproachCleared) {
             let profile = f.plan().arrival_profile.as_ref().unwrap();
             let elapsed = Self::holding_elapsed(f, tick);
@@ -927,6 +954,128 @@ mod tests {
                 .map(|e| serde_json::to_vec(&e.observation).unwrap().len())
                 .max()
                 .unwrap()
+        );
+    }
+
+    #[test]
+    fn following_departures_queue_on_the_map_and_replay() {
+        use shadow_tower::operations::Attempt;
+        let geometry = Geometry::load(Path::new("config/kpdx-following-departures.json")).unwrap();
+        let (finished, journal) = shadow_tower::operations::run_resource_aware(
+            geometry.scenario.clone(),
+            geometry.config.horizon,
+        )
+        .unwrap();
+        assert!(
+            finished.state().complete(),
+            "unfinished: {:?}",
+            finished.state().flights()
+        );
+        let mut sim = Simulation::new(State::from_scenario(&geometry.scenario).unwrap());
+        let mut max_taxi = 0;
+        let mut queued = 0;
+        let mut last = std::collections::BTreeMap::<String, (u64, f64, f64)>::new();
+        let mut checked_jump = false;
+        for attempt in &journal.attempts {
+            if let Attempt::Accepted { record } = attempt {
+                sim = sim.replay::<AirportModel>(record).unwrap();
+                let mut taxi = 0;
+                for (id, f) in sim.state().flights() {
+                    if f.phase() != Phase::TaxiingOut {
+                        continue;
+                    }
+                    taxi += 1;
+                    let m = f.taxi_motion().unwrap();
+                    assert!(
+                        m.progress_m
+                            <= *geometry.scenario.surface.as_ref().unwrap().flights[id]
+                                .departure
+                                .stages[1]
+                                .last()
+                                .unwrap()
+                    );
+                    let pose = geometry.aircraft(id, f, sim.tick()).observation;
+                    assert_eq!(pose.velocity_ms, Some(m.speed_mps));
+                    let traffic = geometry.traffic(id, f, sim.tick(), sim.state().airport_graph());
+                    assert_eq!(traffic["moving"], m.speed_mps > 0.0);
+                    if let Some((t, p, v)) = last.get(id) {
+                        assert!(m.progress_m >= *p);
+                        if sim.tick() == t + 1 {
+                            assert!(m.speed_mps - v <= 0.500001);
+                            assert!(v - m.speed_mps <= 1.000001);
+                            assert!(m.progress_m - p <= 7.000001);
+                        }
+                        if m.speed_mps == 0.0 && m.progress_m == *p && sim.tick() > *t {
+                            queued += 1;
+                            // Waiting advances the clock, never the rendered position.
+                            assert_eq!(
+                                pose.latitude,
+                                geometry
+                                    .aircraft(id, f, sim.tick() + 50)
+                                    .observation
+                                    .latitude
+                            );
+                            assert_eq!(
+                                pose.longitude,
+                                geometry
+                                    .aircraft(id, f, sim.tick() + 50)
+                                    .observation
+                                    .longitude
+                            );
+                        }
+                    }
+                    last.insert(id.clone(), (sim.tick(), m.progress_m, m.speed_mps));
+                }
+                max_taxi = max_taxi.max(taxi);
+                if taxi >= 3 && !checked_jump {
+                    let target = sim.tick() + 20;
+                    let jumped = sim
+                        .propose::<AirportModel>(target, Action::Advance)
+                        .unwrap()
+                        .0;
+                    let mut stepped = sim.clone();
+                    for tick in sim.tick() + 1..=target {
+                        stepped = stepped
+                            .propose::<AirportModel>(tick, Action::Advance)
+                            .unwrap()
+                            .0;
+                    }
+                    assert_eq!(jumped.state(), stepped.state());
+                    let id = sim.state().flights().keys().next().unwrap();
+                    assert!(matches!(
+                        sim.propose::<AirportModel>(
+                            target,
+                            Action::Clear {
+                                flight_id: id.clone(),
+                                permission: shadow_tower::operations::Permission::TaxiOut
+                            }
+                        ),
+                        Err(shadow_sim_core::Error::Domain(
+                            shadow_tower::operations::Rejection::AdvanceRequired { .. }
+                        ))
+                    ));
+                    checked_jump = true;
+                }
+                for claim in sim.state().surface_claims().values() {
+                    if claim.occupied_by.is_some() {
+                        assert_eq!(claim.occupied_by, claim.reserved_by);
+                    }
+                }
+            }
+        }
+        assert_eq!(sim, finished);
+        assert!(max_taxi >= 3, "only {max_taxi} simultaneously taxiing");
+        assert!(queued > 0, "no stopped queue observed");
+        assert!(checked_jump);
+        let serialized = serde_json::to_vec(&journal).unwrap();
+        let decoded: shadow_tower::operations::Journal =
+            serde_json::from_slice(&serialized).unwrap();
+        assert_eq!(decoded.replay().unwrap(), finished);
+        eprintln!(
+            "following: six departures finished at {}, max taxi {}, queued samples {}",
+            sim.tick(),
+            max_taxi,
+            queued
         );
     }
 

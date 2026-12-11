@@ -32,7 +32,7 @@
       ],
       "effect": "Starts taxi-out and ends in holding_short; does not enter the runway.",
       "constraints": [
-        "Simulation rule: reserves the entire taxi-out route. No following queue is implemented.",
+        "Simulation rule: normally reserves the entire taxi-out route. When taxi_following is configured, reserves a rolling braking envelope with automatic queueing and resumption along the cleared route.",
         "A taxi instruction does not authorize takeoff or runway crossing.",
         "Named route and stop point must come from configured data, never invented."
       ],
@@ -137,7 +137,7 @@
         "faa_ground",
         "faa_pilot"
       ],
-      "missing_capability": "AirportModel/map integration of taxi-following motion; merge and opposing-traffic controls. The separate single-lane pilot benchmark is implemented."
+      "missing_capability": "Explicit leader-selection command and opposing-traffic controls. Mapped departure taxi-out now supports automatic spacing and rolling reservations without a separate follow command."
     },
     "hold_position": {
       "availability": "planned",

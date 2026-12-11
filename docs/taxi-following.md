@@ -3,7 +3,8 @@
 `src/taxi_following.rs` is a deterministic pilot-motion model using the existing
 `surface::Tracker` and `shadow_sim_core::Simulation`. It executes taxi, follow,
 hold-position and continue-taxi instructions on one configured, forward-only lane.
-It is a headless movement benchmark, not yet the airport's `AirportModel` or map.
+It remains a standalone headless benchmark. The airport adapter now shares its
+braking solver and supports mapped departure queues as described below.
 
 ## Motion and authority
 
@@ -74,21 +75,66 @@ Raw run:
 Sanitized summary:
 `docs/benchmark-results/2026-12-11-taxi-following.json`.
 
-## Validation and next integration
+## Mapped departure integration
 
-Tests check simultaneous movement, both stopped queues, gap and speed/acceleration
-bounds at every sample, bounded forward reservations, braking distance after a
-hold instruction, resumption with the original movement limit, atomic rejection,
-and exact replay after JSON serialization. Larger time advances match individual
-steps. Additional cases vary aircraft lengths, step intervals and braking rates.
+`config/kpdx-following-departures.json` enables `surface.following` for the six
+configured departure routes. The existing `TaxiOut` permission starts rolling
+motion, with 7 m/s maximum speed, 0.5 m/s² acceleration, 1 m/s² braking and a
+15 m forward buffer. These are simulation settings, not operational minima.
 
-The existing airport adapter advances taxi phases by elapsed time along fixed
-tracks. Connecting this pilot model will require progress-driven phase completion
-and map sampling, followed by merge and opposing-traffic tests for the six stand
-routes. Along-route spacing on one lane is not sufficient to establish swept-wing
-clearance through a bend or intersection.
+The airport advances motion once per simulated second. It reserves the swept
+footprint through the braking distance plus buffer, checking both the previous
+step's claims and reservations already committed in the current step. Shared
+geometry therefore arbitrates merges without relying on another plane's predicted
+movement. Ordering is deterministic: least remaining distance to the configured
+holding position, then flight ID. Grid rounding and lateral footprint coverage
+make the resulting spacing conservative rather than exactly 15 m nose-to-tail.
 
-The airport controller catalog therefore still marks the corresponding ground
-actions as unavailable to `AirportModel`. Its missing-capability notes now point
-to integration and remaining geometry controls. No existing recorded map run or
-public demo was changed by this foundation.
+Taxi completion depends on reaching the configured endpoint at zero speed, not
+on the original track's duration. The endpoint remains the existing fuselage
+reference position joined to the takeoff track. It is not a newly modeled painted
+hold line. The map interpolates route coordinates by actual travelled distance;
+queued aircraft do not creep forward with elapsed time. Traffic telemetry includes
+`taxi_motion`, actual speed and movement status; rolling taxi has no fixed duration.
+
+Pushback retains whole-route reservations, and the departure footprint stays
+reserved through takeoff completion. Takeoff still needs its own clearance. The
+first adapter explicitly rejects arrival/return scenarios with rolling mode
+selected. Opposing traffic, deadlock resolution, explicit leader commands and
+controller-issued ground stops remain future work. This is a conservative
+section-envelope model, not rigid-body collision simulation.
+
+Without `surface.following`, the existing movement rules and recorded journal
+format remain compatible. Controller observations expose the configured following
+parameters, and current taxi-out blockers use the initial braking-buffer footprint;
+the full route graph still describes potential future contention.
+
+Run the scripted map locally:
+
+```sh
+SHADOW_TELEMETRY=operations-map \
+SHADOW_MAP_CONFIG=config/kpdx-following-departures.json \
+SHADOW_LISTEN=127.0.0.1:8109 target/release/shadow-tower
+```
+
+## Validation
+
+The single-lane tests check simultaneous movement, stopped queues, gap and
+speed/acceleration bounds, bounded reservations, braking after a hold instruction,
+resumption, atomic rejection and JSON round-trip replay. They also vary aircraft
+lengths, time steps and braking rates.
+
+The mapped six-departure resource-aware baseline finishes at tick **889**, with
+up to **five aircraft in taxi-out simultaneously**. Its integration test checks
+monotonic progress, speed/acceleration bounds, endpoint limits, exclusive section
+claims, stopped map coordinates, exact replay after JSON serialization and
+large-time-step equivalence. It also rejects future clearances without first
+advancing movement. The browser test checks queue telemetry, selected aircraft,
+completed departures, mobile layout and autoplay:
+
+```sh
+cargo test --bin shadow-tower following_departures_queue
+node tests/mapped_taxi_following.cjs http://127.0.0.1:8109
+```
+
+This mapped run is scripted; no new model run or public deployment is implied.

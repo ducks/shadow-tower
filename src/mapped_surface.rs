@@ -12,6 +12,8 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    #[serde(default)]
+    pub following: Option<shadow_tower::operations_surface::Following>,
     pub origin_lat: f64,
     pub origin_lon: f64,
     pub cell_m: f64,
@@ -74,6 +76,7 @@ impl Config {
         }
         anyhow::ensure!(ids.len() <= 20000, "too many surface sections");
         Ok(Plan {
+            following: self.following.clone(),
             dimensions: self.dimensions,
             margin_m: self.margin_m,
             sections: ids
@@ -221,6 +224,7 @@ mod tests {
     #[test]
     fn crossing_and_reversed_paths_share_spatial_ids_without_shared_vertices() {
         let config = Config {
+            following: None,
             origin_lat: 45.59,
             origin_lon: -122.6,
             cell_m: 5.,

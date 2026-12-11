@@ -99,6 +99,8 @@ pub enum Permission {
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Flight {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    taxi_motion: Option<crate::operations_surface::TaxiMotion>,
     plan: FlightPlan,
     phase: Phase,
     phase_started_tick: Tick,
@@ -107,6 +109,9 @@ pub struct Flight {
     holding_started_tick: Option<Tick>,
 }
 impl Flight {
+    pub fn taxi_motion(&self) -> Option<&crate::operations_surface::TaxiMotion> {
+        self.taxi_motion.as_ref()
+    }
     pub fn plan(&self) -> &FlightPlan {
         &self.plan
     }
@@ -292,6 +297,7 @@ impl State {
             flights.insert(
                 plan.id.clone(),
                 Flight {
+                    taxi_motion: None,
                     plan: plan.clone(),
                     phase: if plan.spawn_on_release {
                         Phase::Scheduled
@@ -347,7 +353,16 @@ impl State {
         let mut blockers = BTreeMap::<String, Blocker>::new();
         if rejection.is_none() || matches!(rejection, Some(Rejection::ResourceBusy { .. })) {
             if let Some(movement) = movement {
-                for resource in &movement.requires {
+                let mut required = movement.requires.clone();
+                if permission == Permission::TaxiOut {
+                    if let Some(surface) = self.surface.as_ref().filter(|s| s.following()) {
+                        required = surface
+                            .clearance_sections(id, permission)
+                            .into_iter()
+                            .collect();
+                    }
+                }
+                for resource in &required {
                     let owner = claims
                         .get(resource)
                         .and_then(|c| c.reserved_by.as_deref())
@@ -531,6 +546,31 @@ impl State {
         Ok(())
     }
     fn advance(&mut self, tick: Tick, events: &mut Vec<Event>) -> Result<(), Rejection> {
+        if self.surface.as_ref().is_some_and(|s| s.following()) {
+            let previous = self.surface.as_ref().unwrap().tick;
+            if tick < previous || tick - previous > 100_000 {
+                return Err(Rejection::InvalidScenario {
+                    reason: "invalid rolling taxi time step".into(),
+                });
+            }
+            for now in previous + 1..=tick {
+                let updates = self.surface.as_mut().unwrap().step_taxi(&self.flights)?;
+                for (id, motion) in updates {
+                    let finished = motion.speed_mps == 0.0
+                        && (motion.progress_m - self.surface.as_ref().unwrap().taxi_end(&id)).abs()
+                            < 1e-6;
+                    self.flights.get_mut(&id).unwrap().taxi_motion = Some(motion);
+                    if finished {
+                        self.phase(now, &id, Phase::HoldingShort, None, events)?;
+                    }
+                }
+                self.surface.as_mut().unwrap().tick = now;
+                self.advance_timed(now, events)?;
+            }
+        }
+        self.advance_timed(tick, events)
+    }
+    fn advance_timed(&mut self, tick: Tick, events: &mut Vec<Event>) -> Result<(), Rejection> {
         while let Some((due, id)) = self.next_due().filter(|(due, _)| *due <= tick) {
             let f = self.flights[&id].clone();
             if let Some(surface) = &mut self.surface {
@@ -715,7 +755,18 @@ impl State {
                         .max(flight.plan.release_tick),
             },
         });
-        self.phase(tick, id, phase, Some(duration), events)
+        let motion = if permission == Permission::TaxiOut {
+            self.surface.as_ref().and_then(|s| s.initial_motion(id))
+        } else {
+            None
+        };
+        let duration = if motion.is_some() {
+            None
+        } else {
+            Some(duration)
+        };
+        self.flights.get_mut(id).unwrap().taxi_motion = motion;
+        self.phase(tick, id, phase, duration, events)
     }
 }
 
@@ -780,6 +831,13 @@ impl Model for AirportModel {
             } => {
                 if let Some((due, _)) = state.next_due().filter(|(due, _)| *due <= tick) {
                     return Err(Rejection::AdvanceRequired { tick: due });
+                }
+                if let Some(surface) = state.surface.as_ref().filter(|s| s.following()) {
+                    if tick > surface.tick {
+                        return Err(Rejection::AdvanceRequired {
+                            tick: surface.tick + 1,
+                        });
+                    }
                 }
                 next.clear(tick, flight_id, *permission, &mut events)?;
             }

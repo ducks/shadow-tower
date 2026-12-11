@@ -305,42 +305,16 @@ impl State {
                     blocked_by_leader = true;
                 }
             }
-            let available = (limit - previous.position_m).max(0.0);
-            let dt = self.config.step_seconds;
-            let brake = self.config.braking_mps2;
-            let minimum = (previous.speed_mps - brake * dt).max(0.0);
-            let maximum = if previous.hold_position || previous.hold_short.is_none() {
-                minimum
-            } else {
-                (previous.speed_mps + self.config.acceleration_mps2 * dt)
-                    .min(self.config.speed_limit_mps)
-            };
-            let distance = |speed: f64| {
-                if speed == 0.0 && previous.speed_mps < brake * dt {
-                    previous.speed_mps * previous.speed_mps / (2.0 * brake)
-                } else {
-                    (previous.speed_mps + speed) * dt / 2.0
-                }
-            };
-            let fits =
-                |speed: f64| distance(speed) + speed * speed / (2.0 * brake) <= available - 1e-8;
-            ensure!(distance(minimum) + self.stop_distance(minimum) <= available + 1e-7, "insufficient stopping distance for {id} at {}: speed {}, minimum {}, available {}, required {}", self.tick, previous.speed_mps, minimum, available, distance(minimum)+self.stop_distance(minimum));
-            let speed = if fits(maximum) {
-                maximum
-            } else {
-                let (mut low, mut high) = (minimum, maximum);
-                for _ in 0..48 {
-                    let mid = (low + high) / 2.0;
-                    if fits(mid) {
-                        low = mid;
-                    } else {
-                        high = mid;
-                    }
-                }
-                low
-            };
-            let speed = if speed < 1e-8 { 0.0 } else { speed };
-            let position = previous.position_m + distance(speed);
+            let (distance, speed) = braking_step(
+                previous.speed_mps,
+                (limit - previous.position_m).max(0.0),
+                self.config.step_seconds,
+                self.config.speed_limit_mps,
+                self.config.acceleration_mps2,
+                self.config.braking_mps2,
+                previous.hold_position || previous.hold_short.is_none(),
+            )?;
+            let position = previous.position_m + distance;
             let stopping_at = position + self.stop_distance(speed);
             self.tracker.reserve_to(&id, stopping_at - start)?;
             self.tracker.advance(&id, position - start)?;
@@ -431,4 +405,54 @@ impl Model for TaxiModel {
         };
         apply().map_err(|e| e.to_string())
     }
+}
+
+/// Integrate one bounded acceleration/braking step, retaining stopping room.
+/// Returns distance travelled and final speed. Callers supply a conservative
+/// forward limit and must reserve the resulting braking envelope atomically.
+pub(crate) fn braking_step(
+    v: f64,
+    available: f64,
+    dt: f64,
+    speed_limit: f64,
+    acceleration: f64,
+    brake: f64,
+    held: bool,
+) -> Result<(f64, f64)> {
+    let minimum = (v - brake * dt).max(0.0);
+    let maximum = if held {
+        minimum
+    } else {
+        (v + acceleration * dt).min(speed_limit)
+    };
+    let distance = |speed: f64| {
+        if speed == 0.0 && v < brake * dt {
+            v * v / (2.0 * brake)
+        } else {
+            (v + speed) * dt / 2.0
+        }
+    };
+    let required = |speed: f64| distance(speed) + speed * speed / (2.0 * brake);
+    ensure!(
+        required(minimum) <= available + 1e-7,
+        "insufficient stopping distance: speed {v}, available {available}, required {}",
+        required(minimum)
+    );
+    let fits = |speed| required(speed) <= available - 1e-8;
+    let speed = if fits(maximum) {
+        maximum
+    } else {
+        let (mut low, mut high) = (minimum, maximum);
+        for _ in 0..48 {
+            let mid = (low + high) / 2.0;
+            if fits(mid) {
+                low = mid;
+            } else {
+                high = mid;
+            }
+        }
+        low
+    };
+    let speed = if speed < 1e-8 { 0.0 } else { speed };
+    Ok((distance(speed), speed))
 }
