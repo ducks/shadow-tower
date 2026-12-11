@@ -26,7 +26,7 @@ fn scenario() -> Scenario {
     scenario
 }
 fn choose(input: &Value) -> String {
-    assert_eq!(input["schema"], "airport_graph_v3");
+    assert_eq!(input["schema"], "airport_graph_v4");
     assert!(input.get("state").is_none());
     assert!(input.get("ground_progress").is_some());
     assert!(serde_json::to_vec(input).unwrap().len() <= 65536);
@@ -184,4 +184,41 @@ async fn departure_controller_finishes_without_landing_requests() {
     assert_eq!(result.agent.accepted_clearances, 6);
     assert_eq!(result.agent.parked_flights, 0);
     assert!(result.agent_journal.replay().unwrap().state().complete());
+}
+
+#[tokio::test]
+async fn compact_relationships_preserve_both_directions_of_every_conflict() {
+    let s = scenario();
+    let state = shadow_tower::operations::State::from_scenario(&s).unwrap();
+    let full = &state.airport_graph().relationships;
+    let result = run(s, 1000, 24, |input| async move { Ok(choose(&input)) })
+        .await
+        .unwrap();
+    let compact = result.exchanges[0].observation["airport_graph"]["relationships"]
+        .as_object()
+        .unwrap();
+    assert_eq!(
+        compact
+            .values()
+            .map(|v| v.as_array().unwrap().len())
+            .sum::<usize>()
+            * 2,
+        full.values().map(Vec::len).sum::<usize>()
+    );
+    for (source, relations) in full {
+        for relation in relations {
+            let (first, second) = if source < &relation.other_movement {
+                (source, &relation.other_movement)
+            } else {
+                (&relation.other_movement, source)
+            };
+            assert!(compact[first]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|r| r["other_movement"] == *second
+                    && r["kind"] == serde_json::to_value(&relation.kind).unwrap()
+                    && r["shared_count"] == relation.shared_count));
+        }
+    }
 }

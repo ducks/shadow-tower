@@ -123,8 +123,6 @@ impl Geometry {
                 && (50..=2000).contains(&config.frame_ms),
             "invalid mapped scenario bounds"
         );
-        anyhow::ensure!(config.flights.iter().filter(|f|f.arrival_profile.is_some()).count()<=1,
-            "this mixed-traffic adapter supports one inbound aircraft; airborne separation is not modeled");
         let root = path.parent().unwrap_or(Path::new("."));
         let package = Package::from_env()?;
         let procedures = config
@@ -432,9 +430,9 @@ impl Geometry {
         for f in &self.scenario.flights {
             if let Some(p) = &f.arrival_profile {
                 let point = |s: shadow_tower::arrival_flight::Sample| serde_json::json!({"latitude_deg":s.latitude_deg,"longitude_deg":s.longitude_deg});
-                routes.push(serde_json::json!({"flight_id":f.id,"label":"INBOUND","label_at_start":true,"points":[point(p.inbound(0.0)),point(p.inbound(p.inbound_seconds as f64))]}));
-                routes.push(serde_json::json!({"flight_id":f.id,"label":"HOLD / APPROACH ENTRY","points":(0..=120).map(|i|point(p.holding(i as f64*p.holding_seconds as f64/120.0))).collect::<Vec<_>>()}));
-                routes.push(serde_json::json!({"flight_id":f.id,"label":"FINAL / ROLLOUT","points":self.tracks[&f.id][4].frames.iter().step_by(3).map(|o|serde_json::json!({"latitude_deg":o.latitude,"longitude_deg":o.longitude})).collect::<Vec<_>>()}));
+                routes.push(serde_json::json!({"flight_id":f.id,"label":format!("{} INBOUND",f.id),"label_at_start":true,"points":[point(p.inbound(0.0)),point(p.inbound(p.inbound_seconds as f64))]}));
+                routes.push(serde_json::json!({"flight_id":f.id,"label":format!("{} HOLD / APPROACH ENTRY",f.id),"points":(0..=120).map(|i|point(p.holding(i as f64*p.holding_seconds as f64/120.0))).collect::<Vec<_>>()}));
+                routes.push(serde_json::json!({"flight_id":f.id,"label":format!("{} FINAL / ROLLOUT",f.id),"points":self.tracks[&f.id][4].frames.iter().step_by(3).map(|o|serde_json::json!({"latitude_deg":o.latitude,"longitude_deg":o.longitude})).collect::<Vec<_>>()}));
             }
         }
         routes
@@ -615,6 +613,126 @@ mod tests {
     use super::*;
     use shadow_sim_core::Simulation;
     use shadow_tower::operations::{Action, AirportModel, Permission, State};
+
+    #[tokio::test]
+    async fn two_arrivals_sequence_and_park_with_bounded_observations() {
+        use shadow_tower::operations::{Attempt, EventKind};
+        let geometry = Geometry::load(Path::new("config/kpdx-two-arrivals.json")).unwrap();
+        let result = shadow_tower::operations_benchmark::run(
+            geometry.scenario.clone(),
+            10000,
+            100,
+            |input| async move {
+                let index = input["clearance_checks"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .position(|c| c["allowed"] == true)
+                    .unwrap();
+                Ok(
+                    serde_json::json!({"order":[index],"reason":"offline first available"})
+                        .to_string(),
+                )
+            },
+        )
+        .await
+        .unwrap();
+        assert!(result.agent.complete, "{}", result.stop_reason);
+        assert_eq!(result.agent.departed_flights, 6);
+        assert_eq!(result.agent.parked_flights, 2);
+        assert_eq!(result.agent.held_requests, 0);
+        let final_state = result.agent_journal.replay().unwrap();
+        assert_eq!(
+            final_state.state().stand_owner("C12").unwrap(),
+            Some("INBOUND_1")
+        );
+        assert_eq!(
+            final_state.state().stand_owner("C14").unwrap(),
+            Some("INBOUND_2")
+        );
+        assert_eq!(geometry.arrival_overlays().len(), 6);
+        let mut sim = Simulation::new(State::from_scenario(&geometry.scenario).unwrap());
+        let mut arrival_runway_owner = None;
+        let mut landings = 0;
+        let mut both_holding = false;
+        let mut arrival_blocks_arrival = false;
+        for attempt in &result.agent_journal.attempts {
+            if let Attempt::Accepted { record } = attempt {
+                let next = sim
+                    .propose::<AirportModel>(record.tick, record.action.clone())
+                    .unwrap()
+                    .0;
+                for id in ["INBOUND_1", "INBOUND_2"] {
+                    let before = &sim.state().flights()[id];
+                    let after = &next.state().flights()[id];
+                    if before.phase() != Phase::Scheduled {
+                        let a = geometry.aircraft(id, before, record.tick).observation;
+                        let b = geometry.aircraft(id, after, record.tick).observation;
+                        assert!(
+                            separation(&a, &b) < 1.0,
+                            "{id} teleported at {}",
+                            record.tick
+                        );
+                    }
+                }
+                let a = &next.state().flights()["INBOUND_1"];
+                let b = &next.state().flights()["INBOUND_2"];
+                if a.phase() == Phase::Holding && b.phase() == Phase::Holding {
+                    both_holding = true;
+                    let pa = geometry.aircraft("INBOUND_1", a, record.tick).observation;
+                    let pb = geometry.aircraft("INBOUND_2", b, record.tick).observation;
+                    assert!(separation(&pa, &pb) > 1000.0, "configured holds overlap");
+                }
+                for e in &record.events {
+                    if !e.flight_id.starts_with("INBOUND_") {
+                        continue;
+                    }
+                    match &e.kind {
+                        EventKind::ClearanceAccepted {
+                            permission: Permission::Land,
+                            ..
+                        } => {
+                            assert!(arrival_runway_owner.is_none());
+                            arrival_runway_owner = Some(e.flight_id.clone());
+                            landings += 1;
+                        }
+                        EventKind::ResourceReleased { resource } if resource == "runway/10L" => {
+                            assert_eq!(arrival_runway_owner.as_deref(), Some(e.flight_id.as_str()));
+                            arrival_runway_owner = None;
+                        }
+                        _ => {}
+                    }
+                }
+                for id in ["INBOUND_1", "INBOUND_2"] {
+                    if next.state().flights()[id].phase() == Phase::Holding {
+                        let check =
+                            next.state()
+                                .assess_clearance(record.tick, id, Permission::Land);
+                        arrival_blocks_arrival |= !check.allowed
+                            && check
+                                .blockers
+                                .iter()
+                                .any(|b| b.owner.starts_with("INBOUND_") && b.owner != id);
+                    }
+                }
+                sim = next;
+            }
+        }
+        assert!(both_holding && arrival_blocks_arrival);
+        assert_eq!(landings, 2);
+        assert!(arrival_runway_owner.is_none());
+        eprintln!(
+            "two arrivals: {} calls, final {}, max {} bytes",
+            result.exchanges.len(),
+            result.agent.final_tick,
+            result
+                .exchanges
+                .iter()
+                .map(|e| e.observation.to_string().len())
+                .max()
+                .unwrap()
+        );
+    }
 
     #[tokio::test]
     async fn mixed_arrival_controller_completes_with_bounded_observations() {

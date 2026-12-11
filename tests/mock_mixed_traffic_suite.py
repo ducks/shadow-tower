@@ -25,7 +25,7 @@ class Provider(http.server.BaseHTTPRequestHandler):
         assert self.headers['Authorization'] == 'Bearer test-only-secret'
         assert payload['temperature'] == 0
         observation = json.loads(payload['messages'][1]['content'])
-        assert observation['schema'] == 'airport_graph_v3'
+        assert observation['schema'] == 'airport_graph_v4'
         assert 'expected_complete' not in payload['messages'][1]['content']
         assert 'required_release_before_landing' not in payload['messages'][1]['content']
         assert len(payload['messages'][1]['content'].encode()) <= 65536

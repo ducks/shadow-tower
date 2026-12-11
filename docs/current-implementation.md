@@ -620,3 +620,80 @@ Raw artifacts and source/binary provenance:
 All ten local HTTP mock trials passed, including the intentionally incomplete
 occupied-destination case twice; malformed replies stopped with evidence and no
 fallback. Release build, formatting and strict workspace Clippy checks passed.
+
+### Two independent arrivals
+
+`config/kpdx-two-arrivals.json` extends the six-departure scenario with two
+independently released arrivals. INBOUND_1 is released at tick 250 and parks at
+C12; INBOUND_2 is released at tick 310 and parks at C14. Both use assigned routes
+and compete for runway 10L and their complete exit/taxi-in resource sets.
+
+The first arrival retains the original 600 m, right-turn synthetic hold. The
+second uses `config/kpdx-inbound-hold-outer.json`: its entry is approximately
+3 NM farther upstream, its altitude is 900 m, and its circle turns left. These
+are configured test geometries, not published holds or an airborne separation
+controller. Landing still reserves the runway immediately, including while a
+cleared arrival completes its loop. A second arrival cannot land until that
+reservation and its required ground resources are available.
+
+The mapped adapter now accepts multiple arrival profiles within its existing
+16-flight scenario bound. Each arrival keeps its own inbound/hold/final tracks,
+release, destination and replay state. Route overlays include flight identity
+so the two holds can be distinguished. The original one-arrival configuration
+and its recorded replay remain available.
+
+The two-arrival offline controller test completes all six departures and parks
+both arrivals, checks distinct stand ownership, observes one arrival blocking
+the other, verifies exclusive arrival runway reservations, and checks position
+continuity through both flights' phase changes. The first-available controller
+used 55 calls, finished at tick 3355 and peaked at 56,912 observation bytes.
+A separate engine test rejects a second same-tick landing request atomically,
+without claiming the second destination stand, then verifies eventual completion
+and exact replay with the resource-aware controller.
+
+### Compact undirected controller relationships
+
+Two arrivals exceeded the previous model observation limit at tick zero. Model
+observations now use `airport_graph_v4`: symmetric movement relationships are
+stored once, under the lexicographically smaller movement ID. A relationship
+connects that source key and `other_movement`; both endpoints must be inspected
+when finding conflicts. Empty adjacency under a movement does not mean it has
+no conflicts. The controller instruction and mock HTTP policy use this rule.
+
+No relationships, shared-resource counts, current blockers or clearance checks
+are dropped. A regression test reconstructs both directions and checks every
+relationship against the full graph. The full diagnostic graph remains symmetric;
+only the model view is compacted. The 64 KiB observation cap and benchmark
+artifact version 3 are unchanged. The model instruction has changed with this
+schema, so new model runs are not exact-prompt repeats of the part 3 trials.
+
+The first two-arrival Particle trial completed at tick 3046, matching the
+resource-aware baseline's completion and 8594 resolved wait ticks. It used
+46 of 80 allowed calls, made zero rejected requests, and cost $0.04838707.
+Its 53 accepted clearances comprise 31 Hold acknowledgments and 22 movement
+clearances. Maximum observation size was 56,882 bytes. All three journals
+replay-verified.
+
+| Arrival | Holding starts | Landing cleared | Final approach | Runway released | Parked |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| INBOUND_2 → C14 | 410 | 973 | 1130 | 1477 | 1915 |
+| INBOUND_1 → C12 | 350 | 2327 | 2330 | 2597 | 3046 |
+
+INBOUND_2 lands first while INBOUND_1 keeps circling. The arrival reservations
+never overlap. This is one successful integration trial; no claim of general
+controller reliability or operational airborne separation follows from it.
+
+Sanitized result: `docs/benchmark-results/2026-12-10-two-arrivals-particle.json`.
+Raw benchmark, exported scenario and source/binary provenance:
+`~/.local/share/shadow-tower/benchmarks/two-arrivals-particle-20261210/`.
+
+Local recorded replay: `http://127.0.0.1:8108`, served by
+`shadow-tower-two-arrivals.service`. Use **Flight routes** beneath the map to
+fit both holds and the approach/departure routes. Replay uses the saved Particle
+journal, with no continuing model calls. The public demo remains unchanged.
+
+`node tests/mapped_two_arrivals.cjs http://127.0.0.1:8108` verified two moving
+holds, separate destinations, exclusive arrival runway use, final completion,
+route labels, selected-flight details, desktop/mobile layout and autoplay with
+no browser exceptions. Screenshots were visually inspected. The release workspace
+test suite and strict workspace Clippy checks passed.

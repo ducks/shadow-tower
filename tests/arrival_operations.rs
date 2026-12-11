@@ -168,3 +168,60 @@ async fn conflicting_hold_and_land_choices_stop_before_either_executes() {
     assert!(!result.agent.complete);
     assert!(result.agent_journal.replay().is_ok());
 }
+
+#[test]
+fn two_arrivals_cannot_share_a_runway_and_both_eventually_park() {
+    let mut s = scenario();
+    let first_id = s.flights[0].id.clone();
+    s.flights[0].release_tick = 0;
+    s.flights[0].destination_stand = "A".into();
+    let mut second = s.flights[0].clone();
+    second.id = "SECOND_ARRIVAL".into();
+    second.destination_stand = "B".into();
+    second.arrival_profile.as_mut().unwrap().altitude_m_msl = 900.;
+    s.flights.push(second);
+    let mut sim = Simulation::new(State::from_scenario(&s).unwrap());
+    advance(&mut sim, 0);
+    advance(&mut sim, 2);
+    sim = sim
+        .propose::<AirportModel>(
+            2,
+            Action::Clear {
+                flight_id: first_id.clone(),
+                permission: Permission::Land,
+            },
+        )
+        .unwrap()
+        .0;
+    let before = sim.clone();
+    assert!(matches!(
+        sim.propose::<AirportModel>(
+            2,
+            Action::Clear {
+                flight_id: "SECOND_ARRIVAL".into(),
+                permission: Permission::Land,
+            }
+        ),
+        Err(shadow_sim_core::Error::Domain(
+            Rejection::ResourceBusy { .. }
+        ))
+    ));
+    assert_eq!(sim, before);
+    assert_eq!(sim.state().stand_owner("B").unwrap(), None);
+    assert_eq!(
+        sim.state().flights()["SECOND_ARRIVAL"].phase(),
+        Phase::Holding
+    );
+    assert_eq!(sim.state().runway_owner(), Some(first_id.as_str()));
+    let (finished, journal) = run_resource_aware(s, 1000).unwrap();
+    assert!(finished.state().complete());
+    assert_eq!(
+        finished.state().stand_owner("A").unwrap(),
+        Some(first_id.as_str())
+    );
+    assert_eq!(
+        finished.state().stand_owner("B").unwrap(),
+        Some("SECOND_ARRIVAL")
+    );
+    assert_eq!(finished, journal.replay().unwrap());
+}

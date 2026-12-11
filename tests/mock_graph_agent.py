@@ -19,13 +19,19 @@ class Provider(http.server.BaseHTTPRequestHandler):
         assert self.headers['Authorization']=='Bearer offline-test'
         assert 'operational route graph' in payload['messages'][0]['content']
         observation=json.loads(payload['messages'][1]['content'])
-        assert observation['schema']=='airport_graph_v3'
+        assert observation['schema']=='airport_graph_v4'
         assert len(payload['messages'][1]['content'].encode())<=65536
         assert 'state' not in observation
         selected=[];movements=set()
         for index,check in enumerate(observation['clearance_checks']):
             if not check['allowed']:continue
-            conflicts={r['other_movement'] for r in observation['airport_graph']['relationships'][check['movement_id']] if r['kind'] in {'shared_ground','shared_runway','shared_stand'}}
+            conflicts=set()
+            for source, relations in observation['airport_graph']['relationships'].items():
+                for relation in relations:
+                    if relation['kind'] not in {'shared_ground','shared_runway','shared_stand'}:continue
+                    target=relation['other_movement']
+                    if source==check['movement_id']:conflicts.add(target)
+                    if target==check['movement_id']:conflicts.add(source)
             if movements & conflicts:continue
             selected.append(index);movements.add(check['movement_id'])
         assert selected, 'model called with no available request'
