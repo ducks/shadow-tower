@@ -697,3 +697,27 @@ holds, separate destinations, exclusive arrival runway use, final completion,
 route labels, selected-flight details, desktop/mobile layout and autoplay with
 no browser exceptions. Screenshots were visually inspected. The release workspace
 test suite and strict workspace Clippy checks passed.
+
+### Action-specific controller guidance
+
+Mapped controller observations now include `action_definitions` for their pending
+permissions. The externally configured catalog at `config/controller/actions.json`
+supplies purpose, use conditions, inputs, effects, constraints and optional
+phraseology guidance; `SHADOW_ACTION_CATALOG` overrides its path. A complete
+catalog snapshot is retained in benchmark artifacts. Selection still uses request
+indices and every action is revalidated by the existing engine.
+
+The six current permissions are bound to their implemented behavior. Follow,
+ground hold-position, arbitrary hold-short, resume-taxi and runway-crossing
+contracts are documented but explicitly non-executable until their movement
+support exists. Config cannot enable them or disguise them as existing actions.
+This adds decision guidance, not following-distance physics or taxi queues.
+See `docs/controller-actions.md` for action contracts, FAA references and the
+boundary between published guidance and simulator assumptions.
+
+Catalog integration validation passed: four catalog tests, seven graph-controller
+tests, five legacy benchmark tests, and the eight-flight mapped controller check.
+The latter retained 55 calls and final tick 3355 under the same offline policy;
+its largest observation grew to 59,967 bytes, below the 65,536-byte limit. Strict
+workspace Clippy and formatting checks passed. No new paid model trial was used
+to claim a policy improvement, and existing recorded map replays were unchanged.

@@ -27,6 +27,15 @@ fn scenario() -> Scenario {
 }
 fn choose(input: &Value) -> String {
     assert_eq!(input["schema"], "airport_graph_v4");
+    assert_eq!(input["action_catalog_version"], 1);
+    let definitions = input["action_definitions"].as_object().unwrap();
+    for request in input["pending_requests"].as_array().unwrap() {
+        let permission = request["permission"].as_str().unwrap();
+        assert_eq!(definitions[permission]["permission"], permission);
+        assert_eq!(definitions[permission]["availability"], "implemented");
+    }
+    assert!(!definitions.contains_key("follow"));
+    assert!(!definitions.contains_key("hold_position"));
     assert!(input.get("state").is_none());
     assert!(input.get("ground_progress").is_some());
     assert!(serde_json::to_vec(input).unwrap().len() <= 65536);
@@ -65,6 +74,12 @@ async fn graph_observations_complete_with_bounded_calls_and_exact_audit() {
     .unwrap();
     assert!(result.agent.complete);
     assert_eq!(result.instruction, GRAPH_INSTRUCTION);
+    assert!(result
+        .action_catalog
+        .as_ref()
+        .unwrap()
+        .actions
+        .contains_key("follow"));
     assert_eq!(result.version, 3);
     assert_eq!(result.agent.accepted_clearances, 10);
     assert_eq!(result.agent.held_requests, 0);

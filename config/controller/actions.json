@@ -1,0 +1,222 @@
+{
+  "version": 1,
+  "sources": {
+    "faa_ground": "https://www.faa.gov/air_traffic/publications/atpubs/ATC_html/chap3_section_7.html",
+    "faa_pilot": "https://www.faa.gov/air_traffic/publications/atpubs/aim_html/chap4_section_3.html"
+  },
+  "actions": {
+    "pushback": {
+      "availability": "implemented",
+      "permission": "pushback",
+      "purpose": "Leave the assigned stand.",
+      "use_when": "Aircraft is at its stand, released, and the pushback assessment is allowed.",
+      "inputs": [
+        "flight_id"
+      ],
+      "effect": "Starts pushback; releases the stand when the movement reaches its release point.",
+      "constraints": [
+        "Simulation rule: reserves the complete pushback route.",
+        "Permission starts movement; the stand does not become free within the same decision batch."
+      ],
+      "phraseology_template": null,
+      "source_refs": [],
+      "missing_capability": null
+    },
+    "taxi_out": {
+      "availability": "implemented",
+      "permission": "taxi_out",
+      "purpose": "Taxi along the assigned departure route to the runway hold point.",
+      "use_when": "Pushback is finished and the taxi-out assessment permits the route.",
+      "inputs": [
+        "flight_id"
+      ],
+      "effect": "Starts taxi-out and ends in holding_short; does not enter the runway.",
+      "constraints": [
+        "Simulation rule: reserves the entire taxi-out route. No following queue is implemented.",
+        "A taxi instruction does not authorize takeoff or runway crossing.",
+        "Named route and stop point must come from configured data, never invented."
+      ],
+      "phraseology_template": "Runway {runway}, taxi via {route}, hold short of Runway {runway}.",
+      "source_refs": [
+        "faa_ground",
+        "faa_pilot"
+      ],
+      "missing_capability": null
+    },
+    "takeoff": {
+      "availability": "implemented",
+      "permission": "takeoff",
+      "purpose": "Authorize departure from the runway.",
+      "use_when": "Aircraft is holding short and the takeoff assessment is allowed.",
+      "inputs": [
+        "flight_id"
+      ],
+      "effect": "Starts the configured takeoff movement and holds the runway until release.",
+      "constraints": [
+        "Cannot assume the aircraft has moved or released ground resources in the same batch.",
+        "This engine does not provide a separate line-up-and-wait action."
+      ],
+      "phraseology_template": null,
+      "source_refs": [],
+      "missing_capability": null
+    },
+    "hold": {
+      "availability": "implemented",
+      "permission": "hold",
+      "purpose": "Acknowledge continued airborne holding.",
+      "use_when": "An arrival is holding and landing is blocked or deliberately deferred for sequencing.",
+      "inputs": [
+        "flight_id"
+      ],
+      "effect": "Continues the current circular hold without resetting the loop clock.",
+      "constraints": [
+        "This is an AIRBORNE hold, not a ground hold-position instruction.",
+        "Aircraft continues holding automatically without repeated acknowledgments.",
+        "Simulation circle only; not published holding procedure execution."
+      ],
+      "phraseology_template": null,
+      "source_refs": [],
+      "missing_capability": null
+    },
+    "land": {
+      "availability": "implemented",
+      "permission": "land",
+      "purpose": "Authorize the configured approach and landing.",
+      "use_when": "Landing assessment permits all required resources and the controller chooses this arrival.",
+      "inputs": [
+        "flight_id"
+      ],
+      "effect": "Reserves runway, destination and full taxi-in path; an arrival finishes its current holding loop before approach.",
+      "constraints": [
+        "Simulation reservation is conservative and starts immediately.",
+        "Other arrivals must wait for runway/resource release.",
+        "No airborne separation or go-around logic."
+      ],
+      "phraseology_template": null,
+      "source_refs": [],
+      "missing_capability": null
+    },
+    "taxi_in": {
+      "availability": "implemented",
+      "permission": "taxi_in",
+      "purpose": "Exit the runway and taxi to the assigned destination.",
+      "use_when": "Aircraft is awaiting taxi-in and the assessment is allowed.",
+      "inputs": [
+        "flight_id"
+      ],
+      "effect": "Starts runway exit then taxi-in; releases runway at the exit boundary and parks at destination.",
+      "constraints": [
+        "Runway remains occupied until exit completes.",
+        "Simulation reserves the full exit/taxi-in path.",
+        "This action cannot authorize an additional runway crossing."
+      ],
+      "phraseology_template": null,
+      "source_refs": [
+        "faa_ground"
+      ],
+      "missing_capability": null
+    },
+    "follow": {
+      "availability": "planned",
+      "permission": null,
+      "purpose": "Taxi behind identified ground traffic.",
+      "use_when": "Leader is identified on a compatible route and enough room exists to join behind it.",
+      "inputs": [
+        "flight_id",
+        "leader_id",
+        "route_id",
+        "hold_short_point"
+      ],
+      "effect": "Would establish a following relationship while preserving the route movement limit.",
+      "constraints": [
+        "Following traffic does not authorize a runway crossing.",
+        "Pilot/movement logic must maintain spacing continuously."
+      ],
+      "phraseology_template": "Follow {traffic}, taxi via {route}, hold short of {point}.",
+      "source_refs": [
+        "faa_ground",
+        "faa_pilot"
+      ],
+      "missing_capability": "Continuous following distance, braking, merge and opposing-traffic controls."
+    },
+    "hold_position": {
+      "availability": "planned",
+      "permission": null,
+      "purpose": "Stop a taxiing aircraft at its current position.",
+      "use_when": "Controller needs the aircraft to stop before continuing.",
+      "inputs": [
+        "flight_id"
+      ],
+      "effect": "Would brake to a stop and retain route progress.",
+      "constraints": [
+        "Must model stopping distance; cannot teleport to a stationary state.",
+        "Distinct from airborne hold."
+      ],
+      "phraseology_template": "Hold position.",
+      "source_refs": [
+        "faa_ground"
+      ],
+      "missing_capability": "Interruptible taxi motion with braking and a persistent ground-stop state."
+    },
+    "hold_short": {
+      "availability": "planned",
+      "permission": null,
+      "purpose": "Set a movement limit at a named route point.",
+      "use_when": "An aircraft may taxi only as far as a specified point.",
+      "inputs": [
+        "flight_id",
+        "route_id",
+        "hold_short_point"
+      ],
+      "effect": "Would stop before the configured point until further instructions.",
+      "constraints": [
+        "Point must be on the authorized route and reachable with sufficient braking distance.",
+        "Runway entry requires explicit authorization."
+      ],
+      "phraseology_template": "Taxi via {route}, hold short of {point}.",
+      "source_refs": [
+        "faa_ground"
+      ],
+      "missing_capability": "Arbitrary route stop points; current taxi-out only supports its fixed runway hold point."
+    },
+    "continue_taxi": {
+      "availability": "planned",
+      "permission": null,
+      "purpose": "Resume a previously stopped taxi movement.",
+      "use_when": "The route remains authorized and movement ahead is available.",
+      "inputs": [
+        "flight_id"
+      ],
+      "effect": "Would resume from retained route progress.",
+      "constraints": [
+        "Does not cancel an existing hold-short limit or authorize runway entry."
+      ],
+      "phraseology_template": "Continue taxiing.",
+      "source_refs": [
+        "faa_ground"
+      ],
+      "missing_capability": "Resumable taxi motion and persistent movement limits."
+    },
+    "cross_runway": {
+      "availability": "planned",
+      "permission": null,
+      "purpose": "Authorize crossing a named runway at a named crossing.",
+      "use_when": "Aircraft is at the crossing and runway checks permit crossing.",
+      "inputs": [
+        "flight_id",
+        "runway",
+        "crossing_id"
+      ],
+      "effect": "Would reserve and traverse the crossing, then release it.",
+      "constraints": [
+        "Following another aircraft is not crossing authorization.",
+        "Crossing must be represented by a validated route and explicit engine action."
+      ],
+      "phraseology_template": "Cross Runway {runway} at {crossing}.",
+      "source_refs": [
+        "faa_ground"
+      ],
+      "missing_capability": "Runway-crossing routes, phases and exclusive resource transitions."
+    }
+  }
+}
