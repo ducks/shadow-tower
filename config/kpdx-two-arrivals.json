@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "horizon": 10000,
+  "seconds_per_frame": 1,
+  "frame_ms": 250,
+  "flights": [
+    {
+      "id": "FLIGHT_C10",
+      "origin": "C10",
+      "destination": "C12",
+      "release_tick": 0,
+      "spawn_on_release": true
+    },
+    {
+      "id": "FLIGHT_C12",
+      "origin": "C12",
+      "destination": "C12",
+      "release_tick": 0,
+      "spawn_on_release": true
+    },
+    {
+      "id": "FLIGHT_C14",
+      "origin": "C14",
+      "destination": "C12",
+      "release_tick": 0,
+      "spawn_on_release": true
+    },
+    {
+      "id": "FLIGHT_C16",
+      "origin": "C16",
+      "destination": "C12",
+      "release_tick": 0,
+      "spawn_on_release": true
+    },
+    {
+      "id": "FLIGHT_C18",
+      "origin": "C18",
+      "destination": "C12",
+      "release_tick": 0,
+      "spawn_on_release": true
+    },
+    {
+      "id": "FLIGHT_C20",
+      "origin": "C20",
+      "destination": "C12",
+      "release_tick": 0,
+      "spawn_on_release": true
+    },
+    {
+      "id": "INBOUND_1",
+      "origin": "C12",
+      "destination": "C12",
+      "release_tick": 250,
+      "spawn_on_release": true,
+      "arrival_profile": "kpdx-inbound-hold.json"
+    },
+    {
+      "id": "INBOUND_2",
+      "origin": "C14",
+      "destination": "C14",
+      "release_tick": 310,
+      "spawn_on_release": true,
+      "arrival_profile": "kpdx-inbound-hold-outer.json"
+    }
+  ],
+  "stands": {
+    "C12": {
+      "departure": "kpdx-c12-departure.json",
+      "arrival": "kpdx-arrival-taxi.json"
+    },
+    "C14": {
+      "departure": "kpdx-c14-departure.json",
+      "arrival": "kpdx-c14-arrival.json"
+    },
+    "C10": {
+      "departure": "kpdx-c10-departure.json"
+    },
+    "C16": {
+      "departure": "kpdx-c16-departure.json"
+    },
+    "C18": {
+      "departure": "kpdx-c18-departure.json"
+    },
+    "C20": {
+      "departure": "kpdx-c20-departure.json"
+    }
+  },
+  "surface": {
+    "origin_lat": 45.59,
+    "origin_lon": -122.5977484,
+    "cell_m": 5,
+    "dimensions": {
+      "length_m": 37.57,
+      "wingspan_m": 35.8
+    },
+    "margin_m": 2,
+    "dimensions_source": "OpenAP handbook A320 fuselage.length and wing.span; https://openap.dev/aircraft_engine.html; explicit simulation configuration, 2 m margin is an assumption"
+  },
+  "procedures": "procedures/kpdx-two-arrivals-intent.json"
+}

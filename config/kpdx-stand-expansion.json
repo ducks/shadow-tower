@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "airport_id": "KPDX",
+  "base_departure": "kpdx-c12-departure.json",
+  "context": "kpdx-context.geojson",
+  "pavement": "kpdx-pavement.geojson",
+  "inputs_sha256": {
+    "kpdx-c12-departure.json": "4015e1e77eac20171c8e9419d4e19901e39764fe82bc311c65dc9851b40addcf",
+    "kpdx-context.geojson": "a4d77b37b7dff638fa09ddfe9083327249f6401a40dcc44116ad768a5c260d54",
+    "kpdx-pavement.geojson": "dddf9539ff4a75f4a9b92249efb3cf1be5becad8896dbd00efeac44fd902090f"
+  },
+  "max_connector_m": 35,
+  "pushback_turn_m": 20,
+  "taxi_turn_m": 8,
+  "pushback_speed_mps": 1.5,
+  "taxi_speed_mps": 4,
+  "stands": {
+    "C10": {
+      "feature": "osm-way-1354785971",
+      "output": "kpdx-c10-departure.json"
+    },
+    "C16": {
+      "feature": "osm-way-1354785968",
+      "output": "kpdx-c16-departure.json"
+    },
+    "C18": {
+      "feature": "osm-way-1354785967",
+      "output": "kpdx-c18-departure.json"
+    },
+    "C20": {
+      "feature": "osm-way-1354785966",
+      "output": "kpdx-c20-departure.json"
+    }
+  },
+  "review": {
+    "source": "OSIP 2024 aerial",
+    "image": "data/airport-context/review/c-stands.jpg",
+    "sha256": "7413f4473cdc25485b8f78d7806a30a9da37cd85e46e9da412348ec5cc15d666",
+    "request_url": "https://imagery.oregonexplorer.info/arcgis/rest/services/OSIP_2024/OSIP_2024_WM/ImageServer/exportImage?bbox=-122.6002%2C45.5890%2C-122.5955%2C45.5920&bboxSR=4326&imageSR=3857&size=1800%2C1400&format=jpg&f=image",
+    "findings": "C10 through C20 on the northeast side of the C concourse back onto continuous apron pavement adjoining the existing lane. Short nearest-lane connectors are accepted only for these named stands as simulation assumptions; not surveyed centerlines or operating procedures."
+  }
+}

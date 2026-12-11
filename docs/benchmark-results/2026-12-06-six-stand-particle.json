@@ -1,0 +1,119 @@
+{
+  "case": "PDX six-stand departure trial",
+  "model": "particle-ai/particle-1",
+  "temperature": 0,
+  "max_tokens": 1024,
+  "max_calls": 32,
+  "calls": 16,
+  "reported_cost_usd": 0.01549583,
+  "stop_reason": "complete",
+  "agent": {
+    "accepted_clearances": 18,
+    "complete": true,
+    "departed_flights": 6,
+    "final_tick": 1833,
+    "held_requests": 3,
+    "parked_flights": 0,
+    "resolved_wait_ticks": 3994
+  },
+  "resource_aware_baseline": {
+    "accepted_clearances": 18,
+    "complete": true,
+    "departed_flights": 6,
+    "final_tick": 1833,
+    "held_requests": 0,
+    "parked_flights": 0,
+    "resolved_wait_ticks": 3994
+  },
+  "decision_policy": "phase_or_clearance_availability_change",
+  "observation_schema": "airport_graph_v2",
+  "maximum_observation_bytes": 60885,
+  "available_requests_per_call": [
+    3,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  "first_decision": {
+    "order": [
+      0,
+      1,
+      2
+    ],
+    "reason": "Push back the longest taxi-out route first (C10), then C14, then C18, so departures queue toward the shared holding point/runway in decreasing taxi distance while avoiding unnecessary adjacent-stand pushback conflicts."
+  },
+  "held_requests": [
+    {
+      "action": {
+        "flight_id": "FLIGHT_C16",
+        "kind": "clear",
+        "permission": "taxi_out"
+      },
+      "outcome": "held",
+      "reason": {
+        "kind": "resource_busy",
+        "owner": "FLIGHT_C14",
+        "resource": "taxi/-38/127"
+      },
+      "tick": 790
+    },
+    {
+      "action": {
+        "flight_id": "FLIGHT_C10",
+        "kind": "clear",
+        "permission": "taxi_out"
+      },
+      "outcome": "held",
+      "reason": {
+        "kind": "resource_busy",
+        "owner": "FLIGHT_C14",
+        "resource": "taxi/-38/127"
+      },
+      "tick": 790
+    },
+    {
+      "action": {
+        "flight_id": "FLIGHT_C12",
+        "kind": "clear",
+        "permission": "pushback"
+      },
+      "outcome": "held",
+      "reason": {
+        "kind": "resource_busy",
+        "owner": "FLIGHT_C10",
+        "resource": "taxi/11/7"
+      },
+      "tick": 790
+    }
+  ],
+  "blocked_batch_decision": {
+    "order": [
+      2,
+      3,
+      0,
+      1
+    ],
+    "reason": "Only C14 takeoff is currently allowed; clearing it releases the runway and removes its ground occupancy. C16 is then the next unblocked taxi-out and must move before C10, which is still blocked by C16. C12 pushback remains blocked by C10 until C10 taxis out, so sequence C14 takeoff, C16 taxi-out, C10 taxi-out, then C12 pushback minimizes blocking."
+  },
+  "scenario_sha256": "3c2211da5158c37aa8277a21c4e542a8d7a0e50055d51f8a9c96d57b84b6a241",
+  "instruction_sha256": "3e0de426ddbe51c75b7a8c5311e90b79d468ee0aff7e905f11ade7b10413ea7d",
+  "limitations": [
+    "One integration trial; not a repeated controller evaluation",
+    "Fifteen of sixteen calls had one currently allowed request",
+    "Three blocked requests reflect an incorrect assumption that clearance immediately frees downstream resources; the engine rejected them",
+    "Fixed configured routes; no airborne separation or real airport procedure validation",
+    "Recorded model replay, not an ongoing live controller"
+  ]
+}

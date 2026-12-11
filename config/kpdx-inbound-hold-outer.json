@@ -1,0 +1,10 @@
+{
+  "entry_latitude_deg": 45.667542993113955,
+  "entry_longitude_deg": -122.78222621347969,
+  "altitude_m_msl": 900,
+  "inbound_heading_deg": 119.13823445853997,
+  "speed_mps": 80,
+  "inbound_seconds": 100,
+  "holding_seconds": 180,
+  "clockwise": false
+}

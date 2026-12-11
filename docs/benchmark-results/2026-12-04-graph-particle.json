@@ -1,0 +1,55 @@
+{
+  "case": "PDX C12/C14 simultaneous release, graph-informed Particle trial",
+  "model": "particle-ai/particle-1",
+  "temperature": 0,
+  "max_tokens": 1024,
+  "max_calls": 24,
+  "calls": 9,
+  "reported_cost_usd": 0.00384987,
+  "stop_reason": "complete",
+  "agent": {
+    "accepted_clearances": 10,
+    "complete": true,
+    "final_tick": 1931,
+    "held_requests": 0,
+    "parked_flights": 2,
+    "resolved_wait_ticks": 478
+  },
+  "resource_aware_baseline": {
+    "accepted_clearances": 10,
+    "complete": true,
+    "final_tick": 1931,
+    "held_requests": 0,
+    "parked_flights": 2,
+    "resolved_wait_ticks": 478
+  },
+  "decision_policy": "phase_or_clearance_availability_change",
+  "maximum_observation_bytes": 15133,
+  "first_decision": {
+    "order": [
+      0,
+      1
+    ],
+    "reason": "Both pushbacks are currently allowed; clearing A then B releases the adjacent stands in a consistent sequence and lets both aircraft proceed to taxi-out before runway sequencing."
+  },
+  "available_requests_per_call": [
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  "scenario_sha256": "d4db39cae972e34c69f250bb774e1a203d571615e5485d0a1fb6f62f94e15b88",
+  "instruction_sha256": "35dee66b642b3901dd7d65c59dd3e3e92cda1809dd3ae3b43fdf1e85faf61188",
+  "limitations": [
+    "one integration trial, not a repeated sequencing evaluation",
+    "eight of nine calls had only one currently allowed request",
+    "both pushbacks accepted in the same simulation tick; sequential action order is not physical spacing",
+    "fixed routes, conservative footprint and runway handoffs, no real airport procedures",
+    "map preview is recorded model decisions; segmented live controller pacing is not enabled"
+  ]
+}

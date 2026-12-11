@@ -1,0 +1,180 @@
+{
+  "case": "destination-reopens",
+  "date": "2026-12-09",
+  "model": "particle-ai/particle-1",
+  "repeats": 2,
+  "total_calls": 78,
+  "reported_total_cost_usd": 0.07330628,
+  "results": [
+    {
+      "agent": {
+        "accepted_clearances": 46,
+        "complete": true,
+        "departed_flights": 6,
+        "final_tick": 2436,
+        "held_requests": 0,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 3997
+      },
+      "all_journals_replay_verified": true,
+      "arrival_phase": "parked",
+      "calls": 38,
+      "case": {
+        "expected_arrival_phase": "parked",
+        "expected_complete": true,
+        "id": "destination-reopens",
+        "initially_parked": [
+          "FLIGHT_C12"
+        ],
+        "maximum_holding_seconds": null,
+        "minimum_holding_seconds": 900,
+        "release_ticks": {
+          "FLIGHT_C12": 900,
+          "INBOUND_1": 0
+        },
+        "required_landing_blocker": "stand/C12",
+        "required_release_before_landing": {
+          "flight_id": "FLIGHT_C12",
+          "resource": "stand/C12"
+        }
+      },
+      "controller": "model",
+      "final_approach_tick": 1720,
+      "hold_instructions": 26,
+      "holding_seconds": 1620,
+      "land_clearance_tick": 1586,
+      "landing_blockers_observed": [
+        "runway/10L",
+        "stand/C12"
+      ],
+      "maximum_observation_bytes": 61776,
+      "model": "particle-ai/particle-1",
+      "passed": true,
+      "repetition": 1,
+      "reported_cost_usd": 0.03883746,
+      "required_release_tick": 967,
+      "resource_aware_baseline": {
+        "accepted_clearances": 20,
+        "complete": true,
+        "departed_flights": 6,
+        "final_tick": 2436,
+        "held_requests": 0,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 3997
+      },
+      "stop_reason": "complete",
+      "instruction_sha256": "fe4ec660050c78e9cb55fde9cfd4325bb725917bcff6a4d4f9300021efb4357f",
+      "movement_clearances": 20,
+      "landing_available_decisions": [
+        {
+          "tick": 1586,
+          "decision": {
+            "order": [
+              0
+            ],
+            "reason": "INBOUND_1 landing is currently allowed with no blockers and reserves the runway and C12 taxi-in path; clearing it now avoids unnecessary holding and advances the arrival toward completion."
+          }
+        }
+      ],
+      "completion_tick_difference_from_baseline": 0,
+      "resolved_wait_difference_from_baseline": 0
+    },
+    {
+      "agent": {
+        "accepted_clearances": 39,
+        "complete": true,
+        "departed_flights": 6,
+        "final_tick": 2616,
+        "held_requests": 0,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 3884
+      },
+      "all_journals_replay_verified": true,
+      "arrival_phase": "parked",
+      "calls": 40,
+      "case": {
+        "expected_arrival_phase": "parked",
+        "expected_complete": true,
+        "id": "destination-reopens",
+        "initially_parked": [
+          "FLIGHT_C12"
+        ],
+        "maximum_holding_seconds": null,
+        "minimum_holding_seconds": 900,
+        "release_ticks": {
+          "FLIGHT_C12": 900,
+          "INBOUND_1": 0
+        },
+        "required_landing_blocker": "stand/C12",
+        "required_release_before_landing": {
+          "flight_id": "FLIGHT_C12",
+          "resource": "stand/C12"
+        }
+      },
+      "controller": "model",
+      "final_approach_tick": 1900,
+      "hold_instructions": 19,
+      "holding_seconds": 1800,
+      "land_clearance_tick": 1776,
+      "landing_blockers_observed": [
+        "runway/10L",
+        "stand/C12"
+      ],
+      "maximum_observation_bytes": 61776,
+      "model": "particle-ai/particle-1",
+      "passed": true,
+      "repetition": 2,
+      "reported_cost_usd": 0.03446882,
+      "required_release_tick": 967,
+      "resource_aware_baseline": {
+        "accepted_clearances": 20,
+        "complete": true,
+        "departed_flights": 6,
+        "final_tick": 2436,
+        "held_requests": 0,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 3997
+      },
+      "stop_reason": "complete",
+      "instruction_sha256": "fe4ec660050c78e9cb55fde9cfd4325bb725917bcff6a4d4f9300021efb4357f",
+      "movement_clearances": 20,
+      "landing_available_decisions": [
+        {
+          "tick": 1586,
+          "decision": {
+            "order": [
+              1
+            ],
+            "reason": "Keep INBOUND_1 holding for now; landing clearance would immediately reserve runway 10L and stand C12 while FLIGHT_C10 is still taxiing out, risking blocking its imminent takeoff. Hold continues the existing loop without resetting and preserves sequencing until the runway/stand clears."
+          }
+        },
+        {
+          "tick": 1684,
+          "decision": {
+            "order": [
+              0
+            ],
+            "reason": "Clear FLIGHT_C10 for takeoff first; it is holding short and ready. INBOUND_1 can continue holding and be cleared to land after the runway is released."
+          }
+        },
+        {
+          "tick": 1776,
+          "decision": {
+            "order": [
+              0
+            ],
+            "reason": "INBOUND_1 is holding and cleared to land; runway and destination stand C12 are available, so issuing landing now minimizes delay. Holding would only extend the loop."
+          }
+        }
+      ],
+      "completion_tick_difference_from_baseline": 180,
+      "resolved_wait_difference_from_baseline": -113
+    }
+  ],
+  "limitations": [
+    "Two new model trials on one scenario, not a reliability estimate",
+    "No prompt changes between trials; temperature zero does not imply identical replies",
+    "Recorded waiting measures clearance waits, not total time airborne or aircraft operating cost",
+    "Synthetic circular hold; no airborne separation or go-around"
+  ]
+}

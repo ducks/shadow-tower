@@ -1,0 +1,41 @@
+{
+  "case": "PDX C12/C14 simultaneous release, scripted controllers",
+  "sections": 5195,
+  "cell_m": 5,
+  "dimensions": {
+    "length_m": 37.57,
+    "wingspan_m": 35.8
+  },
+  "margin_m": 2,
+  "section_run": {
+    "complete": true,
+    "final_tick": 1931,
+    "resolved_wait_ticks": 478
+  },
+  "coarse_run": {
+    "complete": true,
+    "final_tick": 1975,
+    "resolved_wait_ticks": 534
+  },
+  "first_simultaneous_ground_tick": 0,
+  "first_simultaneous_taxi_tick": 1420,
+  "checks": [
+    "full workspace tests",
+    "strict Clippy",
+    "serialized CLI replay",
+    "browser two moving aircraft and both parked",
+    "mobile layout and no browser exceptions"
+  ],
+  "limitations": [
+    "single illustrative simultaneous-release schedule",
+    "scripted, no model calls",
+    "conservative grid and runway handoffs; no rigid-body collision model"
+  ],
+  "inputs_sha256": {
+    "config/kpdx-segmented-flight.json": "40e15d2ea13d49c3f4b658df7aef26584d350436594386b2d152bc0e6dfbe048",
+    "config/kpdx-c12-departure.json": "4015e1e77eac20171c8e9419d4e19901e39764fe82bc311c65dc9851b40addcf",
+    "config/kpdx-c14-departure.json": "5eb1a12002fbb7aa505c2a706a1df5eeed0e4432406a7199397c120f1d7cc758",
+    "config/kpdx-arrival-taxi.json": "c9502e783353bc76ee5c8434857c710994a43584fc13d464fb014207b72d0015",
+    "config/kpdx-c14-arrival.json": "0bd3c2e1fc3dec7189c3e8602aa4f69272d2eda3c95d6df1cca951b1afcc3fb7"
+  }
+}

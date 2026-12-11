@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two-flight experiment · Shadow Tower</title>
+<link rel="stylesheet" href="/static/operations.css"><script defer src="/static/operations.js"></script></head>
+<body><main>
+<header><a href="/">✳ SHADOW TOWER</a><span>COORDINATION LAB / 001</span></header>
+<p class="eyebrow">SCRIPTED EXPERIMENT · SYNTHETIC RESOURCES</p>
+<h1>Two flights.<br>One runway.</h1>
+<p class="intro">Follow the clearances, see who has to wait, and inspect what frees them to move.</p>
+<p class="note">This is a recorded deterministic experiment with illustrative stage timings. No model calls, geographic movement, or live PDX traffic.</p>
+<p id="status" role="status">Loading experiment…</p>
+<section class="playback" aria-label="Playback controls">
+<div class="controls"><button id="play" disabled>Play</button><button id="back" disabled aria-label="Previous tick">−1 tick</button><button id="next" disabled aria-label="Next tick">+1 tick</button><button id="restart" disabled>Return to start</button>
+<label>Speed <select id="speed"><option value="1000">1 tick / second</option><option value="250">4 ticks / second</option></select></label></div>
+<div class="scrubber"><label for="tick">Tick <output id="clock">0</output></label><input id="tick" type="range" min="0" max="0" value="0" disabled></div>
+<p>Your playback controls affect only this browser. Resource ownership is shown after all decisions at the selected tick.</p>
+</section>
+<section aria-labelledby="resources-title"><div class="section-head"><h2 id="resources-title">Who owns what</h2><span>RESERVED OR OCCUPIED</span></div><div id="resources" class="resources"></div></section>
+<section aria-labelledby="flights-title"><div class="section-head"><h2 id="flights-title">The flights</h2><span>SELECT A TIMELINE SEGMENT TO INSPECT IT</span></div><div id="flights"></div></section>
+<section aria-labelledby="decisions-title"><div class="section-head"><h2 id="decisions-title">Clearances &amp; waits</h2><label>Flight <select id="filter"><option value="">All flights</option></select></label></div><ol id="decisions"></ol></section>
+<footer><a href="/operations/journal" download="airport-operations.json">Download replayable journal ↓</a><span>FICTIONAL OPERATIONS · NOT FOR AVIATION</span></footer>
+</main></body></html>

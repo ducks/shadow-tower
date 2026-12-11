@@ -1,0 +1,13 @@
+{
+  "catalog": "kpdx-2612.json",
+  "flight_routes": {
+    "FLIGHT_A": {
+      "departure": "D/LAVAA7/4/RW10L",
+      "approach": "F/R10LY/R/"
+    },
+    "FLIGHT_B": {
+      "departure": "D/LAVAA7/4/RW10L",
+      "approach": "F/R10LY/R/"
+    }
+  }
+}

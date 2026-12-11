@@ -1,0 +1,59 @@
+{
+  "case": "six departures and two independent arrivals",
+  "model": "particle-ai/particle-1",
+  "calls": 46,
+  "max_calls": 80,
+  "max_tokens": 1024,
+  "temperature": 0,
+  "reported_cost_usd": 0.04838707,
+  "agent": {
+    "accepted_clearances": 53,
+    "complete": true,
+    "departed_flights": 6,
+    "final_tick": 3046,
+    "held_requests": 0,
+    "parked_flights": 2,
+    "resolved_wait_ticks": 8594
+  },
+  "resource_aware_baseline": {
+    "accepted_clearances": 22,
+    "complete": true,
+    "departed_flights": 6,
+    "final_tick": 3046,
+    "held_requests": 0,
+    "parked_flights": 2,
+    "resolved_wait_ticks": 8594
+  },
+  "arrivals": {
+    "INBOUND_1": {
+      "destination_stand": "C12",
+      "hold_start": 350,
+      "landing_clearance": 2327,
+      "final_approach": 2330,
+      "runway_release": 2597,
+      "parked": 3046,
+      "holding_seconds": 1980
+    },
+    "INBOUND_2": {
+      "destination_stand": "C14",
+      "hold_start": 410,
+      "landing_clearance": 973,
+      "final_approach": 1130,
+      "runway_release": 1477,
+      "parked": 1915,
+      "holding_seconds": 720
+    }
+  },
+  "hold_instructions": 31,
+  "movement_clearances": 22,
+  "maximum_observation_bytes": 56882,
+  "all_journals_replay_verified": true,
+  "instruction_sha256": "bbf31c527d51f90254d2dacf5cd697eb3c494601f6a25437c36f20656147a871",
+  "scenario_sha256": "c8d1a391d97e96ab7fba66ddd5f3335380246c2e3dc721a1ec898dca8b00d645",
+  "limitations": [
+    "One model trial, not a reliability rate",
+    "Configured synthetic holds and approaches; no airborne separation or go-around",
+    "Landing reserves runway and entire taxi-in path before approach starts",
+    "Model observation v4 uses undirected relationships; prompt differs from earlier trials"
+  ]
+}

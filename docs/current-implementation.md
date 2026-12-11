@@ -5,6 +5,20 @@ names without engine edits. Legacy synthetic/arrival demos remain bundled fixtur
 
 # Current implementation
 
+The standalone [surface section tracker](surface-tracker.md) now supports
+per-section reservations and occupancy, OpenAP aircraft dimensions, atomic
+conflict rejection, and trailing-clearance release. Its configured intersection
+exercise and tests run headlessly. The opt-in `kpdx-segmented-flight.json` map
+configuration derives shared spatial sections from the actual routes and enforces
+them during scripted movement, including concurrent taxiing and replayable claim
+changes. Live Particle operations still use the coarse shared surface reservation.
+The [operational graph](operational-graph.md) derives route relationships and
+clearance endpoints from those plans. Its pure assessment query powers scripted
+preflight and map blockage explanations, with read-only graph/history endpoints.
+Bounded CLI graph-controller trials now feed these observations to Particle; the
+first recorded trial matched the stronger scripted baseline at tick 1931. The
+segmented live server remains disabled pending checkpoint/pacing integration.
+
 This document records existing functionality. See [vision](vision.md), [target architecture](architecture.md), and [roadmap](roadmap.md) for intended direction.
 
 Shadow Tower is one Rust process. Domain structures in `domain` describe observations, inferred aircraft state, airport geometry, transmissions, and snapshots; they do not depend on the web framework or a provider. `opensky` and `schedule` isolate external data, and `traffic` maintains tracks and derives simple phase changes. Observations are retained as observations, not changed by fictional radio.
@@ -317,3 +331,393 @@ all control POSTs with 403. Map, local audio, transcripts, live SSE updates and
 flight history remain available. The server's automatic turnaround still creates
 new flights. This is an instance-wide viewing mode, not an authentication system.
 The default local-development mode retains the existing controls.
+
+### Headless multi-flight resource coordination
+
+`operations::AirportModel` now supports synthetic multi-flight schedules with
+five permission stages per flight, timed movement, shared runway/surface
+ownership and stand occupancy/reservation. Its scripted policy completes the
+bundled two-flight fixture with explicit stand and runway waits. Journals retain
+both accepted actions and resource-blocked requests; replay verifies both.
+Incomplete schedules remain incomplete. This model runs through the existing
+simulation core and is tested independently of model providers or the web server.
+The local `SHADOW_TELEMETRY=operations` inspector provides browser playback,
+resource ownership, phase timelines, filtered decisions and journal download.
+It verifies replay at startup and serves immutable checkpoints without starting
+the live world or model workers. See [two-flight scheduling](two-flight-schedule.md)
+for commands and constraints.
+The live PDX world still has one departure flight; geometric movement, model
+jobs and SQLite integration for multiple flights remain future work.
+
+The separate `airport_agent` CLI now compares a model-controlled resource schedule
+with the scripted baseline. It exposes pending request indices and authoritative
+state, validates each selected request through `AirportModel`, and saves model
+exchanges plus both replay-verified journals. Calls and logical time are bounded;
+invalid/provider replies stop incomplete without scripted fallback. This does not
+connect the multi-flight model to the live geographic world. The first Particle-1
+run completed both flights at tick 44 with the baseline's 10 resolved wait ticks,
+while avoiding its three resource-blocked requests.
+
+
+### Local mapped multi-flight playback
+
+`SHADOW_TELEMETRY=operations-map` now plays two independently sampled aircraft on
+the existing airport canvas. The operations journal drives per-flight phases;
+route-derived durations align stand/surface/runway ownership with movement stage
+completion. A C14 route proposal supplements C12, and a new Particle benchmark
+run using those durations can be loaded with `SHADOW_MAP_JOURNAL`. This is recorded
+agent or scripted playback, not live multi-flight model orchestration or a public
+deployment. Airborne waiting still freezes at the circuit endpoint; shared ground
+ownership is a single surface resource. See [mapped playback](two-flight-schedule.md#two-flights-on-the-airport-map).
+
+
+### Live multi-flight decisions on the local map
+
+`operations-live` adds a single server-owned controller run over the mapped
+scenario, using the benchmark's unchanged prompt and validation. The clock pauses
+for model replies and paces movement between decisions. The server publishes
+committed checkpoints to all viewers; reads cannot create jobs or seek the live
+clock. Unique run directories, atomic synced checkpoints and bounded calls keep
+run identity and evidence explicit. Provider/validation/storage failures stop
+incomplete without fallback. Completed artifacts can be loaded in the recorded
+map for review. This local mode has not replaced the public single-flight service.
+
+### Six-stand departure preview
+
+The opt-in `config/kpdx-multi-stand-departures.json` scenario adds departures
+from C10, C16, C18 and C20 alongside C12/C14. Each has a stand-specific pushback
+and a connector to the existing taxi-out route, followed by the configured
+published departure and 3 NM handoff. Run it with:
+
+```sh
+SHADOW_TELEMETRY=operations-map SHADOW_MAP_CONFIG=config/kpdx-multi-stand-departures.json SHADOW_LISTEN=127.0.0.1:8105 cargo run --release
+```
+
+Assignments may opt into `spawn_on_release`: a scheduled flight has no physical
+occupancy until its release time and both its stand and initial surface footprint
+are free. Each advance retries ready flights in flight-ID order, atomically
+acquiring both resources. Blocked spawns remain scheduled, with a null traffic
+pose and no map aircraft. Existing scenarios retain their tick-zero aircraft.
+This permits conservative adjacent-stand reservations without weakening
+aircraft dimensions or margins; it does not model how an aircraft arrived at
+the stand, turnaround, or airline scheduling.
+
+All six departures finish at tick 1833 under the resource-aware scripted
+controller, with exact journal replay. This is a local recorded demonstration,
+not a six-aircraft live model result. The four new stands are departure-only.
+Their connectors are simulation proposals reviewed against historical Oregon
+imagery and pinned OSM geometry, with runway/building centerline checks; these
+are not surveyed routes or full aircraft-envelope clearance checks.
+Regenerate them using `python3 tools/airports/pdx/build_stand_departures.py`;
+source hashes, selected features and review bounds live in
+`config/kpdx-stand-expansion.json`.
+
+### One inbound aircraft mixed with six departures
+
+The opt-in `config/kpdx-mixed-traffic.json` adds INBOUND_1 to the six-stand
+departure scenario. It spawns airborne at tick 250, reaches its holding/approach
+entry 100 seconds later, and flies a continuous circular hold while waiting.
+The configuration in `config/kpdx-inbound-hold.json` defines speed, altitude,
+entry heading, inbound duration, loop period and turn direction. The entry is
+an illustrative point about 6 NM before the configured touchdown point, aligned
+with the runway. This is a synthetic approach and circular waiting loop, not
+execution of the catalogued RNAV approach or a published racetrack hold.
+
+The controller can choose Land or Hold for the arrival, at most one request per
+flight in a response. Hold preserves position and loop timing. With no clearance,
+the simulator continues holding automatically. Landing requires the runway,
+destination stand and complete runway-exit/taxi-in route to be available,
+acquired atomically. A mid-loop clearance reserves them immediately and waits
+until the next entry crossing before beginning final approach. This conservative
+reservation prevents landing into a blocked exit, but can leave the runway
+reserved while the aircraft completes the loop.
+
+Inbound flights acquire no origin stand or ground footprint at spawn. The older
+adapter's origin/duration fields remain internal compatibility placeholders;
+the aircraft is displayed with its destination, not a fictitious stand origin.
+The graph connects its inbound boundary, holding entry, hold loop, landing
+movement and taxi route. Playback exposes the actual airborne edge and holding
+progress. The Flight routes toggle shows inbound, holding and final geometry.
+
+Holding position and heading are continuous, with a configured constant speed
+and bank bounded to 30 degrees. Bank transitions are instantaneous; wind,
+aircraft performance, hold-entry procedures, missed approaches, go-arounds and
+airborne separation remain unmodeled. The mapped adapter accepts only one
+independent inbound aircraft for this first slice. No new arrival ground routes
+were invented: it uses the existing C12 taxi-in path.
+
+The scripted fixture completes at tick 2326, with six departed and one parked.
+Controller observation schema `airport_graph_v3` omits diagnostic example cell
+IDs from relationship and blocker lists, retaining all relationship links,
+counts, owners and other resources. Full graph/clearance APIs retain those IDs.
+The 64 KiB input limit remains unchanged.
+
+### Offline mixed-traffic regression suite
+
+`examples/mixed_traffic_suite.rs` runs the exported mapped scenario through the
+same bounded graph-controller interface with a deterministic first-available
+request policy. It makes no provider calls. The cases in
+`config/benchmarks/mixed-traffic-suite.json` vary only release times and whether
+a departure is already physically parked before release:
+
+- An early arrival must hold and eventually park.
+- The original busy arrival must encounter a runway blocker and eventually park.
+- A late arrival must park without flying a holding lap.
+- C12 occupied beyond the test horizon must block landing; the arrival must remain
+  holding and the run must finish explicitly incomplete.
+
+The horizon and call budget are configuration, and expected outcomes stay in
+the evaluator rather than controller observations. Each case saves its derived
+scenario, full benchmark (including observations and all three replay-verified
+journals), and a summary with actual holding duration, landing/approach times,
+blockers, completion, rejected requests and observation size. Hold acknowledgments
+are counted separately from movement clearances.
+
+```sh
+cargo build --release --bin shadow-tower --example mixed_traffic_suite
+SHADOW_MAP_CONFIG=config/kpdx-mixed-traffic.json SHADOW_MAP_EXPORT=/tmp/mixed-scenario.json target/release/shadow-tower
+target/release/examples/mixed_traffic_suite --scenario /tmp/mixed-scenario.json --output /tmp/mixed-suite
+```
+
+Export/output paths must be new. This is a headless correctness suite, not another
+map dashboard or evidence of model reliability. The first-available policy
+submits one request per decision, so it can postpone other available movements
+until the next decision opportunity. Performance need not match the scripted
+resource-aware baseline or the recorded Particle run.
+
+The 2026-12-08 run passed all four cases, with byte-identical benchmark artifacts
+across two executions:
+
+| Case | Arrival outcome | Actual holding | Final tick |
+| --- | --- | ---: | ---: |
+| Early arrival | Parked | 1,620 s | 2,436 |
+| Busy arrival | Parked | 1,440 s | 2,506 |
+| Late arrival | Parked | 0 s | 2,816 |
+| C12 occupied beyond horizon | Still holding; incomplete as expected | 3,400 s | 3,500 |
+
+All cases had zero rejected requests, stayed below the 64 KiB observation cap,
+and replay-verified all three journals. The busy case's offline policy finished
+180 seconds later than the resource-aware baseline: it missed an approach-entry
+opportunity and required another loop. This is a measured policy difference,
+not a failing safety/completion check or a model result. The suite also checks
+that this case actually observes a runway blocker and that the occupied case
+observes C12 ownership as a landing blocker.
+
+Sanitized results:
+`docs/benchmark-results/2026-12-08-mixed-arrival-offline-suite.json`.
+Raw evidence:
+`~/.local/share/shadow-tower/benchmarks/mixed-arrival-suite-20261208-verified/`.
+The CLI was also checked for unknown flight references and refusal to overwrite
+an existing artifact directory.
+
+The suite now also includes `destination-reopens`: C12 starts physically
+occupied, its departure is released at tick 900, and the arrival must recover
+from holding and park before the horizon. The evaluator requires the specified
+occupant's stand-release event to occur no later than landing clearance, in
+addition to observing the stand as a blocker.
+
+Run one case with `--case destination-reopens`. Unknown case IDs fail before
+creating output artifacts. The expected release ordering is evaluation metadata
+and is not supplied to the controller.
+
+The recovery case passed with both the offline policy and one capped Particle
+trial on 2026-12-08. C12 was released at tick 967. Particle first observed landing
+as allowed and issued clearance at tick 1586; the arrival finished its current
+hold loop, began final approach at 1720, and parked at 2436. Between stand release
+and landing clearance, ground/runway resource checks continued to constrain the
+arrival. Stand availability alone is insufficient.
+
+Particle completed all six departures and one arrival with zero rejected
+requests. Its final tick (2436) and total resolved wait (3997 ticks) matched the
+resource-aware baseline. Its 42 accepted clearances include 22 Hold acknowledgments
+and 20 movement clearances. The run used 38 of 64 allowed calls, cost $0.03902346,
+and reached a maximum observation size of 61,776 bytes. All three journals were
+replay-verified. This is one successful integration trial, not a reliability rate.
+The offline policy cleared landing at 1583 and reached the same approach/parking
+times, with 3844 resolved wait ticks across flights.
+
+Sanitized evidence:
+`docs/benchmark-results/2026-12-08-destination-reopens-offline.json` and
+`docs/benchmark-results/2026-12-08-destination-reopens-particle.json`.
+Full local artifacts, source patch and model input metadata:
+`~/.local/share/shadow-tower/benchmarks/destination-reopens-20261208/`.
+
+### Repeated model evaluation
+
+`mixed_traffic_suite` now accepts `--controller model` and `--repeats 1..10`.
+The default remains the offline first-available policy, with one trial per case;
+it does not load provider settings or contact a model. Model mode uses the same
+`SHADOW_LLM_ENDPOINT`, `SHADOW_LLM_MODEL`, `SHADOW_LLM_KEY` and optional
+`SHADOW_LLM_MAX_TOKENS` settings as `airport_agent`.
+
+For example, with provider settings already supplied in the environment:
+
+```sh
+target/release/examples/mixed_traffic_suite \
+  --scenario /tmp/mixed-scenario.json \
+  --controller model --case destination-reopens --repeats 2 \
+  --output /tmp/recovery-model-trials
+```
+
+Each repetition starts from the same scenario with a fresh benchmark run and
+provider audit. The prompt and temperature remain fixed; there is no feedback
+from previous trials and no expected-outcome metadata in model observations.
+Temperature zero does not guarantee identical provider responses.
+
+The output directory must be new. Configuration and scenario validation happen
+before provider calls. `run-config.json` records the suite, selected case,
+repetition count, model settings and maximum total call count. The per-trial call
+cap remains the suite's `max_calls`, so the example above allows at most 128 calls.
+There is no automatic retry or scripted fallback for a failed model reply.
+
+With multiple repeats, artifacts use names such as
+`destination-reopens.run-1.json` (benchmark and three verified journals),
+`.provider.json` (provider responses), and `.summary.json` (evaluation).
+Each trial's summary is saved immediately; `summary.json` collects all rows when
+the suite finishes. A failed evaluation produces a nonzero exit after saving its
+evidence. An intentionally unfinished occupied-stand case can pass only if it
+meets its expected holding outcome; provider errors and call-limit stops fail.
+
+Summaries include model identity, repetition number and summed provider-reported
+cost. Cost is null if a response lacks cost data or no response was recorded;
+it is not an estimate. Local provider artifacts can contain model reasoning and
+should stay with the raw benchmark evidence rather than being published wholesale.
+
+`python3 tests/mock_mixed_traffic_suite.py EXPORTED_SCENARIO.json` exercises all
+five cases twice through a local HTTP provider, checks fresh-run determinism for
+that mock policy, and checks offline isolation, expectation exclusion, malformed
+reply evidence, cost reporting and refusal to overwrite existing output.
+
+Two fresh Particle recovery trials on 2026-12-09 passed with the same instruction
+hash as the original trial. Both completed six departures and parked the arrival,
+with zero rejected requests and 20 movement clearances:
+
+| Trial | Calls | Landing clearance | Final approach | Parked / final tick | Resolved wait ticks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Resource-aware baseline | — | — | — | 2436 | 3997 |
+| Particle repeat 1 | 38 | 1586 | 1720 | 2436 | 3997 |
+| Particle repeat 2 | 40 | 1776 | 1900 | 2616 | 3884 |
+
+The second repeat could have cleared landing at 1586 but chose to keep the
+arrival holding and prioritize C10's departure. It cleared that departure for
+takeoff at 1684; the runway became available again at 1776. The arrival then
+finished its current loop before approaching at 1900. This added one 180-second
+lap compared with the baseline, while reducing summed recorded clearance wait by
+113 ticks. Completion time and total clearance waiting are different objectives;
+this does not establish an optimum or measure fuel use.
+
+The first repeat issued 26 Hold acknowledgments and the second 19; these explain
+the different accepted-clearance counts without changing the 20 actual movement
+clearances. The two trials used 78 calls and cost $0.07330628 in total. This is two
+additional trials on one scenario, not a reliability rate. No movement rules or
+controller prompt changed for these runs, and the article's original replay
+remains the original trial.
+
+Sanitized results and the decisions made when landing was available:
+`docs/benchmark-results/2026-12-09-destination-reopens-repeats.json`.
+Raw artifacts and source/binary provenance:
+`~/.local/share/shadow-tower/benchmarks/destination-reopens-repeats-20261209/`.
+All ten local HTTP mock trials passed, including the intentionally incomplete
+occupied-destination case twice; malformed replies stopped with evidence and no
+fallback. Release build, formatting and strict workspace Clippy checks passed.
+
+### Two independent arrivals
+
+`config/kpdx-two-arrivals.json` extends the six-departure scenario with two
+independently released arrivals. INBOUND_1 is released at tick 250 and parks at
+C12; INBOUND_2 is released at tick 310 and parks at C14. Both use assigned routes
+and compete for runway 10L and their complete exit/taxi-in resource sets.
+
+The first arrival retains the original 600 m, right-turn synthetic hold. The
+second uses `config/kpdx-inbound-hold-outer.json`: its entry is approximately
+3 NM farther upstream, its altitude is 900 m, and its circle turns left. These
+are configured test geometries, not published holds or an airborne separation
+controller. Landing still reserves the runway immediately, including while a
+cleared arrival completes its loop. A second arrival cannot land until that
+reservation and its required ground resources are available.
+
+The mapped adapter now accepts multiple arrival profiles within its existing
+16-flight scenario bound. Each arrival keeps its own inbound/hold/final tracks,
+release, destination and replay state. Route overlays include flight identity
+so the two holds can be distinguished. The original one-arrival configuration
+and its recorded replay remain available.
+
+The two-arrival offline controller test completes all six departures and parks
+both arrivals, checks distinct stand ownership, observes one arrival blocking
+the other, verifies exclusive arrival runway reservations, and checks position
+continuity through both flights' phase changes. The first-available controller
+used 55 calls, finished at tick 3355 and peaked at 56,912 observation bytes.
+A separate engine test rejects a second same-tick landing request atomically,
+without claiming the second destination stand, then verifies eventual completion
+and exact replay with the resource-aware controller.
+
+### Compact undirected controller relationships
+
+Two arrivals exceeded the previous model observation limit at tick zero. Model
+observations now use `airport_graph_v4`: symmetric movement relationships are
+stored once, under the lexicographically smaller movement ID. A relationship
+connects that source key and `other_movement`; both endpoints must be inspected
+when finding conflicts. Empty adjacency under a movement does not mean it has
+no conflicts. The controller instruction and mock HTTP policy use this rule.
+
+No relationships, shared-resource counts, current blockers or clearance checks
+are dropped. A regression test reconstructs both directions and checks every
+relationship against the full graph. The full diagnostic graph remains symmetric;
+only the model view is compacted. The 64 KiB observation cap and benchmark
+artifact version 3 are unchanged. The model instruction has changed with this
+schema, so new model runs are not exact-prompt repeats of the part 3 trials.
+
+The first two-arrival Particle trial completed at tick 3046, matching the
+resource-aware baseline's completion and 8594 resolved wait ticks. It used
+46 of 80 allowed calls, made zero rejected requests, and cost $0.04838707.
+Its 53 accepted clearances comprise 31 Hold acknowledgments and 22 movement
+clearances. Maximum observation size was 56,882 bytes. All three journals
+replay-verified.
+
+| Arrival | Holding starts | Landing cleared | Final approach | Runway released | Parked |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| INBOUND_2 → C14 | 410 | 973 | 1130 | 1477 | 1915 |
+| INBOUND_1 → C12 | 350 | 2327 | 2330 | 2597 | 3046 |
+
+INBOUND_2 lands first while INBOUND_1 keeps circling. The arrival reservations
+never overlap. This is one successful integration trial; no claim of general
+controller reliability or operational airborne separation follows from it.
+
+Sanitized result: `docs/benchmark-results/2026-12-10-two-arrivals-particle.json`.
+Raw benchmark, exported scenario and source/binary provenance:
+`~/.local/share/shadow-tower/benchmarks/two-arrivals-particle-20261210/`.
+
+Local recorded replay: `http://127.0.0.1:8108`, served by
+`shadow-tower-two-arrivals.service`. Use **Flight routes** beneath the map to
+fit both holds and the approach/departure routes. Replay uses the saved Particle
+journal, with no continuing model calls. The public demo remains unchanged.
+
+`node tests/mapped_two_arrivals.cjs http://127.0.0.1:8108` verified two moving
+holds, separate destinations, exclusive arrival runway use, final completion,
+route labels, selected-flight details, desktop/mobile layout and autoplay with
+no browser exceptions. Screenshots were visually inspected. The release workspace
+test suite and strict workspace Clippy checks passed.
+
+### Action-specific controller guidance
+
+Mapped controller observations now include `action_definitions` for their pending
+permissions. The externally configured catalog at `config/controller/actions.json`
+supplies purpose, use conditions, inputs, effects, constraints and optional
+phraseology guidance; `SHADOW_ACTION_CATALOG` overrides its path. A complete
+catalog snapshot is retained in benchmark artifacts. Selection still uses request
+indices and every action is revalidated by the existing engine.
+
+The six current permissions are bound to their implemented behavior. Follow,
+ground hold-position, arbitrary hold-short, resume-taxi and runway-crossing
+contracts are documented but explicitly non-executable until their movement
+support exists. Config cannot enable them or disguise them as existing actions.
+This adds decision guidance, not following-distance physics or taxi queues.
+See `docs/controller-actions.md` for action contracts, FAA references and the
+boundary between published guidance and simulator assumptions.
+
+Catalog integration validation passed: four catalog tests, seven graph-controller
+tests, five legacy benchmark tests, and the eight-flight mapped controller check.
+The latter retained 55 calls and final tick 3355 under the same offline policy;
+its largest observation grew to 59,967 bytes, below the 65,536-byte limit. Strict
+workspace Clippy and formatting checks passed. No new paid model trial was used
+to claim a policy improvement, and existing recorded map replays were unchanged.

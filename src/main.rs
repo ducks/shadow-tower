@@ -9,7 +9,12 @@ mod domain;
 mod flight_plan;
 mod kernel;
 mod landing;
+mod live_operations;
+mod mapped_operations;
+mod mapped_surface;
+mod mapped_view;
 mod opensky;
+mod operations_view;
 mod radio;
 mod scenario;
 mod schedule;
@@ -30,15 +35,33 @@ async fn main() -> anyhow::Result<()> {
         addr.ip().is_loopback() || std::env::var("SHADOW_ALLOW_REMOTE").as_deref() == Ok("1"),
         "non-loopback listening requires SHADOW_ALLOW_REMOTE=1; configure network access controls"
     );
-    let data = std::env::var_os("SHADOW_DATA_DIR")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| "data".into());
-    let app = server::App::new(airport_package::Package::from_env()?, data).await?;
+    if let Some(path) = std::env::var_os("SHADOW_MAP_EXPORT") {
+        let geometry = mapped_view::geometry()?;
+        let file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path)?;
+        serde_json::to_writer_pretty(file, &geometry.scenario)?;
+        return Ok(());
+    }
     let listener = tokio::net::TcpListener::bind(addr).await?;
+    let router = if std::env::var("SHADOW_TELEMETRY").as_deref() == Ok("operations-live") {
+        live_operations::router()?
+    } else if std::env::var("SHADOW_TELEMETRY").as_deref() == Ok("operations-map") {
+        mapped_view::router()?
+    } else if std::env::var("SHADOW_TELEMETRY").as_deref() == Ok("operations") {
+        operations_view::router()?
+    } else {
+        let data = std::env::var_os("SHADOW_DATA_DIR")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| "data".into());
+        let app = server::App::new(airport_package::Package::from_env()?, data).await?;
+        server::router(app)
+    };
     println!(
         "Shadow Tower: http://{} · simulated, not for aviation",
         listener.local_addr()?
     );
-    axum::serve(listener, server::router(app)).await?;
+    axum::serve(listener, router).await?;
     Ok(())
 }

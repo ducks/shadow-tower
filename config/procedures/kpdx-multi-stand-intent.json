@@ -1,0 +1,83 @@
+{
+  "catalog": "kpdx-2612.json",
+  "flight_routes": {
+    "FLIGHT_C10": {
+      "departure": "D/LAVAA7/4/RW10L",
+      "approach": "F/R10LY/R/",
+      "departure_profile": {
+        "magnetic_variation_east_deg": 14.6,
+        "speed_mps": 100.0,
+        "assigned_altitude_m_msl": 1524.0,
+        "climb_rate_mps": 6.0,
+        "initial_climb_rate_mps": 8.0,
+        "handoff_distance_nm": 3.0,
+        "max_bank_deg": 25.0
+      }
+    },
+    "FLIGHT_C12": {
+      "departure": "D/LAVAA7/4/RW10L",
+      "approach": "F/R10LY/R/",
+      "departure_profile": {
+        "magnetic_variation_east_deg": 14.6,
+        "speed_mps": 100.0,
+        "assigned_altitude_m_msl": 1524.0,
+        "climb_rate_mps": 6.0,
+        "initial_climb_rate_mps": 8.0,
+        "handoff_distance_nm": 3.0,
+        "max_bank_deg": 25.0
+      }
+    },
+    "FLIGHT_C14": {
+      "departure": "D/LAVAA7/4/RW10L",
+      "approach": "F/R10LY/R/",
+      "departure_profile": {
+        "magnetic_variation_east_deg": 14.6,
+        "speed_mps": 100.0,
+        "assigned_altitude_m_msl": 1524.0,
+        "climb_rate_mps": 6.0,
+        "initial_climb_rate_mps": 8.0,
+        "handoff_distance_nm": 3.0,
+        "max_bank_deg": 25.0
+      }
+    },
+    "FLIGHT_C16": {
+      "departure": "D/LAVAA7/4/RW10L",
+      "approach": "F/R10LY/R/",
+      "departure_profile": {
+        "magnetic_variation_east_deg": 14.6,
+        "speed_mps": 100.0,
+        "assigned_altitude_m_msl": 1524.0,
+        "climb_rate_mps": 6.0,
+        "initial_climb_rate_mps": 8.0,
+        "handoff_distance_nm": 3.0,
+        "max_bank_deg": 25.0
+      }
+    },
+    "FLIGHT_C18": {
+      "departure": "D/LAVAA7/4/RW10L",
+      "approach": "F/R10LY/R/",
+      "departure_profile": {
+        "magnetic_variation_east_deg": 14.6,
+        "speed_mps": 100.0,
+        "assigned_altitude_m_msl": 1524.0,
+        "climb_rate_mps": 6.0,
+        "initial_climb_rate_mps": 8.0,
+        "handoff_distance_nm": 3.0,
+        "max_bank_deg": 25.0
+      }
+    },
+    "FLIGHT_C20": {
+      "departure": "D/LAVAA7/4/RW10L",
+      "approach": "F/R10LY/R/",
+      "departure_profile": {
+        "magnetic_variation_east_deg": 14.6,
+        "speed_mps": 100.0,
+        "assigned_altitude_m_msl": 1524.0,
+        "climb_rate_mps": 6.0,
+        "initial_climb_rate_mps": 8.0,
+        "handoff_distance_nm": 3.0,
+        "max_bank_deg": 25.0
+      }
+    }
+  }
+}

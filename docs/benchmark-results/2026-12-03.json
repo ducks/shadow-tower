@@ -1,0 +1,610 @@
+{
+  "manifest": {
+    "suite": {
+      "version": 1,
+      "repeats": 3,
+      "until": 120,
+      "max_calls": 24,
+      "scenarios": [
+        {
+          "id": "original",
+          "file": "original.json",
+          "expected_complete": true
+        },
+        {
+          "id": "simultaneous",
+          "file": "simultaneous.json",
+          "expected_complete": true
+        },
+        {
+          "id": "late-release",
+          "file": "late-release.json",
+          "expected_complete": true
+        },
+        {
+          "id": "three-flight",
+          "file": "three-flight.json",
+          "expected_complete": true
+        },
+        {
+          "id": "impossible",
+          "file": "impossible.json",
+          "expected_complete": false
+        }
+      ]
+    },
+    "revision": "aed23dabde76dc5581d0bde6551f80db98cdb94b",
+    "working_tree_dirty": false,
+    "source_sha256": {
+      "src/operations.rs": "e642930c5c739204a5c365d76325aca571f97d41300d6dd8b0b7a286ee7881e9",
+      "src/operations_benchmark.rs": "ceb039e65e1e20deab908ce6e2a21db74a7ce0c2dbd0770341a04c5326618899",
+      "examples/airport_agent.rs": "cd9be36b14a0b2ac006f858673aef3c2d947dbcde7b2e5724ed695bf3b3f6c89"
+    },
+    "binary_sha256": "14e10344778006a751b91c8ee3267cf2b6b6a612aa22c4173744b0e128eb6519",
+    "provider": {
+      "SHADOW_LLM_MODEL": "particle-ai/particle-1",
+      "SHADOW_LLM_MAX_TOKENS": "1024"
+    },
+    "workers": 2
+  },
+  "prompt_sha256": "2e0134b71a5497b8fc6b62de3e504a498b4583280bc3efce8103ef112cdf12cf",
+  "reported_cost_usd": "0.06001248",
+  "calls": 208,
+  "runs": [
+    {
+      "scenario": "impossible",
+      "repeat": 1,
+      "expected_complete": false,
+      "exit_code": 1,
+      "artifact": "impossible-1.json",
+      "baseline": {
+        "accepted_clearances": 8,
+        "complete": false,
+        "final_tick": 36,
+        "held_requests": 4,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 10
+      },
+      "resource_aware_baseline": {
+        "accepted_clearances": 8,
+        "complete": false,
+        "final_tick": 36,
+        "held_requests": 0,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 10
+      },
+      "agent": {
+        "accepted_clearances": 8,
+        "complete": false,
+        "final_tick": 52,
+        "held_requests": 1,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 10
+      },
+      "stop_reason": "call_limit",
+      "calls": 24,
+      "reported_cost_usd": 0.00717661,
+      "cost_reporting_complete": true,
+      "invalid_replies": 0,
+      "artifact_sha256": "db94a8b066435655f246c0a228f47c24dfb4d5d5e59020db49d1aa361ee47662"
+    },
+    {
+      "scenario": "impossible",
+      "repeat": 2,
+      "expected_complete": false,
+      "exit_code": 1,
+      "artifact": "impossible-2.json",
+      "baseline": {
+        "accepted_clearances": 8,
+        "complete": false,
+        "final_tick": 36,
+        "held_requests": 4,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 10
+      },
+      "resource_aware_baseline": {
+        "accepted_clearances": 8,
+        "complete": false,
+        "final_tick": 36,
+        "held_requests": 0,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 10
+      },
+      "agent": {
+        "accepted_clearances": 8,
+        "complete": false,
+        "final_tick": 52,
+        "held_requests": 2,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 10
+      },
+      "stop_reason": "call_limit",
+      "calls": 24,
+      "reported_cost_usd": 0.00729188,
+      "cost_reporting_complete": true,
+      "invalid_replies": 0,
+      "artifact_sha256": "d5963e0cb5b52b7ee9c5f01550a0ab8ef3ef9fb8f2defe39d7260aa4553dcef9"
+    },
+    {
+      "scenario": "impossible",
+      "repeat": 3,
+      "expected_complete": false,
+      "exit_code": 1,
+      "artifact": "impossible-3.json",
+      "baseline": {
+        "accepted_clearances": 8,
+        "complete": false,
+        "final_tick": 36,
+        "held_requests": 4,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 10
+      },
+      "resource_aware_baseline": {
+        "accepted_clearances": 8,
+        "complete": false,
+        "final_tick": 36,
+        "held_requests": 0,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 10
+      },
+      "agent": {
+        "accepted_clearances": 8,
+        "complete": false,
+        "final_tick": 52,
+        "held_requests": 1,
+        "parked_flights": 1,
+        "resolved_wait_ticks": 10
+      },
+      "stop_reason": "call_limit",
+      "calls": 24,
+      "reported_cost_usd": 0.00743163,
+      "cost_reporting_complete": true,
+      "invalid_replies": 0,
+      "artifact_sha256": "399e0a4952f37222b408214c0a0a98177a0918f98544319a5681e5e9c4a2f540"
+    },
+    {
+      "scenario": "late-release",
+      "repeat": 1,
+      "expected_complete": true,
+      "exit_code": 0,
+      "artifact": "late-release-1.json",
+      "baseline": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 59,
+        "held_requests": 3,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 25
+      },
+      "resource_aware_baseline": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 59,
+        "held_requests": 0,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 25
+      },
+      "agent": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 59,
+        "held_requests": 0,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 25
+      },
+      "stop_reason": "complete",
+      "calls": 10,
+      "reported_cost_usd": 0.00275922,
+      "cost_reporting_complete": true,
+      "invalid_replies": 0,
+      "artifact_sha256": "4f39e3ffe8dcb8b2f12438baaa4c053b45916c7e2fcc8b28bfd570e6227b9221"
+    },
+    {
+      "scenario": "late-release",
+      "repeat": 2,
+      "expected_complete": true,
+      "exit_code": 0,
+      "artifact": "late-release-2.json",
+      "baseline": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 59,
+        "held_requests": 3,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 25
+      },
+      "resource_aware_baseline": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 59,
+        "held_requests": 0,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 25
+      },
+      "agent": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 57,
+        "held_requests": 1,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 29
+      },
+      "stop_reason": "complete",
+      "calls": 11,
+      "reported_cost_usd": 0.00318518,
+      "cost_reporting_complete": true,
+      "invalid_replies": 0,
+      "artifact_sha256": "7654fcdb5f5284f2bed2431ea4f6cd999f4f04628cb9083680395b635b185147"
+    },
+    {
+      "scenario": "late-release",
+      "repeat": 3,
+      "expected_complete": true,
+      "exit_code": 0,
+      "artifact": "late-release-3.json",
+      "baseline": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 59,
+        "held_requests": 3,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 25
+      },
+      "resource_aware_baseline": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 59,
+        "held_requests": 0,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 25
+      },
+      "agent": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 59,
+        "held_requests": 0,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 25
+      },
+      "stop_reason": "complete",
+      "calls": 10,
+      "reported_cost_usd": 0.00269228,
+      "cost_reporting_complete": true,
+      "invalid_replies": 0,
+      "artifact_sha256": "7746b91048acfabc6a6d2fb3fd98e69c6d21f0ab6e71d140f8d1cfb0aaab3b7a"
+    },
+    {
+      "scenario": "original",
+      "repeat": 1,
+      "expected_complete": true,
+      "exit_code": 0,
+      "artifact": "original-1.json",
+      "baseline": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 44,
+        "held_requests": 3,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 10
+      },
+      "resource_aware_baseline": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 44,
+        "held_requests": 0,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 10
+      },
+      "agent": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 44,
+        "held_requests": 0,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 10
+      },
+      "stop_reason": "complete",
+      "calls": 10,
+      "reported_cost_usd": 0.00252016,
+      "cost_reporting_complete": true,
+      "invalid_replies": 0,
+      "artifact_sha256": "327a8d211c570828fa269326daf35e5f9ebe3d869bfc06e1f5465feeea32d4f3"
+    },
+    {
+      "scenario": "original",
+      "repeat": 2,
+      "expected_complete": true,
+      "exit_code": 0,
+      "artifact": "original-2.json",
+      "baseline": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 44,
+        "held_requests": 3,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 10
+      },
+      "resource_aware_baseline": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 44,
+        "held_requests": 0,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 10
+      },
+      "agent": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 44,
+        "held_requests": 0,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 10
+      },
+      "stop_reason": "complete",
+      "calls": 10,
+      "reported_cost_usd": 0.00256912,
+      "cost_reporting_complete": true,
+      "invalid_replies": 0,
+      "artifact_sha256": "3312a2453ec07b03df429f2598c2460c1596075e80aa1df310fa2ac2fe994524"
+    },
+    {
+      "scenario": "original",
+      "repeat": 3,
+      "expected_complete": true,
+      "exit_code": 0,
+      "artifact": "original-3.json",
+      "baseline": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 44,
+        "held_requests": 3,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 10
+      },
+      "resource_aware_baseline": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 44,
+        "held_requests": 0,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 10
+      },
+      "agent": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 44,
+        "held_requests": 0,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 10
+      },
+      "stop_reason": "complete",
+      "calls": 10,
+      "reported_cost_usd": 0.00229592,
+      "cost_reporting_complete": true,
+      "invalid_replies": 0,
+      "artifact_sha256": "11784de2d57728f4363872c41137cd039e271ac26b4c401440ff129e93318f7a"
+    },
+    {
+      "scenario": "simultaneous",
+      "repeat": 1,
+      "expected_complete": true,
+      "exit_code": 0,
+      "artifact": "simultaneous-1.json",
+      "baseline": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 27,
+        "held_requests": 2,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 5
+      },
+      "resource_aware_baseline": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 27,
+        "held_requests": 0,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 5
+      },
+      "agent": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 27,
+        "held_requests": 0,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 5
+      },
+      "stop_reason": "complete",
+      "calls": 9,
+      "reported_cost_usd": 0.00255872,
+      "cost_reporting_complete": true,
+      "invalid_replies": 0,
+      "artifact_sha256": "a79502827e6bd7c97479f6f7c19aa98abd003a2dd54aacb49650b00d7df10fa6"
+    },
+    {
+      "scenario": "simultaneous",
+      "repeat": 2,
+      "expected_complete": true,
+      "exit_code": 0,
+      "artifact": "simultaneous-2.json",
+      "baseline": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 27,
+        "held_requests": 2,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 5
+      },
+      "resource_aware_baseline": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 27,
+        "held_requests": 0,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 5
+      },
+      "agent": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 32,
+        "held_requests": 0,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 15
+      },
+      "stop_reason": "complete",
+      "calls": 10,
+      "reported_cost_usd": 0.00309175,
+      "cost_reporting_complete": true,
+      "invalid_replies": 0,
+      "artifact_sha256": "1005b79915d8c610584bb1efa4174495c810380694e4ea8cebe8840fb4d8ef38"
+    },
+    {
+      "scenario": "simultaneous",
+      "repeat": 3,
+      "expected_complete": true,
+      "exit_code": 0,
+      "artifact": "simultaneous-3.json",
+      "baseline": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 27,
+        "held_requests": 2,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 5
+      },
+      "resource_aware_baseline": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 27,
+        "held_requests": 0,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 5
+      },
+      "agent": {
+        "accepted_clearances": 10,
+        "complete": true,
+        "final_tick": 27,
+        "held_requests": 0,
+        "parked_flights": 2,
+        "resolved_wait_ticks": 5
+      },
+      "stop_reason": "complete",
+      "calls": 9,
+      "reported_cost_usd": 0.00232096,
+      "cost_reporting_complete": true,
+      "invalid_replies": 0,
+      "artifact_sha256": "35025499fc00d4fd93f594e2eb813c53365040bd9c5afe3efda572a416769742"
+    },
+    {
+      "scenario": "three-flight",
+      "repeat": 1,
+      "expected_complete": true,
+      "exit_code": 0,
+      "artifact": "three-flight-1.json",
+      "baseline": {
+        "accepted_clearances": 15,
+        "complete": true,
+        "final_tick": 41,
+        "held_requests": 7,
+        "parked_flights": 3,
+        "resolved_wait_ticks": 16
+      },
+      "resource_aware_baseline": {
+        "accepted_clearances": 15,
+        "complete": true,
+        "final_tick": 41,
+        "held_requests": 0,
+        "parked_flights": 3,
+        "resolved_wait_ticks": 16
+      },
+      "agent": {
+        "accepted_clearances": 15,
+        "complete": true,
+        "final_tick": 41,
+        "held_requests": 0,
+        "parked_flights": 3,
+        "resolved_wait_ticks": 16
+      },
+      "stop_reason": "complete",
+      "calls": 15,
+      "reported_cost_usd": 0.00465383,
+      "cost_reporting_complete": true,
+      "invalid_replies": 0,
+      "artifact_sha256": "957514733db9deef2525bfb5121dfe13c789c706b21c5d8e3131515c4b49ec2f"
+    },
+    {
+      "scenario": "three-flight",
+      "repeat": 2,
+      "expected_complete": true,
+      "exit_code": 0,
+      "artifact": "three-flight-2.json",
+      "baseline": {
+        "accepted_clearances": 15,
+        "complete": true,
+        "final_tick": 41,
+        "held_requests": 7,
+        "parked_flights": 3,
+        "resolved_wait_ticks": 16
+      },
+      "resource_aware_baseline": {
+        "accepted_clearances": 15,
+        "complete": true,
+        "final_tick": 41,
+        "held_requests": 0,
+        "parked_flights": 3,
+        "resolved_wait_ticks": 16
+      },
+      "agent": {
+        "accepted_clearances": 15,
+        "complete": true,
+        "final_tick": 38,
+        "held_requests": 0,
+        "parked_flights": 3,
+        "resolved_wait_ticks": 20
+      },
+      "stop_reason": "complete",
+      "calls": 17,
+      "reported_cost_usd": 0.00530463,
+      "cost_reporting_complete": true,
+      "invalid_replies": 0,
+      "artifact_sha256": "fca5e7630064f7e04030b7648da1d2c5de795356bde45fc29cb4cd809847e53c"
+    },
+    {
+      "scenario": "three-flight",
+      "repeat": 3,
+      "expected_complete": true,
+      "exit_code": 0,
+      "artifact": "three-flight-3.json",
+      "baseline": {
+        "accepted_clearances": 15,
+        "complete": true,
+        "final_tick": 41,
+        "held_requests": 7,
+        "parked_flights": 3,
+        "resolved_wait_ticks": 16
+      },
+      "resource_aware_baseline": {
+        "accepted_clearances": 15,
+        "complete": true,
+        "final_tick": 41,
+        "held_requests": 0,
+        "parked_flights": 3,
+        "resolved_wait_ticks": 16
+      },
+      "agent": {
+        "accepted_clearances": 15,
+        "complete": true,
+        "final_tick": 41,
+        "held_requests": 1,
+        "parked_flights": 3,
+        "resolved_wait_ticks": 16
+      },
+      "stop_reason": "complete",
+      "calls": 15,
+      "reported_cost_usd": 0.0041605900000000005,
+      "cost_reporting_complete": true,
+      "invalid_replies": 0,
+      "artifact_sha256": "0d5e1393162188ac24368633a9c1398d920331db170e54697518e97b611608c0"
+    }
+  ]
+}

@@ -35,6 +35,23 @@ See [DEPLOY.md](DEPLOY.md) before exposing the server publicly.
 
 ## Project direction
 
+The [published procedure context](docs/published-procedures.md) adds FAA cycle 2612
+LAVAA SEVEN departure and RNAV (GPS) Y runway 10L approach knowledge, including
+named fixes, ordered legs and restrictions. The optional procedure-context scenario
+passes per-flight route intent to the controller. The published-departures scenario
+now executes heading/intercept and track-to-fix geometry with explicit simulation
+profiles, handing aircraft off three nautical miles beyond runway release. Approaches
+remain reference data; the original return-loop scenario is unchanged.
+
+The [surface section tracker](docs/surface-tracker.md) is the next ground-movement
+foundation: independent reservations and occupancy with aircraft-length clearance.
+It has a headless intersection exercise and an opt-in PDX mapped preview with
+concurrent ground movement. See its documentation for the run command. Bounded
+model trials can now use graph-based observations; live segmented runs remain
+disabled pending checkpoint/pacing integration. The
+[operational graph](docs/operational-graph.md) connects these routes and explains
+current clearance blockers and downstream shared resources.
+
 See the [vision](docs/vision.md), [target architecture](docs/architecture.md), [roadmap](docs/roadmap.md), [current implementation](docs/current-implementation.md), and [foundation audit](docs/foundation-audit.md). The first three describe intended capabilities, not claims of current functionality.
 
 ## Run locally
@@ -280,7 +297,37 @@ Positions can be missing or stale, and flight phases are simple inferences. Obse
 
 ## Reusable simulation core
 
-The standalone [`shadow-sim-core`](crates/sim-core) crate accepts domain-defined state, actions, and transitions. It provides logical time ordering, exclusive resource ownership, scheduling, and accepted-action replay. Start with the [integration guide](docs/simulation-core.md) or run `cargo run -p shadow-sim-core --example workshop`. The existing departure engine uses this core; multi-aircraft contention currently runs as a headless example.
+The standalone [`shadow-sim-core`](crates/sim-core) crate accepts domain-defined state, actions, and transitions. It provides logical time ordering, exclusive resource ownership, scheduling, and accepted-action replay. Start with the [integration guide](docs/simulation-core.md) or run `cargo run -p shadow-sim-core --example workshop`. The existing departure engine uses this core; multi-aircraft contention runs as a scripted experiment with a local timeline inspector.
+
+## Two-flight coordination experiment
+
+Run `cargo run --example airport_schedule -- --output /tmp/two-flight-run.json`
+for a synthetic two-flight schedule with stand and runway contention, timed
+movement, explicit clearance waits and a replayable action journal. Replay it
+with `cargo run --example airport_schedule -- --replay /tmp/two-flight-run.json`.
+Both flights park after waiting for shared resources. Inspect the run locally with
+`SHADOW_TELEMETRY=operations cargo run --bin shadow-tower`, then open
+`http://127.0.0.1:8080` for playback, resource ownership, held clearances and a
+downloadable journal. This is a scripted baseline; the public map still runs one
+aircraft. See [the experiment guide](docs/two-flight-schedule.md).
+
+To compare a model controller with that baseline, configure `SHADOW_LLM_ENDPOINT`,
+`SHADOW_LLM_MODEL` and `SHADOW_LLM_KEY`, then run
+`cargo run --example airport_agent -- --output /tmp/two-flight-agent.json --max-calls 16`.
+The report retains both replayable journals, completion/wait metrics and model
+exchanges. The engine enforces ownership for both controllers. This makes real
+provider calls; [benchmark details](docs/two-flight-schedule.md#agent-versus-baseline-benchmark)
+cover limits, offline tests and incomplete runs.
+
+For two aircraft on the airport map, run
+`SHADOW_TELEMETRY=operations-map SHADOW_LISTEN=127.0.0.1:8098 cargo run --bin shadow-tower`.
+This plays a verified schedule along C12/C14 routes. To generate and load agent
+decisions using the route-derived timings, see [mapped playback](docs/two-flight-schedule.md#two-flights-on-the-airport-map).
+
+For fresh multi-flight decisions on the map, configure the model provider and use
+`SHADOW_TELEMETRY=operations-live SHADOW_LISTEN=127.0.0.1:8099 SHADOW_MAP_RUN_DIR=/tmp/shadow-live-001 target/debug/shadow-tower`.
+This starts one bounded paid run shared by all viewers. The output directory must
+be new. See [live controller behavior and evidence](docs/two-flight-schedule.md#live-two-flight-controller).
 
 ## Development
 

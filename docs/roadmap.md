@@ -180,3 +180,41 @@ A milestone is done when its acceptance criteria are met, critical behavior has 
 Keep airport queries and routing separate from model dialogue. Shared inspection
 and route-validation functions can serve the app first and an MCP interface later.
 A model selects or requests actions; simulation code validates and applies them.
+
+### Progress after the public launch — 2026-12-01
+
+The complete single-flight PDX round trip is now deployed with hourly Particle-1
+decisions and replay between flights. The next increment has a headless
+[two-flight baseline](two-flight-schedule.md): synthetic stands, timed lifecycle
+stages, runway/surface ownership, explicit waits and reproducible decision replay.
+Both flights finish; tests also retain blocked schedules as incomplete. A local
+read-only timeline inspector now exposes phase changes, ownership, held decisions
+and journal export through `SHADOW_TELEMETRY=operations`. The live
+multi-flight world, second-stand geometry, map and scoped model integration remain
+the next work. This does not complete the broader M2 acceptance criteria.
+
+The headless baseline now also has a bounded agent benchmark. A first Particle-1
+run matched its completion tick and resolved waiting, avoided blocked requests,
+and replayed exactly. Next work is broader contention scenarios and integration
+with aircraft movement on the airport map; this one fixture is not a general
+scheduling evaluation.
+
+A five-scenario, three-repeat Particle suite now compares against a resource-aware
+scripted baseline. All twelve feasible runs completed, while all three impossible
+runs stayed incomplete. Two runs finished sooner with more total waiting, nine
+tied, and one finished later. See [recorded results](live-model-tests.md#repeated-scenarios-and-stronger-baseline--2026-12-03).
+These results motivate explicit completion-versus-waiting objectives and a bounded
+way to classify unresolved schedules before broader scenarios or map integration.
+
+A local mapped playback path now joins those schedules to per-flight route
+progress on the existing airport canvas, including a source-pinned C14 proposal.
+The map accepts verified journals with geometry-derived timings and displays
+resource blockers. This is recorded playback; live multi-flight agent jobs,
+airborne holding patterns, segment-level ground occupancy and public deployment
+remain separate increments.
+
+Local `operations-live` now runs one bounded agent schedule against mapped
+movement, with a server-owned clock and checkpoint-before-publication. Its first
+Particle run parked both aircraft and matched the resource-aware baseline. The
+public deployment is unchanged; physical holding patterns, segment occupancy,
+separation and broader strategy evaluation remain future work.

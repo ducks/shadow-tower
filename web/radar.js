@@ -50,6 +50,17 @@
     ctx.restore();
   }
   function drawCircuit(w,h) {
+    const departures=[...(lastSnapshot?.departure_routes || []), ...(lastSnapshot?.arrival_routes || [])];
+    if(showCircuit && departures.length){
+      ctx.save();ctx.strokeStyle='#8edbc9';ctx.fillStyle='#b9eadb';ctx.lineWidth=2;ctx.setLineDash([7,5]);ctx.font='11px monospace';
+      const drawn=new Set();
+      for(const route of departures){
+        const key=JSON.stringify(route.points);if(drawn.has(key))continue;drawn.add(key);
+        ctx.beginPath();route.points.forEach((p,i)=>{const xy=project(p.latitude_deg,p.longitude_deg,w,h);i?ctx.lineTo(...xy):ctx.moveTo(...xy);});ctx.stroke();
+        const last=route.label_at_start?route.points[0]:route.points.at(-1),xy=project(last.latitude_deg,last.longitude_deg,w,h);ctx.fillRect(xy[0]-3,xy[1]-3,6,6);ctx.fillText(route.label || `${route.handoff_nm} NM HANDOFF`,xy[0]+9,xy[1]-9);
+      }
+      ctx.restore();return;
+    }
     const route=lastSnapshot?.flight_plan?.airborne_route;if(!showCircuit || !route)return;
     ctx.save();ctx.strokeStyle='#a9b9ff';ctx.fillStyle='#c1ceff';ctx.lineWidth=2;ctx.setLineDash([7,5]);ctx.beginPath();
     const points=route.waypoints,markers=points.map(p=>({...p}));ctx.moveTo(...project(points[0].latitude_deg,points[0].longitude_deg,w,h));
@@ -104,12 +115,32 @@
     ctx.fillStyle='#91aa96';ctx.font='10px monospace';ctx.fillText(distance<1?`${Math.round(distance*1000)} m`:`${Number(distance.toPrecision(3))} km`,24,h-58);
     ctx.fillText('N ↑',w-50,48);
     if(viewRadius>8 || !drawPavement(w,h))airport.runways.forEach(r=>{let a=project(r.a_lat,r.a_lon,w,h),b=project(r.b_lat,r.b_lon,w,h);ctx.strokeStyle='#d7aa72';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();ctx.lineWidth=1;});
+    if(lastSnapshot?.segmented_surface && viewRadius < 3) {
+      ctx.save();
+      for(const cell of lastSnapshot.surface_cells || []) {
+        const [south,west,north,east]=cell.bounds;
+        const a=project(north,west,w,h),b=project(south,east,w,h);
+        ctx.fillStyle=selected===cell.owner?'rgba(227,187,135,.22)':'rgba(110,202,221,.16)';
+        ctx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
+      }
+      ctx.restore();
+    }
     drawTaxiTrace(w,h);
     drawCircuit(w,h);
-    current.forEach(a=>{const o=a.observation, target=project(o.latitude,o.longitude,w,h), old=positions.get(o.icao24)||target; const p=[old[0]+(target[0]-old[0])*.035,old[1]+(target[1]-old[1])*.035];positions.set(o.icao24,p);
+    const aircraftLabels=[];
+    current.forEach(a=>{const o=a.observation, target=project(o.latitude,o.longitude,w,h), old=positions.get(o.icao24)||target; const p=(lastSnapshot?.map_playback||lastSnapshot?.map_live)?target:[old[0]+(target[0]-old[0])*.035,old[1]+(target[1]-old[1])*.035];positions.set(o.icao24,p);
       ctx.strokeStyle='#355a3b';ctx.beginPath();a.trail.forEach(([lat,lon],i)=>{const q=project(lat,lon,w,h);i?ctx.lineTo(...q):ctx.moveTo(...q)});ctx.lineTo(...p);ctx.stroke();
       ctx.save();ctx.translate(...p);ctx.rotate((o.heading_deg ?? 0)*Math.PI/180);ctx.fillStyle=selected===o.icao24?'#e3bb87':'#b5ffb0';ctx.beginPath();if(o.heading_deg==null){ctx.arc(0,0,3,0,Math.PI*2)}else{ctx.moveTo(0,-7);ctx.lineTo(5,5);ctx.lineTo(0,3);ctx.lineTo(-5,5);ctx.closePath()}ctx.fill();ctx.restore();
-      ctx.fillStyle='#c0edb9';ctx.font='10px monospace';ctx.fillText(o.callsign,p[0]+10,p[1]-3);ctx.fillStyle='#779c79';ctx.fillText(o.altitude_m == null ? 'ALT —' : `${Math.round(o.altitude_m*3.28084)} FT`,p[0]+10,p[1]+10);
+      ctx.font='10px monospace';const labelWidth=Math.max(65,ctx.measureText(o.callsign).width)+8;
+      let labelY=p[1]-3;const labelX=p[0]+10;
+      for(let i=0;i<current.length;i++){
+        if(!aircraftLabels.some(b=>labelX<b.x+b.w&&labelX+labelWidth>b.x&&labelY-11<b.y+28&&labelY+15>b.y))break;
+        labelY+=30;
+      }
+      aircraftLabels.push({x:labelX,y:labelY-11,w:labelWidth});
+      if(labelY!==p[1]-3){ctx.strokeStyle='#779c79';ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(labelX,labelY);ctx.stroke();}
+      ctx.fillStyle='#101e19dd';ctx.fillRect(labelX-2,labelY-11,labelWidth,28);
+      ctx.fillStyle='#c0edb9';ctx.fillText(o.callsign,labelX,labelY);ctx.fillStyle='#779c79';ctx.fillText(o.altitude_m == null ? 'ALT —' : `${Math.round(o.altitude_m*3.28084)} FT`,labelX,labelY+13);
     });
   }
   function updateCamera() {
@@ -124,7 +155,7 @@
   function zoomCenter(factor) { if(!camera)return;const r=dimensions();camera.zoom(factor,r.width/2,r.height/2,r.width,r.height);updateCamera(); }
   function circuitVisibility(visible){showCircuit=visible;document.querySelector('#map-circuit').setAttribute('aria-pressed',String(visible));document.querySelector('#circuit-note').hidden=!visible;}
   document.querySelector('#map-fit').addEventListener('click',()=>{circuitVisibility(false);fitAirport();});
-  document.querySelector('#map-circuit').addEventListener('click',()=>{const route=lastSnapshot?.flight_plan?.airborne_route;if(!route || !camera)return;circuitVisibility(!showCircuit);if(showCircuit){camera.fit(route.waypoints.map(p=>[p.latitude_deg,p.longitude_deg]).concat(airport.runways.flatMap(r=>[[r.a_lat,r.a_lon],[r.b_lat,r.b_lon]])));updateCamera();}else fitAirport();});
+  document.querySelector('#map-circuit').addEventListener('click',()=>{const route=lastSnapshot?.flight_plan?.airborne_route,departures=[...(lastSnapshot?.departure_routes || []), ...(lastSnapshot?.arrival_routes || [])];if((!route && !departures.length) || !camera)return;circuitVisibility(!showCircuit);if(showCircuit){const points=departures.length?departures.flatMap(r=>r.points):route.waypoints;camera.fit(points.map(p=>[p.latitude_deg,p.longitude_deg]).concat(airport.runways.flatMap(r=>[[r.a_lat,r.a_lon],[r.b_lat,r.b_lon]])));updateCamera();}else fitAirport();});
   document.querySelector('#map-in').addEventListener('click',()=>zoomCenter(0.7));
   document.querySelector('#map-out').addEventListener('click',()=>zoomCenter(1/0.7));
   canvas.addEventListener('wheel',e=>{
@@ -167,7 +198,7 @@
   function playNext() { if(!unlocked || !simPlaying || playing || !queue.length)return; const item=queue.shift(); playing=true; activeId=item.id; document.querySelectorAll('.message').forEach(n=>n.classList.toggle('active',n.dataset.id===item.id)); audio.src=item.url; audio.play().catch(()=>{playing=false; unlocked=false;audioToggle.setAttribute('aria-pressed','false');audioToggle.textContent='◖ ENABLE AUDIO';text('#radio-status','Audio needs another click');}); }
   audio.onended=audio.onerror=()=>{playing=false;activeId=null;document.querySelectorAll('.message').forEach(n=>n.classList.remove('active'));playNext();};
   audioToggle.addEventListener('click',()=>{unlocked=!unlocked;audioToggle.setAttribute('aria-pressed',String(unlocked));audioToggle.textContent=unlocked?'◖ MUTE AUDIO':'◖ ENABLE AUDIO';if(unlocked){playNext();}else{audio.pause();queue=[];playing=false;activeId=null;document.querySelectorAll('.message').forEach(n=>n.classList.remove('active'));}});
-  function showDetail(a){const el=document.querySelector('#selected-aircraft');el.replaceChildren();const label=document.createElement('span'), name=document.createElement('strong'), metrics=document.createElement('div');label.className='label';label.textContent='AIRCRAFT DETAIL / INFERRED';name.textContent=a.observation.callsign;metrics.className='metrics';[a.observation.altitude_m == null ? 'ALT —' : `${Math.round(a.observation.altitude_m*3.28084)} FT`,a.observation.heading_deg == null ? 'HEADING —' : `${Math.round(a.observation.heading_deg)}° TRUE`,a.observation.velocity_ms == null ? 'SPEED —' : `${Math.round(a.observation.velocity_ms*1.94384)} KT`,a.inferred_phase.toUpperCase(),...(lastSnapshot?.flight_id===a.flight_id && lastSnapshot?.trajectory?.kind==='openap' ? [`${lastSnapshot.trajectory.requested_aircraft.toUpperCase()} / OPENAP`] : lastSnapshot?.flight_id===a.flight_id && lastSnapshot?.trajectory?.kind==='scripted' ? ['SCRIPTED TRAJECTORY'] : []),...(a.assigned_heading_deg != null ? [`ASSIGNED ${a.assigned_heading_deg}° TRUE`] : []),...(a.assigned_altitude_ft != null ? [`ASSIGNED ${a.assigned_altitude_ft} FT`] : [])].forEach(v=>{const s=document.createElement('span');s.textContent=v;metrics.append(s)});el.append(label,name,metrics);const plan=lastSnapshot?.flight_plan;if(plan && plan.flight_id===a.flight_id){const summary=document.createElement('p');summary.className='hint micro';summary.textContent=`FLIGHT PLAN: ${plan.departure_airport} → ${plan.destination_airport} · ${plan.intent}. ${plan.departure_stand ? `Stand ${plan.departure_stand} · ` : ''}Planned runway ${plan.planned_departure_runway}. Scheduled release T + ${plan.scheduled_release_tick} ticks (${plan.seconds_per_tick}s/tick). ${plan.execution_scope} Plan is intent; movement requires clearance.`;el.append(summary);if(plan.airborne_route){const route=document.createElement('p');route.className='hint micro';route.textContent='FICTIONAL ROUTE PROPOSAL: '+plan.airborne_route.waypoints.map(p=>`${p.id} (${Math.round(p.altitude_m_msl*3.28084)} ft MSL)`).join(' → ');el.append(route);}}if(a.schedule_match){const match=document.createElement('p');match.className='hint micro';match.textContent=`${a.observation.source==='simulation'?'SIMULATED FLIGHT PLAN':'POSSIBLE SCHEDULE MATCH (CALLSIGN ONLY)'}: ${a.schedule_match.number} / ${a.schedule_match.direction} / ${a.schedule_match.other_airport||'airport unknown'}`;el.append(match);}}
+  function showDetail(a){const tracked=lastSnapshot?.traffic?.find(f=>f.flight_id===a.flight_id);const el=document.querySelector('#selected-aircraft');el.replaceChildren();const label=document.createElement('span'), name=document.createElement('strong'), metrics=document.createElement('div');label.className='label';label.textContent='AIRCRAFT DETAIL / INFERRED';name.textContent=a.observation.callsign;metrics.className='metrics';[a.observation.altitude_m == null ? 'ALT —' : `${Math.round(a.observation.altitude_m*3.28084)} FT`,a.observation.heading_deg == null ? 'HEADING —' : `${Math.round(a.observation.heading_deg)}° TRUE`,a.observation.velocity_ms == null ? 'SPEED —' : `${Math.round(a.observation.velocity_ms*1.94384)} KT`,a.inferred_phase.toUpperCase(),...(tracked?.origin_stand ? [`FROM ${tracked.origin_stand}`] : []),...(tracked?.arrival_profile ? [`TO ${tracked.destination_stand}`] : []),...(tracked?.bank_deg != null ? [`BANK ${Math.abs(tracked.bank_deg).toFixed(0)}°${tracked.bank_deg<0?' L':tracked.bank_deg>0?' R':''}`] : []),...(lastSnapshot?.flight_id===a.flight_id && lastSnapshot?.trajectory?.kind==='openap' ? [`${lastSnapshot.trajectory.requested_aircraft.toUpperCase()} / OPENAP`] : lastSnapshot?.flight_id===a.flight_id && lastSnapshot?.trajectory?.kind==='scripted' ? ['SCRIPTED TRAJECTORY'] : []),...(a.assigned_heading_deg != null ? [`ASSIGNED ${a.assigned_heading_deg}° TRUE`] : []),...(a.assigned_altitude_ft != null ? [`ASSIGNED ${a.assigned_altitude_ft} FT`] : [])].forEach(v=>{const s=document.createElement('span');s.textContent=v;metrics.append(s)});el.append(label,name,metrics);const plan=lastSnapshot?.flight_plan;if(plan && plan.flight_id===a.flight_id){const summary=document.createElement('p');summary.className='hint micro';summary.textContent=`FLIGHT PLAN: ${plan.departure_airport} → ${plan.destination_airport} · ${plan.intent}. ${plan.departure_stand ? `Stand ${plan.departure_stand} · ` : ''}Planned runway ${plan.planned_departure_runway}. Scheduled release T + ${plan.scheduled_release_tick} ticks (${plan.seconds_per_tick}s/tick). ${plan.execution_scope} Plan is intent; movement requires clearance.`;el.append(summary);if(plan.airborne_route){const route=document.createElement('p');route.className='hint micro';route.textContent='FICTIONAL ROUTE PROPOSAL: '+plan.airborne_route.waypoints.map(p=>`${p.id} (${Math.round(p.altitude_m_msl*3.28084)} ft MSL)`).join(' → ');el.append(route);}}if(a.schedule_match){const match=document.createElement('p');match.className='hint micro';match.textContent=`${a.observation.source==='simulation'?'SIMULATED FLIGHT PLAN':'POSSIBLE SCHEDULE MATCH (CALLSIGN ONLY)'}: ${a.schedule_match.number} / ${a.schedule_match.direction} / ${a.schedule_match.other_airport||'airport unknown'}`;el.append(match);}}
   function renderTraffic(){ traffic.replaceChildren(); const visible=current.filter(a=>trafficFilter==='all' || (trafficFilter==='arrival' && (['approach','possible arrival','awaiting landing clearance','final approach','touchdown','landing roll','landing complete','awaiting arrival taxi','exiting runway','taxiing to stand','parked'].includes(a.inferred_phase))) || (trafficFilter==='departure' && !['awaiting landing clearance','final approach','touchdown','landing roll','landing complete','awaiting arrival taxi','exiting runway','taxiing to stand','parked'].includes(a.inferred_phase) && (a.inferred_phase==='departure' || a.inferred_phase==='possible departure' || a.schedule_match?.direction==='departure'))); if(!visible.length){const empty=document.createElement('div');empty.className='traffic-empty';empty.textContent=trafficFilter==='all'?'No observations available.':'No flights currently inferred in this category.';traffic.append(empty);} visible.forEach(a=>{const row=document.createElement('div');row.className='aircraft-row';const altitude=a.observation.altitude_m==null?'—':`${Math.round(a.observation.altitude_m*3.28084)}′`;[a.observation.callsign+(a.observation.source==='opensky' && Date.now()/1000-a.observation.observed_at>60?' · STALE':''),a.inferred_phase.toUpperCase(),altitude].forEach(v=>{const s=document.createElement('span');s.textContent=v;row.append(s)});row.onclick=()=>{selected=a.observation.icao24;showDetail(a);if(lastSnapshot)renderMessages(lastSnapshot,false)};traffic.append(row)});}
   document.querySelectorAll('[data-traffic]').forEach(button=>button.addEventListener('click',()=>{trafficFilter=button.dataset.traffic;document.querySelectorAll('[data-traffic]').forEach(b=>{const selected=b===button;b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));});renderTraffic();}));
   function renderDepartureProgress(){
@@ -198,8 +229,10 @@
   document.querySelectorAll('[data-channel]').forEach(button=>button.addEventListener('click',()=>{channel=button.dataset.channel;document.querySelectorAll('[data-channel]').forEach(b=>{const active=b===button;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});audio.pause();queue=[];playing=false;activeId=null;if(lastSnapshot)renderMessages(lastSnapshot,false);}));
   function update(snapshot) {
     if(lastSnapshot?.flight_plan?.id!==snapshot.flight_plan?.id)circuitVisibility(false);
-    document.querySelector('#map-circuit').hidden=!snapshot.flight_plan?.airborne_route;
-    text('#circuit-note',snapshot.flight_plan?.arrival_taxi?'Fictional round trip · separate landing and arrival-taxi clearances.':snapshot.flight_plan?.landing_plan?'Fictional circuit and landing · approach requires a separate clearance.':snapshot.flight_plan?.circuit_enabled?'Fictional simulated circuit · pauses at return entry before approach.':'Fictional circuit proposal · dashed route is planned, not yet flown.');
+    const departures=[...(snapshot.departure_routes || []), ...(snapshot.arrival_routes || [])];
+    document.querySelector('#map-circuit').hidden=!snapshot.flight_plan?.airborne_route && !departures.length;
+    document.querySelector('#map-circuit').textContent=snapshot.arrival_routes?.length?'Flight routes':departures.length?'Departure routes':'Circuit';
+    text('#circuit-note',snapshot.arrival_routes?.length?'Published departures · synthetic inbound, circular hold and final approach. Airborne separation is not modeled.':departures.length?'Published departure path · dashed line ends at the local handoff boundary. Speed and climb use a simulation profile.':snapshot.flight_plan?.arrival_taxi?'Fictional round trip · separate landing and arrival-taxi clearances.':snapshot.flight_plan?.landing_plan?'Fictional circuit and landing · approach requires a separate clearance.':snapshot.flight_plan?.circuit_enabled?'Fictional simulated circuit · pauses at return entry before approach.':'Fictional circuit proposal · dashed route is planned, not yet flown.');
     if(lastMode!==snapshot.mode && snapshot.mode==='departure'){scheduleFilter='departure';document.querySelectorAll('[data-schedule]').forEach(b=>{const isSelected=b.dataset.schedule===scheduleFilter;b.classList.toggle('active',isSelected);b.setAttribute('aria-pressed',String(isSelected));});}
     if((lastMode && lastMode!==snapshot.mode) || (lastGeneration!==null && lastGeneration!==snapshot.generation)){seen.clear();queue=[];audio.pause();playing=false;activeId=null;positions.clear();} lastMode=snapshot.mode;lastGeneration=snapshot.generation;
     const openapButton=document.querySelector('[data-scenario="openap"]');if(openapButton){openapButton.disabled=!snapshot.openap_available;openapButton.title=snapshot.openap_available?'Start an OpenAP-backed departure':'Set SHADOW_OPENAP_DATA_DIR and restart the server to enable';}
@@ -207,28 +240,90 @@
     if(document.querySelector('#scenario-hint'))text('#scenario-hint',snapshot.openap_available?'Starting a scenario creates a fresh flight.':'OpenAP departure requires SHADOW_OPENAP_DATA_DIR; restart after configuring it.');
     const program=snapshot.broadcast_program, banner=document.querySelector('#broadcast-status');
     if(banner){
-      banner.hidden=!program;
+      banner.hidden=!program && !snapshot.map_playback && !snapshot.map_live;
+      if(snapshot.map_live){const live=snapshot.map_live;banner.textContent=`LIVE AGENT · ${live.model} · ${live.phase.replaceAll('_',' ')} · ${live.calls}/${live.max_calls} calls · Shared simulation; clock pauses for controller replies. Airborne waits pause in place.`;}
+      if(snapshot.map_playback){const config=snapshot.map_playback;banner.textContent=`${config.label} · ${config.step*1000/config.frame_ms}× playback · ${departures.length?'Configured flight paths; departures hand off at the local boundary.':'Illustrative C12/C14 routes; airborne waits pause in place.'} ${config.complete?`${config.flight_count || 2} flights complete.`:'Schedule incomplete.'}`;}
       if(program){
         const when=t=>new Date(t*1000).toLocaleString();
         const label=program.phase==='live'?'LIVE AI FLIGHT':program.phase==='replay'?`REPLAY · recorded ${when(program.recorded_at)}`:'WAITING FOR A FRESH AI FLIGHT';
         banner.textContent=`${snapshot.playing?'':'PAUSED · '}${label} · Next scheduled run: ${when(program.next_live_at)}${program.last_error?' · '+program.last_error:''}`;
       }
     }
+    const sectionNote=document.querySelector('#section-note');
+    if(sectionNote){sectionNote.hidden=!snapshot.segmented_surface;sectionNote.textContent='Section tracking active · Shaded cells show held ground footprints. Reservations can extend ahead; cells are conservative simulation areas.';}
     simPlaying=snapshot.playing; if(!simPlaying && playing) audio.pause(); else if(simPlaying && unlocked && playing && audio.paused) audio.play().catch(()=>{});
     lastSnapshot=snapshot;
     currentSchedule=snapshot.schedule || {flights:[],status:'Schedule not configured'};renderSchedule();
     const displaySeconds=snapshot.tick*(snapshot.flight_plan?.seconds_per_tick||1);
     current=snapshot.aircraft;const chosen=current.find(a=>a.observation.icao24===selected)||current[0];const history=document.querySelector('#flight-history');history.hidden=!(['simulation','departure'].includes(snapshot.mode) && chosen?.flight_id);if(!history.hidden)history.href='/flights/'+encodeURIComponent(chosen.flight_id)+'/events';
-     text('#mode',snapshot.mode==='replay_ai'?'RECORDED + AI':snapshot.mode.toUpperCase());text('#track-count',String(current.length).padStart(2,'0'));text('#clock',`T + ${String(Math.floor(displaySeconds/60)).padStart(2,'0')}:${String(displaySeconds%60).padStart(2,'0')}`);text('#radio-status',snapshot.status);
+     text('#mode',snapshot.mode==='operations_map'?`${snapshot.map_playback?.flight_count || snapshot.aircraft.length} FLIGHTS`:snapshot.mode==='replay_ai'?'RECORDED + AI':snapshot.mode.toUpperCase());text('#track-count',String(current.length).padStart(2,'0'));text('#clock',`T + ${String(Math.floor(displaySeconds/60)).padStart(2,'0')}:${String(displaySeconds%60).padStart(2,'0')}`);text('#radio-status',snapshot.status);
     lastSnapshot=snapshot;renderTraffic();
     if(document.querySelector('#runway-occupancy'))text('#runway-occupancy',snapshot.runway_occupancy||'OCCUPANCY NOT OBSERVED');
-    const source=snapshot.mode.startsWith('replay')?'Recorded positions and inferred phases; simulated radio has no effect on aircraft.':snapshot.mode==='live'?'Live OpenSky observations may be stale; phases are inferred. Schedule matches are tentative.':snapshot.mode==='simulation'?'Simulated flight: heading and altitude instructions affect movement.':snapshot.mode==='departure'?(snapshot.flight_plan?.landing_plan?'Simulated departure, circuit and landing: separate clearances release movement along an illustrative path.':snapshot.trajectory?.kind==='openap'?`Simulated ${snapshot.trajectory.requested_aircraft.toUpperCase()} departure: OpenAP climb, projected along the runway heading.`:'Simulated departure: takeoff follows an AI clearance and pilot readback; the path is scripted.'):'Synthetic positions; phases are simulated.';
+    const source=snapshot.map_live?'Live multi-flight controller decisions on illustrative airport routes. Shared ground surface; no physical separation model.':snapshot.mode==='operations_map'?(departures.length?'Published departure path with a simulation speed and climb profile. Ground sections are tracked; airborne separation is not modeled.':'Recorded multi-flight schedule on illustrative airport routes. Shared ground surface; no physical separation model.'):snapshot.mode.startsWith('replay')?'Recorded positions and inferred phases; simulated radio has no effect on aircraft.':snapshot.mode==='live'?'Live OpenSky observations may be stale; phases are inferred. Schedule matches are tentative.':snapshot.mode==='simulation'?'Simulated flight: heading and altitude instructions affect movement.':snapshot.mode==='departure'?(snapshot.flight_plan?.landing_plan?'Simulated departure, circuit and landing: separate clearances release movement along an illustrative path.':snapshot.trajectory?.kind==='openap'?`Simulated ${snapshot.trajectory.requested_aircraft.toUpperCase()} departure: OpenAP climb, projected along the runway heading.`:'Simulated departure: takeoff follows an AI clearance and pilot readback; the path is scripted.'):'Synthetic positions; phases are simulated.';
     text('#traffic-note',source);
     if(selected){const a=current.find(x=>x.observation.icao24===selected);if(a)showDetail(a);}
     lastSnapshot=snapshot;renderMessages(snapshot,true);
   }
-  fetch('/state').then(r=>r.json()).then(x=>{setAirport(x.airport);camera=new MapCamera(airport.latitude,airport.longitude);if(x.snapshot.mode==='departure')fitAirport();else updateCamera();update(x.snapshot);resize();draw();});
-  const events=new EventSource('/events');events.onopen=()=>text('#connection','CONNECTED');events.onerror=()=>text('#connection','RECONNECTING');events.onmessage=e=>{try{update(JSON.parse(e.data));}catch(err){console.error(err);}};
+  const pageUrl=new URL(window.location.href);
+  if(pageUrl.searchParams.has('tick')){pageUrl.searchParams.delete('tick');history.replaceState(null,'',pageUrl.pathname+pageUrl.search+pageUrl.hash);}
+  fetch('/state').then(r=>r.json()).then(x=>{
+    setAirport(x.airport);camera=new MapCamera(airport.latitude,airport.longitude);
+    if(['departure','operations_map'].includes(x.snapshot.mode))fitAirport();else updateCamera();
+    update(x.snapshot);resize();draw();
+    if(x.snapshot.map_playback) {
+      const config=x.snapshot.map_playback;let tick=x.snapshot.tick,paused=false,busy=false;
+      text('#connection','RECORDED SCHEDULE');
+      document.querySelector('.intro p').textContent=`${config.flight_count || x.snapshot.aircraft.length} aircraft share an airport. Watch their clearances release movement along configured ground and airborne routes.`;
+      document.querySelector('.sidebar h2').textContent='Clearance decisions';
+      document.querySelector('.sidebar .hint').textContent='Recorded engine decisions; no generated radio or audio.';
+      document.querySelector('#audio-toggle').hidden=true;
+      // Explicit capture mode lets the review script seek exact recorded frames.
+      if(new URLSearchParams(location.search).has('capture')) {
+        paused=true;
+        window.shadowMapCapture=async tick=>{
+          const response=await fetch(`/state?tick=${tick}`);
+          if(!response.ok)throw new Error('Capture frame unavailable');
+          const frame=await response.json();positions.clear();update(frame.snapshot);
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          return frame.snapshot.tick;
+        };
+      }
+      const departures=[...(x.snapshot.departure_routes || []), ...(x.snapshot.arrival_routes || [])];
+      const help=document.querySelector('#map-help');
+      const play=document.createElement('button');play.type='button';play.textContent='PAUSE';
+      play.onclick=()=>{paused=!paused;play.textContent=paused?'PLAY':'PAUSE';};
+      const restart=document.createElement('button');restart.type='button';restart.textContent='RESTART';
+      restart.onclick=()=>{if(busy)return;tick=config.start_tick;paused=false;play.textContent='PAUSE';positions.clear();};
+      const playback=document.createElement('span');playback.className='scope-actions';playback.append(play,restart);if(departures.length)playback.append(document.querySelector('#map-circuit'));help.append(playback);
+      const note=document.querySelector('#broadcast-status');note.hidden=false;
+      note.textContent=`${config.label} · ${config.step*1000/config.frame_ms}× playback · ${departures.length?'Configured flight paths; departures hand off at the local boundary.':'Illustrative C12/C14 routes; airborne waits pause in place.'} ${config.complete?`${config.flight_count || 2} flights complete.`:'Schedule incomplete.'}`;
+      setInterval(async()=>{
+        if(paused||busy)return;
+        busy=true;
+        try {
+          const response=await fetch(`/state?tick=${tick}`);if(!response.ok)throw new Error('Map playback unavailable');
+          const next=await response.json();update(next.snapshot);
+          if(tick>=config.end_tick){paused=true;play.textContent='PLAY';}
+          else tick=Math.min(config.end_tick,tick+config.step);
+        } catch(error){paused=true;play.textContent='PLAY';text('#connection',error.message);}
+        finally{busy=false;}
+      },config.frame_ms);
+    } else if(x.snapshot.map_live) {
+      text('#connection','LIVE AGENT');
+      document.querySelector('.intro p').textContent='Two aircraft share an airport. The controller is making decisions as this run unfolds.';
+      document.querySelector('.sidebar h2').textContent='Clearance decisions';
+      document.querySelector('.sidebar .hint').textContent='Live controller decisions validated by the simulation. No generated audio.';
+      document.querySelector('#audio-toggle').hidden=true;
+      let busy=false;
+      setInterval(async()=>{
+        if(busy)return;busy=true;
+        try{const r=await fetch('/state');if(!r.ok)throw new Error('Live map unavailable');const next=await r.json();update(next.snapshot);text('#connection','LIVE AGENT');}
+        catch(error){text('#connection',error.message);}finally{busy=false;}
+      },250);
+    } else {
+      const events=new EventSource('/events');events.onopen=()=>text('#connection','CONNECTED');events.onerror=()=>text('#connection','RECONNECTING');events.onmessage=e=>{try{update(JSON.parse(e.data));}catch(err){console.error(err);}};
+    }
+  }).catch(error=>text('#connection',error.message));
   window.addEventListener('resize',()=>{resize();positions.clear();});
   document.body.addEventListener('htmx:afterRequest',e=>{if(e.detail.successful)fetch('/state').then(r=>r.json()).then(x=>{setAirport(x.airport);update(x.snapshot);}).catch(console.error);});
   document.body.addEventListener('htmx:responseError',e=>{text('#radio-status',e.detail.xhr.responseText||'Session action failed');});
