@@ -137,4 +137,21 @@ cargo test --bin shadow-tower following_departures_queue
 node tests/mapped_taxi_following.cjs http://127.0.0.1:8109
 ```
 
-This mapped run is scripted; no new model run or public deployment is implied.
+The initial mapped run above is scripted. A subsequent bounded Particle trial
+used the same scenario and rules: 16 calls out of a 48-call cap, 1,024 maximum
+output tokens per call, and a 6,000-second horizon. All six flights departed at
+tick 889 with 18 accepted clearances and zero rejected requests. The accepted
+clearance timings exactly matched the resource-aware baseline. Provider-reported
+cost was $0.01587771, and all three journals passed replay verification.
+
+Up to five aircraft were in taxi-out simultaneously. Particle selected clearances;
+the engine handled braking, spacing, stopped queues and automatic resumption.
+This is one successful trial, not evidence of superiority or a reliability rate.
+The reported 205 resolved wait ticks measure clearance waiting only and exclude
+stopped time inside an already-authorized taxi movement.
+
+Full artifact:
+`~/.local/share/shadow-tower/benchmarks/taxi-following-particle-20261211/particle.json`.
+Summary: `docs/benchmark-results/2026-12-11-taxi-following-particle.json`.
+Recorded Particle map: `http://127.0.0.1:8110`. Playback makes no new model calls.
+The public deployment is unchanged.

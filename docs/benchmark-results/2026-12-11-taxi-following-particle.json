@@ -1,0 +1,50 @@
+{
+  "case": "six departures with mapped rolling taxi queues",
+  "source_revision": "7bcf2a84e21bf75b780402553b0b6e598dffdc19",
+  "model": "particle-ai/particle-1",
+  "calls": 16,
+  "max_calls": 48,
+  "max_tokens": 1024,
+  "temperature": 0,
+  "reported_cost_usd": 0.01587771,
+  "stop_reason": "complete",
+  "agent": {
+    "accepted_clearances": 18,
+    "complete": true,
+    "departed_flights": 6,
+    "final_tick": 889,
+    "held_requests": 0,
+    "parked_flights": 0,
+    "resolved_wait_ticks": 205
+  },
+  "resource_aware_baseline": {
+    "accepted_clearances": 18,
+    "complete": true,
+    "departed_flights": 6,
+    "final_tick": 889,
+    "held_requests": 0,
+    "parked_flights": 0,
+    "resolved_wait_ticks": 205
+  },
+  "baseline": {
+    "accepted_clearances": 18,
+    "complete": true,
+    "departed_flights": 6,
+    "final_tick": 889,
+    "held_requests": 205,
+    "parked_flights": 0,
+    "resolved_wait_ticks": 205
+  },
+  "same_clearance_timings_as_resource_aware_baseline": true,
+  "max_simultaneous_taxi_out": 5,
+  "maximum_observation_bytes": 42452,
+  "all_journals_replay_verified": true,
+  "instruction_sha256": "c5bcfc99e1d0e72407defc8b6a0bbb46f7439c5a6c6f962e0bcb4095ab96d9b0",
+  "scenario_sha256": "1085d036571369ca9cb67db2119009c174fbb6a1193d7bba730db550baa597fe",
+  "limitations": [
+    "One model trial, not a reliability rate or an improvement over the baseline.",
+    "Engine controls braking, spacing and queue resumption; Particle selects clearance requests.",
+    "Resolved wait ticks count clearance waiting, not stopped time inside taxi-out.",
+    "Departure-only rolling mode; pushback and takeoff retain conservative reservations."
+  ]
+}
