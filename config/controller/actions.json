@@ -86,11 +86,12 @@
       "inputs": [
         "flight_id"
       ],
-      "effect": "Reserves runway, destination and full taxi-in path; an arrival finishes its current holding loop before approach.",
+      "effect": "Reserves runway, destination and required ground resources; an arrival finishes its current holding loop before approach.",
       "constraints": [
         "Simulation reservation is conservative and starts immediately.",
         "Other arrivals must wait for runway/resource release.",
-        "No airborne separation or go-around logic."
+        "No airborne separation or go-around logic.",
+        "Normally reserves the complete exit/taxi-in path. With taxi_following configured, reserves the exit corridor and buffer; downstream taxi-in uses rolling reservations."
       ],
       "phraseology_template": null,
       "source_refs": [],
@@ -107,7 +108,7 @@
       "effect": "Starts runway exit then taxi-in; releases runway at the exit boundary and parks at destination.",
       "constraints": [
         "Runway remains occupied until exit completes.",
-        "Simulation reserves the full exit/taxi-in path.",
+        "Normally reserves the full exit/taxi-in path. With taxi_following configured, protects the exit corridor and uses rolling braking reservations, automatic queueing and resumption to the stand; parks only after stopping.",
         "This action cannot authorize an additional runway crossing."
       ],
       "phraseology_template": null,
@@ -137,7 +138,7 @@
         "faa_ground",
         "faa_pilot"
       ],
-      "missing_capability": "Explicit leader-selection command and opposing-traffic controls. Mapped departure taxi-out now supports automatic spacing and rolling reservations without a separate follow command."
+      "missing_capability": "Explicit leader-selection command and opposing-traffic controls. Mapped departure taxi-out and arrival taxi-in now supports automatic spacing and rolling reservations without a separate follow command."
     },
     "hold_position": {
       "availability": "planned",

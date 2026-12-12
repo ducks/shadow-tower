@@ -68,7 +68,7 @@ impl Plan {
         )
     }
 }
-/// Opt-in departure-only rolling reservations. Units are metres and seconds.
+/// Opt-in departure and arrival rolling reservations. Units are metres and seconds.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Following {
@@ -123,8 +123,8 @@ impl Runtime {
                 anyhow::ensure!(
                     flights
                         .values()
-                        .all(|f| f.plan().kind == crate::operations::FlightKind::Departure),
-                    "rolling taxi currently supports departure-only scenarios"
+                        .all(|f| f.plan().kind != crate::operations::FlightKind::Return),
+                    "rolling taxi supports independent departures and arrivals, not return flights"
                 );
             }
             let mut tracker = Tracker::new(plan.sections.clone())?;
@@ -203,28 +203,55 @@ impl Runtime {
         id: &str,
         permission: Permission,
     ) -> std::collections::BTreeSet<String> {
-        if permission == Permission::TaxiOut {
-            if let Some(c) = &self.plan.following {
-                let route = &self.plan.flights[id].departure;
-                let start = route.stages[1][0];
-                return surface::covered_sections(
-                    &route.spans,
-                    start,
-                    start + c.gap_m,
-                    self.plan.dimensions.length_m / 2.0 + self.plan.margin_m,
-                );
-            }
+        if let Some(c) = &self.plan.following {
+            let (route, start, end) = match permission {
+                Permission::TaxiOut => {
+                    let route = &self.plan.flights[id].departure;
+                    (route, route.stages[1][0], route.stages[1][0] + c.gap_m)
+                }
+                Permission::Land | Permission::TaxiIn => {
+                    let route = &self.plan.flights[id].arrival;
+                    (route, 0.0, self.arrival_exit_reservation(id))
+                }
+                _ => return self.plan.required_sections(id, permission),
+            };
+            return surface::covered_sections(
+                &route.spans,
+                start,
+                end,
+                self.plan.dimensions.length_m / 2.0 + self.plan.margin_m,
+            );
         }
         self.plan.required_sections(id, permission)
     }
-    pub fn initial_motion(&self, id: &str) -> Option<TaxiMotion> {
+    fn taxi_route(&self, id: &str, phase: Phase) -> &Route {
+        if phase == Phase::TaxiingOut {
+            &self.plan.flights[id].departure
+        } else {
+            &self.plan.flights[id].arrival
+        }
+    }
+    pub fn initial_motion(&self, id: &str, phase: Phase) -> Option<TaxiMotion> {
         self.plan.following.as_ref().map(|_| TaxiMotion {
-            progress_m: self.plan.flights[id].departure.stages[1][0],
+            progress_m: if phase == Phase::TaxiingOut {
+                self.plan.flights[id].departure.stages[1][0]
+            } else {
+                0.0
+            },
             speed_mps: 0.0,
         })
     }
-    pub fn taxi_end(&self, id: &str) -> f64 {
-        *self.plan.flights[id].departure.stages[1].last().unwrap()
+    pub fn taxi_end(&self, id: &str, phase: Phase) -> f64 {
+        *self.taxi_route(id, phase).stages[1].last().unwrap()
+    }
+    pub fn exit_end(&self, id: &str) -> f64 {
+        *self.plan.flights[id].arrival.stages[0].last().unwrap()
+    }
+    fn arrival_exit_reservation(&self, id: &str) -> f64 {
+        match &self.plan.following {
+            Some(c) => self.exit_end(id) + c.gap_m,
+            None => *self.plan.flights[id].arrival.stages[1].last().unwrap(),
+        }
     }
     /// Claim both current and braking footprints. Old claims prevent relying on
     /// another aircraft's predicted movement; new claims arbitrate merges.
@@ -236,20 +263,26 @@ impl Runtime {
         let old = self.claims();
         let mut order: Vec<_> = flights
             .iter()
-            .filter(|(_, f)| f.phase() == Phase::TaxiingOut)
+            .filter(|(_, f)| {
+                matches!(
+                    f.phase(),
+                    Phase::TaxiingOut | Phase::ExitingRunway | Phase::TaxiingIn
+                )
+            })
             .map(|(id, f)| (id.clone(), f.taxi_motion().unwrap().clone()))
             .collect();
         order.sort_by(|(a, x), (b, y)| {
-            (self.taxi_end(a) - x.progress_m)
-                .total_cmp(&(self.taxi_end(b) - y.progress_m))
+            (self.taxi_end(a, flights[a].phase()) - x.progress_m)
+                .total_cmp(&(self.taxi_end(b, flights[b].phase()) - y.progress_m))
                 .then(a.cmp(b))
         });
         let half = self.plan.dimensions.length_m / 2.0 + self.plan.margin_m;
         let mut result = BTreeMap::new();
         for (id, previous) in order {
             let current = self.claims();
-            let route = &self.plan.flights[&id].departure;
-            let mut limit = self.taxi_end(&id);
+            let phase = flights[&id].phase();
+            let route = self.taxi_route(&id, phase);
+            let mut limit = self.taxi_end(&id, phase);
             for (section, start, end) in &route.spans {
                 if *end < previous.progress_m - half {
                     continue;
@@ -274,8 +307,12 @@ impl Runtime {
             )
             .map_err(rejection)?;
             let progress = previous.progress_m + distance;
-            let reserved = (progress + speed * speed / (2.0 * c.braking_mps2) + c.gap_m)
-                .min(self.taxi_end(&id) + c.gap_m);
+            let mut reserved = (progress + speed * speed / (2.0 * c.braking_mps2) + c.gap_m)
+                .min(self.taxi_end(&id, phase) + c.gap_m);
+            if phase == Phase::ExitingRunway {
+                // Keep the pre-reserved exit corridor until physically vacated.
+                reserved = reserved.max(self.arrival_exit_reservation(&id));
+            }
             self.tracker.reserve_to(&id, reserved).map_err(rejection)?;
             self.tracker.advance(&id, progress).map_err(rejection)?;
             result.insert(
@@ -324,25 +361,27 @@ impl Runtime {
                 self.plan.dimensions,
                 self.plan.margin_m,
             ),
-            // Exit and taxi-in have no intermediate clearance boundary: reserve
-            // all the way to the stand before leaving the runway.
+            // Rolling mode protects the exit corridor; taxi-in extends its braking
+            // envelope as space becomes available. Legacy mode reserves to stand.
             Permission::TaxiIn => self
                 .tracker
-                .reserve_to(id, *paths.arrival.stages[1].last().unwrap()),
+                .reserve_to(id, self.arrival_exit_reservation(id)),
             Permission::Takeoff | Permission::Hold => Ok(()),
         };
         result.map_err(rejection)
     }
     pub fn reserve_arrival_exit(&mut self, id: &str) -> Result<(), Rejection> {
         self.tracker
-            .reserve_to(id, *self.plan.flights[id].arrival.stages[1].last().unwrap())
+            .reserve_to(id, self.arrival_exit_reservation(id))
             .map_err(rejection)
     }
     pub fn advance(&mut self, id: &str, flight: &Flight, tick: u64) -> Result<(), Rejection> {
         let paths = &self.plan.flights[id];
         let samples = match flight.phase() {
             Phase::PushingBack => &paths.departure.stages[0],
-            Phase::TaxiingOut if self.following() => return Ok(()),
+            Phase::TaxiingOut | Phase::ExitingRunway | Phase::TaxiingIn if self.following() => {
+                return Ok(())
+            }
             Phase::TaxiingOut => &paths.departure.stages[1],
             Phase::ExitingRunway => &paths.arrival.stages[0],
             Phase::TaxiingIn => &paths.arrival.stages[1],
@@ -352,6 +391,10 @@ impl Runtime {
         self.tracker
             .advance(id, samples[elapsed.min(samples.len() - 1)])
             .map_err(rejection)
+    }
+    pub fn parked(&mut self, id: &str, progress: f64) -> Result<(), Rejection> {
+        // Retain the parked footprint, but release unused forward braking space.
+        self.tracker.reserve_to(id, progress).map_err(rejection)
     }
     pub fn departed(&mut self, id: &str) -> Result<(), Rejection> {
         // Handoff only after the entire takeoff stage, well beyond the ground

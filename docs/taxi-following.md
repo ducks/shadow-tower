@@ -4,7 +4,7 @@
 `surface::Tracker` and `shadow_sim_core::Simulation`. It executes taxi, follow,
 hold-position and continue-taxi instructions on one configured, forward-only lane.
 It remains a standalone headless benchmark. The airport adapter now shares its
-braking solver and supports mapped departure queues as described below.
+braking solver and supports mapped departure and arrival queues as described below.
 
 ## Motion and authority
 
@@ -99,8 +99,8 @@ queued aircraft do not creep forward with elapsed time. Traffic telemetry includ
 
 Pushback retains whole-route reservations, and the departure footprint stays
 reserved through takeoff completion. Takeoff still needs its own clearance. The
-first adapter explicitly rejects arrival/return scenarios with rolling mode
-selected. Opposing traffic, deadlock resolution, explicit leader commands and
+arrival extension is described below; return-flight scenarios remain unsupported
+in rolling mode. Opposing traffic, deadlock resolution, explicit leader commands and
 controller-issued ground stops remain future work. This is a conservative
 section-envelope model, not rigid-body collision simulation.
 
@@ -155,3 +155,67 @@ Full artifact:
 Summary: `docs/benchmark-results/2026-12-11-taxi-following-particle.json`.
 Recorded Particle map: `http://127.0.0.1:8110`. Playback makes no new model calls.
 The public deployment is unchanged.
+
+## Rolling arrivals
+
+`config/kpdx-following-arrivals.json` enables the same rolling pilot for the six
+independent departures and two arrivals in the existing PDX scenario. Landing
+still atomically claims the runway and destination stand. With rolling mode
+selected it reserves the configured runway-exit corridor plus the forward buffer,
+rather than the full taxi-in route. A blocked exit rejects landing without
+partially acquiring a stand, runway or ground sections. Traffic farther along the
+taxi-in route can instead cause a stopped queue after landing.
+
+`TaxiIn` starts at rest at the landing track endpoint and accelerates along the
+exit and taxi-in route. The exit corridor remains reserved while exiting; the
+runway releases only when actual progress reaches the existing configured exit
+boundary. This retains the scenario's boundary assumption, not a new validation
+of a real runway protected area. Motion continues across that boundary without
+resetting speed or distance. Aircraft stop behind occupied/reserved sections and
+resume automatically when space opens. Parking requires zero speed at the route
+endpoint; parked aircraft retain their stand and footprint, but release unused
+forward braking space. Map poses interpolate actual distance across both stages.
+
+The section grid and aircraft envelope remain conservative. Landing has no
+rollout-speed handoff to taxi: the separate taxi permission starts from rest.
+Opposing routes can remain blocked indefinitely; there is no deadlock resolver or
+rerouting policy. Pushback and takeoff keep their previous reservations. Return
+flights and live segmented-surface checkpoint pacing are still unsupported.
+Scenarios without `surface.following` preserve their previous behavior.
+
+Run the mixed scripted replay locally (no model calls):
+
+```sh
+SHADOW_TELEMETRY=operations-map \
+SHADOW_MAP_CONFIG=config/kpdx-following-arrivals.json \
+SHADOW_LISTEN=127.0.0.1:8111 target/release/shadow-tower
+```
+
+The resource-aware baseline completes six departures and parks both arrivals at
+tick **1647**. This fixture does not itself produce overlapping arrival taxi;
+a separate deterministic congestion test puts two arrivals behind a blocked
+crossing, checks that both stop, then releases the departure occupying it and
+verifies that both resume and park without another taxi clearance.
+
+Validation covers atomic landing rejection for a blocked exit, accurate current
+blocker assessments, concurrent arrival queues, runway ownership through exit,
+acceleration/braking limits, monotonic map progress, stopped/parked positions,
+large-step equivalence and JSON journal replay. Reproduce the focused checks:
+
+```sh
+cargo test --release --test rolling_arrivals
+cargo test --release --bin shadow-tower following_arrivals_roll
+node tests/mapped_rolling_arrivals.cjs http://127.0.0.1:8111
+```
+
+No new paid model trial or public deployment accompanies this extension. Controller
+instructions and the action catalog now describe conditional rolling arrival
+reservations; earlier recorded model results retain their original context.
+
+Implementation checks passed: 134 release workspace tests, the simulation-core
+example documentation test, strict workspace Clippy and formatting. Connected
+browser checks verified arrival telemetry and selection, completed departures
+and parking, mobile layout and autoplay; the desktop screenshot was inspected.
+The standalone Chromium test launcher could not start in this environment
+(`setsockopt: Operation not permitted`); equivalent checks used the connected
+browser instead.

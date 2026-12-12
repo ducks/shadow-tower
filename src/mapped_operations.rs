@@ -562,11 +562,14 @@ impl Geometry {
         let tracks = &self.tracks[id];
         let (stage, time, moving) = Self::stage(f, tick);
         let mut observation = tracks[stage].at(time);
-        if stage == 1 {
+        if matches!(stage, 1 | 5 | 6) {
             if let Some(motion) = f.taxi_motion() {
-                let samples = &self.scenario.surface.as_ref().unwrap().flights[id]
-                    .departure
-                    .stages[1];
+                let paths = &self.scenario.surface.as_ref().unwrap().flights[id];
+                let samples = if stage == 1 {
+                    &paths.departure.stages[1]
+                } else {
+                    &paths.arrival.stages[stage - 5]
+                };
                 let upper = samples
                     .partition_point(|p| *p <= motion.progress_m)
                     .min(samples.len() - 1);
@@ -577,8 +580,8 @@ impl Geometry {
                 } else {
                     0.0
                 };
-                let a = &tracks[1].frames[lower];
-                let b = &tracks[1].frames[upper];
+                let a = &tracks[stage].frames[lower];
+                let b = &tracks[stage].frames[upper];
                 observation = a.clone();
                 observation.latitude = a.latitude + (b.latitude - a.latitude) * fraction;
                 observation.longitude = a.longitude + (b.longitude - a.longitude) * fraction;
@@ -954,6 +957,112 @@ mod tests {
                 .map(|e| serde_json::to_vec(&e.observation).unwrap().len())
                 .max()
                 .unwrap()
+        );
+    }
+
+    #[test]
+    fn following_arrivals_roll_to_stands_and_replay() {
+        use shadow_tower::operations::Attempt;
+        let geometry = Geometry::load(Path::new("config/kpdx-following-arrivals.json")).unwrap();
+        let (finished, journal) = shadow_tower::operations::run_resource_aware(
+            geometry.scenario.clone(),
+            geometry.config.horizon,
+        )
+        .unwrap();
+        assert!(
+            finished.state().complete(),
+            "unfinished: {:?}",
+            finished.state().flights()
+        );
+        let mut sim = Simulation::new(State::from_scenario(&geometry.scenario).unwrap());
+        let mut last = BTreeMap::<String, (u64, f64, f64, Observation)>::new();
+        let mut arrivals = std::collections::BTreeSet::new();
+        let mut checked_jump = false;
+        let mut overlapping = false;
+        for attempt in &journal.attempts {
+            if let Attempt::Accepted { record } = attempt {
+                sim = sim.replay::<AirportModel>(record).unwrap();
+                let mut taxi = 0;
+                for (id, f) in sim.state().flights() {
+                    if !matches!(
+                        f.phase(),
+                        Phase::ExitingRunway | Phase::TaxiingIn | Phase::Parked
+                    ) {
+                        continue;
+                    }
+                    arrivals.insert(id.clone());
+                    let m = f.taxi_motion().unwrap();
+                    let route = &geometry.scenario.surface.as_ref().unwrap().flights[id].arrival;
+                    assert!(m.progress_m <= *route.stages[1].last().unwrap());
+                    if f.phase() == Phase::ExitingRunway {
+                        assert!(m.progress_m < *route.stages[0].last().unwrap());
+                        assert_eq!(sim.state().runway_owner(), Some(id.as_str()));
+                    } else {
+                        assert!(m.progress_m >= *route.stages[0].last().unwrap());
+                        assert_ne!(sim.state().runway_owner(), Some(id.as_str()));
+                    }
+                    if f.phase() == Phase::Parked {
+                        assert_eq!(m.speed_mps, 0.0);
+                        assert!((m.progress_m - route.stages[1].last().unwrap()).abs() < 1e-6);
+                        assert_eq!(
+                            sim.state()
+                                .stand_owner(&f.plan().destination_stand)
+                                .unwrap(),
+                            Some(id.as_str())
+                        );
+                    } else {
+                        taxi += 1;
+                    }
+                    let pose = geometry.aircraft(id, f, sim.tick()).observation;
+                    assert_eq!(pose.velocity_ms, Some(m.speed_mps));
+                    let traffic = geometry.traffic(id, f, sim.tick(), sim.state().airport_graph());
+                    assert_eq!(traffic["moving"], m.speed_mps > 0.0);
+                    if let Some((tick, progress, speed, previous_pose)) = last.get(id) {
+                        assert!(m.progress_m >= *progress);
+                        if sim.tick() == tick + 1 {
+                            assert!(m.speed_mps - speed <= 0.500001);
+                            assert!(speed - m.speed_mps <= 1.000001);
+                            assert!(separation(&pose, previous_pose) <= 7.1);
+                        }
+                        if m.progress_m == *progress {
+                            assert_eq!(pose.latitude, previous_pose.latitude);
+                            assert_eq!(pose.longitude, previous_pose.longitude);
+                        }
+                    }
+                    last.insert(id.clone(), (sim.tick(), m.progress_m, m.speed_mps, pose));
+                }
+                overlapping |= taxi > 1;
+                if taxi > 0 && !checked_jump {
+                    let target = sim.tick() + 200;
+                    let jumped = sim
+                        .propose::<AirportModel>(target, Action::Advance)
+                        .unwrap()
+                        .0;
+                    let mut stepped = sim.clone();
+                    for tick in sim.tick() + 1..=target {
+                        stepped = stepped
+                            .propose::<AirportModel>(tick, Action::Advance)
+                            .unwrap()
+                            .0;
+                    }
+                    assert_eq!(jumped.state(), stepped.state());
+                    checked_jump = true;
+                }
+                for claim in sim.state().surface_claims().values() {
+                    if claim.occupied_by.is_some() {
+                        assert_eq!(claim.occupied_by, claim.reserved_by);
+                    }
+                }
+            }
+        }
+        assert_eq!(arrivals.len(), 2);
+        assert!(checked_jump);
+        let decoded: shadow_tower::operations::Journal =
+            serde_json::from_slice(&serde_json::to_vec(&journal).unwrap()).unwrap();
+        assert_eq!(decoded.replay().unwrap(), finished);
+        eprintln!(
+            "rolling arrivals: final tick {}, overlapping arrivals {overlapping}",
+            finished.tick()
         );
     }
 

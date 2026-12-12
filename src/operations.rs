@@ -354,12 +354,19 @@ impl State {
         if rejection.is_none() || matches!(rejection, Some(Rejection::ResourceBusy { .. })) {
             if let Some(movement) = movement {
                 let mut required = movement.requires.clone();
-                if permission == Permission::TaxiOut {
+                if matches!(
+                    permission,
+                    Permission::TaxiOut | Permission::Land | Permission::TaxiIn
+                ) {
                     if let Some(surface) = self.surface.as_ref().filter(|s| s.following()) {
                         required = surface
                             .clearance_sections(id, permission)
                             .into_iter()
                             .collect();
+                        if permission == Permission::Land {
+                            required.insert(self.runway.clone());
+                            required.insert(stand_key(&self.flights[id].plan.destination_stand));
+                        }
                     }
                 }
                 for resource in &required {
@@ -556,12 +563,29 @@ impl State {
             for now in previous + 1..=tick {
                 let updates = self.surface.as_mut().unwrap().step_taxi(&self.flights)?;
                 for (id, motion) in updates {
+                    let phase = self.flights[&id].phase;
+                    let exited = phase == Phase::ExitingRunway
+                        && motion.progress_m >= self.surface.as_ref().unwrap().exit_end(&id);
                     let finished = motion.speed_mps == 0.0
-                        && (motion.progress_m - self.surface.as_ref().unwrap().taxi_end(&id)).abs()
+                        && (motion.progress_m
+                            - self.surface.as_ref().unwrap().taxi_end(&id, phase))
+                        .abs()
                             < 1e-6;
                     self.flights.get_mut(&id).unwrap().taxi_motion = Some(motion);
+                    if exited {
+                        self.resource(now, &id, &self.runway.clone(), false, events)?;
+                        self.phase(now, &id, Phase::TaxiingIn, None, events)?;
+                    }
                     if finished {
-                        self.phase(now, &id, Phase::HoldingShort, None, events)?;
+                        let next = if phase == Phase::TaxiingOut {
+                            Phase::HoldingShort
+                        } else {
+                            let progress =
+                                self.flights[&id].taxi_motion.as_ref().unwrap().progress_m;
+                            self.surface.as_mut().unwrap().parked(&id, progress)?;
+                            Phase::Parked
+                        };
+                        self.phase(now, &id, next, None, events)?;
                     }
                 }
                 self.surface.as_mut().unwrap().tick = now;
@@ -755,8 +779,10 @@ impl State {
                         .max(flight.plan.release_tick),
             },
         });
-        let motion = if permission == Permission::TaxiOut {
-            self.surface.as_ref().and_then(|s| s.initial_motion(id))
+        let motion = if matches!(permission, Permission::TaxiOut | Permission::TaxiIn) {
+            self.surface
+                .as_ref()
+                .and_then(|s| s.initial_motion(id, phase))
         } else {
             None
         };

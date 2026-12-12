@@ -27,8 +27,10 @@ the engine remain authoritative.
 
 These bindings accept `flight_id`; routes, runway and movement limits are bound
 by the scenario. Definitions cannot invent new parameters or remap permissions.
-A whole taxi route is still reserved. The catalog does not change motion,
-resource ownership, phase timing or existing replay behavior.
+Whole-route reservations remain the default. With `surface.following`, taxi-out
+and arrival taxi-in use rolling braking reservations; landing protects the exit
+corridor upfront. The catalog describes these engine rules and cannot enable
+capabilities itself. See `docs/taxi-following.md`.
 
 ## Defined but not executable yet
 
@@ -38,16 +40,17 @@ They have no engine permission and are excluded from model action definitions.
 Promoting one in configuration is rejected rather than silently enabling it.
 
 The current `taxi_out` already stops at the fixed runway holding point. It does
-not support changing that stop point, interrupting taxi movement, or following
-another aircraft along a shared taxiway. Likewise, airborne `hold` is not a way
-to stop a taxiing aircraft.
+not support changing that stop point or interrupting taxi movement. Rolling mode
+automatically queues behind traffic without an explicit leader-selection action.
+Likewise, airborne `hold` is not a way to stop a taxiing aircraft.
 
 A deterministic single-lane taxi follower now implements retained route progress,
 braking, aircraft footprint, spacing and named hold-short limits in the separate
-`TaxiModel` benchmark. See `docs/taxi-following.md`. The remaining work is to connect
-that motion to `AirportModel` and map progress, then cover merges and opposing
-traffic. The airport catalog entries remain unavailable until that integration
-exists; the benchmark's commands do not silently enable airport permissions.
+`TaxiModel` benchmark. See `docs/taxi-following.md`. Mapped departures and
+independent arrivals now share its braking solver and use section reservations
+to arbitrate merges. Explicit leader selection, ground
+stops and opposing-traffic resolution remain future work. The planned airport
+actions remain unavailable; automatic queues do not enable those permissions.
 
 ## Procedure references and simulation assumptions
 

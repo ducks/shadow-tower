@@ -749,3 +749,12 @@ This is a headless foundation; the six-stand airport still uses its previous tax
 motion. No merges, opposing traffic, runway entry or pushback are implemented in
 the pilot model. Catalog capability notes preserve this boundary. Details and
 reproduction instructions: `docs/taxi-following.md`.
+
+### Mapped rolling arrivals and departures
+
+The taxi-following foundation now drives mapped departure queues and, through
+`config/kpdx-following-arrivals.json`, independent arrivals. Rolling arrivals
+reserve the exit corridor before landing, release the runway by actual exit
+progress, queue and resume along the assigned taxi-in route, and stop at the
+stand. The earlier headless-only description above records the initial slice.
+See `docs/taxi-following.md` for current behavior, tests and remaining limits.
