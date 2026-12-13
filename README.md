@@ -47,8 +47,9 @@ The [surface section tracker](docs/surface-tracker.md) is the next ground-moveme
 foundation: independent reservations and occupancy with aircraft-length clearance.
 It has a headless intersection exercise and an opt-in PDX mapped preview with
 concurrent ground movement. See its documentation for the run command. Bounded
-model trials can now use graph-based observations; live segmented runs remain
-disabled pending checkpoint/pacing integration. The
+model trials use graph-based observations. Live segmented runs support incremental
+durable publication and a scripted or model controller; see
+[live rolling operations](docs/live-rolling-operations.md). The
 [operational graph](docs/operational-graph.md) connects these routes and explains
 current clearance blockers and downstream shared resources.
 

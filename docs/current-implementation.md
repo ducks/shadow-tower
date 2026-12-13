@@ -11,13 +11,14 @@ conflict rejection, and trailing-clearance release. Its configured intersection
 exercise and tests run headlessly. The opt-in `kpdx-segmented-flight.json` map
 configuration derives shared spatial sections from the actual routes and enforces
 them during scripted movement, including concurrent taxiing and replayable claim
-changes. Live Particle operations still use the coarse shared surface reservation.
+changes. Live operations now support both coarse and segmented reservations.
 The [operational graph](operational-graph.md) derives route relationships and
 clearance endpoints from those plans. Its pure assessment query powers scripted
 preflight and map blockage explanations, with read-only graph/history endpoints.
 Bounded CLI graph-controller trials now feed these observations to Particle; the
 first recorded trial matched the stronger scripted baseline at tick 1931. The
-segmented live server remains disabled pending checkpoint/pacing integration.
+segmented live server now supports incremental durable publication and scripted
+or model controllers; see [live rolling operations](live-rolling-operations.md).
 
 This document records existing functionality. See [vision](vision.md), [target architecture](architecture.md), and [roadmap](roadmap.md) for intended direction.
 
@@ -758,3 +759,12 @@ reserve the exit corridor before landing, release the runway by actual exit
 progress, queue and resume along the assigned taxi-in route, and stop at the
 stand. The earlier headless-only description above records the initial slice.
 See `docs/taxi-following.md` for current behavior, tests and remaining limits.
+
+### Live rolling operations
+
+`operations-live` now accepts segmented and rolling scenarios, selects the matching
+graph instruction, and supports an explicitly scripted controller without a model.
+A durable incremental log precedes publication; an incremental replay cursor
+avoids rebuilding all past frames. A dedicated simulation worker keeps HTTP reads
+responsive during baseline generation, disk writes and final verification.
+See `docs/live-rolling-operations.md` for execution, recovery and validation.

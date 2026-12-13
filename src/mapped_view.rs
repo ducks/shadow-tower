@@ -52,36 +52,63 @@ pub(crate) fn frames(
         "journal does not match mapped routes and derived timings"
     );
     let finished = journal.replay()?;
-    let start_tick = journal
-        .attempts
-        .iter()
-        .find_map(|attempt| match attempt {
-            Attempt::Accepted { record }
-                if matches!(
-                    record.action,
-                    shadow_tower::operations::Action::Clear { .. }
-                ) =>
-            {
-                Some(record.tick)
-            }
-            _ => None,
-        })
-        .unwrap_or(0);
     anyhow::ensure!(
         finished.tick() <= geometry.config.horizon,
         "journal exceeds map horizon"
     );
-    let mut sim = Simulation::new(
-        State::from_scenario(&geometry.scenario).map_err(|e| anyhow::anyhow!("{e:?}"))?,
-    );
-    let mut cursor = 0;
-    let mut frames = vec![];
-    let mut messages = vec![];
-    let mut holds = BTreeMap::new();
-    let departure_routes = geometry.departure_overlays();
-    let arrival_routes = geometry.arrival_overlays();
-    for tick in 0..=finished.tick() {
-        while let Some(attempt) = journal.attempts.get(cursor) {
+    let mut cursor = FrameCursor::new(geometry)?;
+    cursor.start_tick = journal.attempts.iter().find_map(|attempt| match attempt {
+        Attempt::Accepted { record }
+            if matches!(
+                record.action,
+                shadow_tower::operations::Action::Clear { .. }
+            ) =>
+        {
+            Some(record.tick)
+        }
+        _ => None,
+    });
+    (0..=finished.tick())
+        .map(|tick| {
+            cursor.apply_through(journal, tick)?;
+            cursor.frame(
+                geometry,
+                tick,
+                label,
+                finished.tick(),
+                finished.state().complete(),
+            )
+        })
+        .collect()
+}
+
+/// Incremental accepted-action replay for both playback and live publication.
+/// Rendering never advances the authoritative replay cursor.
+pub(crate) struct FrameCursor {
+    sim: Simulation<State>,
+    cursor: usize,
+    messages: Vec<Value>,
+    holds: BTreeMap<String, String>,
+    start_tick: Option<u64>,
+    departure_routes: Vec<Value>,
+    arrival_routes: Vec<Value>,
+}
+impl FrameCursor {
+    pub(crate) fn new(geometry: &Geometry) -> anyhow::Result<Self> {
+        Ok(Self {
+            sim: Simulation::new(
+                State::from_scenario(&geometry.scenario).map_err(|e| anyhow::anyhow!("{e:?}"))?,
+            ),
+            cursor: 0,
+            messages: vec![],
+            holds: BTreeMap::new(),
+            start_tick: None,
+            departure_routes: geometry.departure_overlays(),
+            arrival_routes: geometry.arrival_overlays(),
+        })
+    }
+    pub(crate) fn apply_through(&mut self, journal: &Journal, tick: u64) -> anyhow::Result<()> {
+        while let Some(attempt) = journal.attempts.get(self.cursor) {
             let at = match attempt {
                 Attempt::Accepted { record } => record.tick,
                 Attempt::Held { tick, .. } => *tick,
@@ -91,7 +118,8 @@ pub(crate) fn frames(
             }
             match attempt {
                 Attempt::Accepted { record } => {
-                    sim = sim
+                    self.sim = self
+                        .sim
                         .replay::<AirportModel>(record)
                         .map_err(|e| anyhow::anyhow!("{e:?}"))?;
                     for event in &record.events {
@@ -100,20 +128,34 @@ pub(crate) fn frames(
                             wait_ticks,
                         } = event.kind
                         {
-                            holds.remove(&event.flight_id);
-                            messages.push(json!({"id":format!("{}-{cursor}",event.flight_id),"speaker":"controller","callsign":event.flight_id,"text":format!("T{tick}: {permission:?} accepted; waited {wait_ticks}s."),"audio_url":null}));
+                            self.start_tick.get_or_insert(record.tick);
+                            self.holds.remove(&event.flight_id);
+                            self.messages.push(json!({"id":format!("{}-{}",event.flight_id,self.cursor),"speaker":"controller","callsign":event.flight_id,"text":format!("T{}: {permission:?} accepted; waited {wait_ticks}s.", event.tick),"audio_url":null}));
                         }
                     }
                 }
                 Attempt::Held { action, reason, .. } => {
                     if let shadow_tower::operations::Action::Clear { flight_id, .. } = action {
-                        holds.insert(flight_id.clone(), format!("{reason:?}"));
+                        self.holds.insert(flight_id.clone(), format!("{reason:?}"));
                     }
                 }
             }
-            cursor += 1;
+            self.cursor += 1;
         }
-        let aircraft: Vec<_> = sim
+        Ok(())
+    }
+    pub(crate) fn frame(
+        &self,
+        geometry: &Geometry,
+        tick: u64,
+        label: &str,
+        end_tick: u64,
+        complete: bool,
+    ) -> anyhow::Result<Value> {
+        let departure_routes = &self.departure_routes;
+        let arrival_routes = &self.arrival_routes;
+        let aircraft: Vec<_> = self
+            .sim
             .state()
             .flights()
             .iter()
@@ -126,13 +168,14 @@ pub(crate) fn frames(
             })
             .map(|(id, f)| geometry.aircraft(id, f, tick))
             .collect();
-        let blocked: Vec<String> = sim
+        let blocked: Vec<String> = self
+            .sim
             .state()
             .flights()
             .iter()
             .filter_map(|(id, flight)| {
                 let permission = flight.pending_permission(tick)?;
-                let assessment = sim.state().assess_clearance(tick, id, permission);
+                let assessment = self.sim.state().assess_clearance(tick, id, permission);
                 match assessment.rejection {
                     Some(shadow_tower::operations::Rejection::ResourceBusy { .. }) => {
                         Some(assessment.explanation)
@@ -151,7 +194,8 @@ pub(crate) fn frames(
             .surface
             .as_ref()
             .map(|config| {
-                sim.state()
+                self.sim
+                    .state()
                     .surface_claims()
                     .into_iter()
                     .filter_map(|(id, claim)| {
@@ -161,25 +205,27 @@ pub(crate) fn frames(
                     .collect()
             })
             .unwrap_or_default();
-        let mut resource_state = serde_json::to_value(sim.state())?;
+        let mut resource_state = serde_json::to_value(self.sim.state())?;
         if geometry.config.surface.is_some() {
             // The journal retains full section evidence; avoid duplicating long
             // forward reservations into every map frame.
             resource_state.as_object_mut().unwrap().remove("surface");
         }
-        let traffic: Vec<_> = sim
+        let traffic: Vec<_> = self
+            .sim
             .state()
             .flights()
             .iter()
-            .map(|(id, f)| geometry.traffic(id, f, tick, sim.state().airport_graph()))
+            .map(|(id, f)| geometry.traffic(id, f, tick, self.sim.state().airport_graph()))
             .collect();
-        frames.push(json!({"arrival_routes":arrival_routes,"departure_routes":departure_routes,"traffic":traffic,"surface_cells":surface_cells,"segmented_surface":geometry.config.surface.is_some(),"tick":tick,"mode":"operations_map","generation":0,"playing":tick<finished.tick(),
-            "aircraft":aircraft,"transmissions":messages.iter().rev().take(12).collect::<Vec<_>>(),"cockpit_transmissions":[],
-            "runway_occupancy":sim.state().runway_owner().unwrap_or("Available"),
-            "status":format!("{label} · {phases}{}", if blocked.is_empty() {String::new()} else {format!(" · {}",blocked.join(" · "))}),"map_playback":{"flight_count":geometry.scenario.flights.len(),"start_tick":start_tick,"end_tick":finished.tick(),"step":geometry.config.seconds_per_frame,"frame_ms":geometry.config.frame_ms,"label":label,"complete":finished.state().complete()},
-            "resource_state":resource_state,"held_requests":holds,"blocked_clearances":blocked}));
+        Ok(
+            json!({"arrival_routes":arrival_routes,"departure_routes":departure_routes,"traffic":traffic,"surface_cells":surface_cells,"segmented_surface":geometry.config.surface.is_some(),"tick":tick,"mode":"operations_map","generation":0,"playing":tick<end_tick,
+            "aircraft":aircraft,"transmissions":self.messages.iter().rev().take(12).collect::<Vec<_>>(),"cockpit_transmissions":[],
+            "runway_occupancy":self.sim.state().runway_owner().unwrap_or("Available"),
+            "status":format!("{label} · {phases}{}", if blocked.is_empty() {String::new()} else {format!(" · {}",blocked.join(" · "))}),"map_playback":{"flight_count":geometry.scenario.flights.len(),"start_tick":self.start_tick.unwrap_or(0),"end_tick":end_tick,"step":geometry.config.seconds_per_frame,"frame_ms":geometry.config.frame_ms,"label":label,"complete":complete},
+            "resource_state":resource_state,"held_requests":self.holds,"blocked_clearances":blocked}),
+        )
     }
-    Ok(frames)
 }
 pub fn router() -> anyhow::Result<Router> {
     let geometry = geometry()?;
