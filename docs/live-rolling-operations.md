@@ -67,6 +67,10 @@ cargo run --release --example airport_schedule -- --replay /tmp/live-journal.jso
 The exporter uses a final checkpoint when present. Otherwise it reconstructs the
 journal from complete ordered batches, ignoring only an unterminated final line.
 Malformed complete batches, skipped sequences and inconsistent offsets are errors.
+Recovery validates checkpoint/journal containers and requires integer versions,
+sequences and offsets plus arrays of record objects. JSON booleans or floating-point
+counters are rejected. Action and event semantics are checked by the Rust replay
+command, not by the Python exporter.
 Output must be a new file. The Rust replay verifies actions/events; incomplete
 runs report an incomplete schedule after reconstruction. Recovery exports evidence;
 it does not resume live control or repeat model calls. A synced batch may be ahead

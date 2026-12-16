@@ -6,6 +6,28 @@
 
 The first domain-neutral core now lives in `crates/sim-core`; see the [integration guide](simulation-core.md) for implemented hooks and limits. Aviation is its first application domain. Other simulations can depend on that crate without the airport application.
 
+## Implemented boundaries (2026-12-16)
+
+- `crates/sim-core`: synchronous, domain-neutral proposals, records, replay,
+  resources and scheduling; no network, persistence or web dependencies.
+- Airport library: `operations`, `operations_surface`, `surface` and
+  `taxi_following` implement transitions and resource/movement constraints.
+  `operations_graph` supplies relationships and clearance explanations;
+  controller and benchmark modules adapt decisions and collect evidence.
+- Application: `main` selects legacy, headless-inspector, mapped-playback or
+  live-operations routers. `mapped_operations` adapts configured routes to
+  simulation inputs; `mapped_view` projects verified journals onto the map.
+  `live_operations` owns a bounded run and syncs its progress before publishing.
+- Legacy `server`, `world`, SQLite history and radio workers continue to serve
+  observed traffic and single-flight scenarios. Their recordings and lifecycle
+  should not be confused with operations action journals.
+
+Live operations freezes simulation time while awaiting decisions. A dedicated
+worker handles simulation and persistence; viewers observe one shared run.
+Interrupted-run recovery exports durable evidence for replay, not automatic
+controller resumption. See [foundation audit](foundation-audit.md) for remaining
+integration gaps. The sections below describe the target architecture.
+
 ## System overview
 
 Seven logical subsystems form a modular monolith, not necessarily separate processes or crates:
@@ -94,7 +116,7 @@ Use unit tests for transitions, permissions, resources, event order, and invaria
 
 ## Open decisions and engineering constraints
 
-Defer exact crate boundaries, event storage, snapshots, aircraft movement, topology representation, historical providers, agent framework, voice providers, visualization, and artifact formats until evidence justifies a choice. Record consequential decisions in ADRs.
+Preserve the implemented crate, storage, movement and artifact boundaries above. Defer additional splits, distributed storage, a generalized agent framework and historical-provider choices until evidence justifies them. Record consequential decisions in ADRs.
 
 Avoid premature microservices, model-specific domain logic, excessive physical fidelity, hidden mutable state, implicit real-time assumptions, unversioned artifacts, and authoritative LLM output. Prefer small replaceable interfaces and reproducibility.
 

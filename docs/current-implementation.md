@@ -5,6 +5,13 @@ names without engine edits. Legacy synthetic/arrival demos remain bundled fixtur
 
 # Current implementation
 
+This document includes the chronological development of legacy single-flight
+modes as well as newer operations modes. Statements about the original server's
+missing headless kernel or multi-flight lifecycle apply to that legacy path, not
+to the whole repository today. For the current cross-module inventory, see the
+[foundation audit](foundation-audit.md); for the newest runnable path, see
+[live rolling operations](live-rolling-operations.md).
+
 The standalone [surface section tracker](surface-tracker.md) now supports
 per-section reservations and occupancy, OpenAP aircraft dimensions, atomic
 conflict rejection, and trailing-clearance release. Its configured intersection

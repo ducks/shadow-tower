@@ -9,12 +9,26 @@ import json
 from pathlib import Path
 
 
+def journal_from(value):
+    if (not isinstance(value, dict) or type(value.get('version')) is not int
+            or value['version'] != 1 or not isinstance(value.get('scenario'), dict)
+            or not isinstance(value.get('attempts'), list)
+            or any(not isinstance(record, dict) for record in value['attempts'])):
+        raise ValueError('invalid journal structure or version')
+    return value
+
+
 def recover(directory):
     checkpoint = json.loads((directory / 'checkpoint.json').read_text())
+    if not isinstance(checkpoint, dict):
+        raise ValueError('expected checkpoint object')
     if 'benchmark' in checkpoint:
-        return checkpoint['benchmark']['agent_journal']
-    journal = checkpoint['agent_journal']
-    if checkpoint.get('version') != 2 or journal['attempts']:
+        benchmark = checkpoint['benchmark']
+        if not isinstance(benchmark, dict):
+            raise ValueError('expected benchmark object')
+        return journal_from(benchmark.get('agent_journal'))
+    journal = journal_from(checkpoint.get('agent_journal'))
+    if type(checkpoint.get('version')) is not int or checkpoint['version'] != 2 or journal['attempts']:
         raise ValueError('expected initial live checkpoint version 2')
     offsets = {'attempt': 0, 'exchange': 0, 'response': 0}
     with (directory / 'progress.jsonl').open('rb') as stream:
@@ -22,12 +36,18 @@ def recover(directory):
             if not line.endswith(b'\n'):
                 break
             batch = json.loads(line)
-            if batch.get('version') != 1 or batch.get('sequence') != sequence:
+            if (not isinstance(batch, dict)
+                    or type(batch.get('version')) is not int or batch['version'] != 1
+                    or type(batch.get('sequence')) is not int or batch['sequence'] != sequence):
                 raise ValueError('invalid progress version or sequence')
             for name in offsets:
-                if batch.get(name + '_offset') != offsets[name]:
+                offset = batch.get(name + '_offset')
+                if type(offset) is not int or offset != offsets[name]:
                     raise ValueError('invalid progress offset: ' + name)
-                offsets[name] += len(batch[name + 's'])
+                records = batch.get(name + 's')
+                if not isinstance(records, list) or any(not isinstance(record, dict) for record in records):
+                    raise ValueError('invalid progress records: ' + name)
+                offsets[name] += len(records)
             journal['attempts'].extend(batch['attempts'])
     return journal
 

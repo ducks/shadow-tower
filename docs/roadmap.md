@@ -4,6 +4,23 @@
 
 **Draft — milestone-driven development plan.** These are desired capabilities and acceptance criteria, not a claim the repository starts from scratch. Audit existing functionality, map it to milestones, and preserve working components. See [current implementation](current-implementation.md).
 
+## Current position (2026-12-16)
+
+The latest implemented increment is [durable live operations with rolling
+taxi](live-rolling-operations.md): six independent departures and two arrivals,
+segmented surface reservations, scripted or model control, incremental publication,
+and recoverable replay evidence. The domain-neutral kernel and headless journals
+are implemented. The December 13 bounded Particle trial completed all eight
+flights; it is one integration result, not a reliability estimate.
+
+The progress notes below are dated history, not the current backlog. In particular,
+live mapped multi-flight movement and segment occupancy are no longer future work.
+Remaining boundaries include rolling return flights, opposing-traffic deadlock
+resolution, live rerouting, airborne separation, automatic live-run resumption and
+historical-day reconstruction. See the [foundation audit](foundation-audit.md)
+for the current module inventory and milestone assessment. No public deployment
+change is implied by the local live-operations work.
+
 ## North star
 
 **Simulate one complete historical operating day at one airport, with autonomous agents coordinating all modeled operations, and produce a reproducible evaluation against a deterministic baseline.** The system should run, observe, inspect, and replay the experiment.
