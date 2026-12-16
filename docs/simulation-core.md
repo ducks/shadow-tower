@@ -26,6 +26,9 @@ Snapshots are serializable, but the core is not a journal or recovery service. I
 - `cargo run --example runway_contention` runs two headless aircraft competing for one runway. One is rejected, the first vacates, then the second departs. It verifies replay equality. Clearance holds exclusive ownership until a modeled vacate action; vacate timing is scripted.
 - `operations::AirportModel` adds a reusable multi-flight lifecycle with timed movement, stand/runway/surface ownership, atomic clearances, and journals of accepted and held decisions. Run `cargo run --example airport_schedule`; see [two-flight scheduling](two-flight-schedule.md). The same airport model also drives mapped playback and bounded live multi-flight operations; see [live rolling operations](live-rolling-operations.md). Legacy single-flight modes retain their separate host.
 - `cargo run -p shadow-sim-core --example workshop` runs two jobs competing for a lathe through the same core, with no aviation dependencies.
+- `surface_traffic::TrafficModel` models discrete section movement, circular-wait
+  reports and configured forward rerouting. The [opposing-taxi example](opposing-taxi.md)
+  compares unresolved and resolved runs and verifies records and observation frames.
 
 The domain-neutral crate supplies mechanisms, not airport behavior. Multi-aircraft movement, ground reservations and controller validation live in the airport library; HTTP presentation and durable live publication live in the application. Legacy ground permissions, circuit/landing logic and clocks have not all migrated into one host. Airborne separation, wake turbulence, general physical collision detection and certified operational fidelity remain outside the implemented model. Live journal recovery exports evidence without resuming a controller run.
 

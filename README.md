@@ -2,7 +2,7 @@
 
 An experimental airport simulation with a shared, continuously running flight: push back from C12, taxi to runway 10L, fly a local circuit, land, exit via A4, and return to the stand. Controllers can use a language model or an explicit scripted baseline; movement requires validated clearances and pilot readbacks recorded in SQLite.
 
-**This is entertainment, not an aviation tool.** Aircraft motion is simplified, routes contain reviewed assumptions, and multi-aircraft conflicts are not modeled. Nothing transmits radio or controls real aircraft.
+**This is entertainment, not an aviation tool.** Aircraft motion is simplified, routes contain reviewed assumptions, and modeled resource conflicts are not a complete aviation safety model. Nothing transmits radio or controls real aircraft.
 
 ![PDX airport map with structured buildings and taxiways, simulated radio, and flight status](docs/screenshots/pdx-airport.png)
 
@@ -51,7 +51,9 @@ model trials use graph-based observations. Live segmented runs support increment
 durable publication and a scripted or model controller; see
 [live rolling operations](docs/live-rolling-operations.md). The
 [operational graph](docs/operational-graph.md) connects these routes and explains
-current clearance blockers and downstream shared resources.
+current clearance blockers and downstream shared resources. A separate headless
+[opposing-taxi experiment](docs/opposing-taxi.md) reports circular waits and
+resolves a configured fixture through a passing-bay route, with verified replay.
 
 See the [vision](docs/vision.md), [target architecture](docs/architecture.md), [roadmap](docs/roadmap.md), [current implementation](docs/current-implementation.md), and [foundation audit](docs/foundation-audit.md). The first three describe intended capabilities, not claims of current functionality.
 

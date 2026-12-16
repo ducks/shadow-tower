@@ -12,6 +12,12 @@ to the whole repository today. For the current cross-module inventory, see the
 [foundation audit](foundation-audit.md); for the newest runnable path, see
 [live rolling operations](live-rolling-operations.md).
 
+The headless [opposing-taxi experiment](opposing-taxi.md) now detects circular
+waits and accepts a configured escape route without changing occupied geometry.
+Its two-aircraft baseline deadlocks at tick 7; its passing-bay policy completes at
+tick 44. Both action/event streams and frames replay exactly. This is a discrete
+section experiment; live rolling rerouting remains unimplemented.
+
 The standalone [surface section tracker](surface-tracker.md) now supports
 per-section reservations and occupancy, OpenAP aircraft dimensions, atomic
 conflict rejection, and trailing-clearance release. Its configured intersection

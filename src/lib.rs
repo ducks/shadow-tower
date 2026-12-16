@@ -27,4 +27,5 @@ pub mod arrival_flight;
 
 pub mod controller_actions;
 
+pub mod surface_traffic;
 pub mod taxi_following;

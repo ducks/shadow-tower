@@ -15,8 +15,11 @@ flights; it is one integration result, not a reliability estimate.
 
 The progress notes below are dated history, not the current backlog. In particular,
 live mapped multi-flight movement and segment occupancy are no longer future work.
-Remaining boundaries include rolling return flights, opposing-traffic deadlock
-resolution, live rerouting, airborne separation, automatic live-run resumption and
+A headless [opposing-taxi experiment](opposing-taxi.md) now detects circular waits
+and resolves a configured section-based fixture through a passing bay. Integration
+with rolling movement and live controllers remains open. Remaining boundaries
+include rolling return flights, live opposing-traffic resolution and rerouting,
+airborne separation, automatic live-run resumption and
 historical-day reconstruction. See the [foundation audit](foundation-audit.md)
 for the current module inventory and milestone assessment. No public deployment
 change is implied by the local live-operations work.
