@@ -228,3 +228,58 @@ fn repeated_spans_release_past_visit_but_retain_reserved_future_visit() {
         Some("A")
     );
 }
+
+#[test]
+fn reroute_preserves_occupied_prefix_and_releases_only_future_claims() {
+    let mut t = tracker();
+    add(&mut t, "A", &["a", "junction", "exit-a"]);
+    t.reserve_to("A", 250.0).unwrap();
+    t.advance("A", 50.0).unwrap();
+    let before = t.snapshot().aircraft["A"].clone();
+    t.reroute("A", route(&["a", "b", "exit-a"])).unwrap();
+    let after = t.snapshot();
+    assert_eq!(after.aircraft["A"].progress_m, before.progress_m);
+    assert_eq!(after.aircraft["A"].occupied, before.occupied);
+    assert_eq!(after.aircraft["A"].reserved, before.occupied);
+    assert_eq!(after.sections["junction"].reserved_by, None);
+    assert!(t.advance("A", 150.0).is_err());
+    t.reserve_to("A", 150.0).unwrap();
+    t.advance("A", 150.0).unwrap();
+    assert_eq!(t.snapshot().sections["b"].occupied_by.as_deref(), Some("A"));
+}
+
+#[test]
+fn reroute_cannot_teleport_resize_occupied_intervals_or_use_narrow_sections() {
+    let mut t = tracker();
+    add(&mut t, "A", &["a", "junction", "exit-a"]);
+    t.reserve_to("A", 150.0).unwrap();
+    t.advance("A", 90.0).unwrap(); // nose already occupies junction
+    let before = t.clone();
+    assert!(t.reroute("A", route(&["a", "b", "exit-a"])).is_err());
+    assert_eq!(t, before);
+    assert!(t.reroute("A", route(&["b", "junction", "exit-a"])).is_err());
+    assert_eq!(t, before);
+    let mut resized = route(&["a", "junction", "exit-a"]);
+    resized[0].length_m = 99.0;
+    assert!(t.reroute("A", resized).is_err());
+    assert_eq!(t, before);
+    assert!(t
+        .reroute("A", route(&["a", "junction", "missing"]))
+        .is_err());
+    assert_eq!(t, before);
+    let mut narrow = Tracker::new(vec![
+        Section {
+            id: "a".into(),
+            clearance_width_m: 60.0,
+        },
+        Section {
+            id: "narrow".into(),
+            clearance_width_m: 35.0,
+        },
+    ])
+    .unwrap();
+    add(&mut narrow, "A", &["a"]);
+    let before = narrow.clone();
+    assert!(narrow.reroute("A", route(&["a", "narrow"])).is_err());
+    assert_eq!(narrow, before);
+}

@@ -14,6 +14,8 @@ The first domain-neutral core now lives in `crates/sim-core`; see the [integrati
   `taxi_following` implement transitions and resource/movement constraints.
   `operations_graph` supplies relationships and clearance explanations;
   controller and benchmark modules adapt decisions and collect evidence.
+  `surface_traffic` is a separate discrete section model for circular waits and
+  configured escape routes; it shares the tracker and core, not the rolling host.
 - Application: `main` selects legacy, headless-inspector, mapped-playback or
   live-operations routers. `mapped_operations` adapts configured routes to
   simulation inputs; `mapped_view` projects verified journals onto the map.

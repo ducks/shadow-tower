@@ -6,6 +6,11 @@ configurations retain `operations.rs`'s single `surface` reservation.
 It has no model calls, timers, or UI. The airport adapter supplies ordered route
 sections; the controller requests reservations; movement must pass the tracker.
 
+The [opposing-taxi experiment](opposing-taxi.md) adds circular-wait reports and a
+configured forward-route escape using this tracker. It is separate from the mapped
+rolling adapter. `reroute` preserves the traversed/occupied prefix and cancels only
+future claims; its host must enforce stopped motion and route connectivity.
+
 ## Contract
 
 - Sections have stable IDs and an available clearance width in metres. All routes

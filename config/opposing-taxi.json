@@ -1,0 +1,125 @@
+{
+  "config": {
+    "version": 1,
+    "step_m": 10.0,
+    "sections": [
+      {
+        "id": "west_lane",
+        "clearance_width_m": 60.0
+      },
+      {
+        "id": "east_lane",
+        "clearance_width_m": 60.0
+      },
+      {
+        "id": "passing_bay",
+        "clearance_width_m": 60.0
+      },
+      {
+        "id": "west_exit",
+        "clearance_width_m": 60.0
+      },
+      {
+        "id": "east_exit",
+        "clearance_width_m": 60.0
+      }
+    ],
+    "connections": [
+      [
+        "west_lane",
+        "east_lane"
+      ],
+      [
+        "east_lane",
+        "west_lane"
+      ],
+      [
+        "west_lane",
+        "passing_bay"
+      ],
+      [
+        "passing_bay",
+        "east_lane"
+      ],
+      [
+        "east_lane",
+        "east_exit"
+      ],
+      [
+        "west_lane",
+        "west_exit"
+      ]
+    ],
+    "aircraft": [
+      {
+        "id": "EASTBOUND",
+        "dimensions": {
+          "length_m": 40.0,
+          "wingspan_m": 36.0
+        },
+        "margin_m": 2.0,
+        "initial_route": "direct",
+        "routes": {
+          "direct": [
+            {
+              "section": "west_lane",
+              "length_m": 100.0
+            },
+            {
+              "section": "east_lane",
+              "length_m": 100.0
+            },
+            {
+              "section": "east_exit",
+              "length_m": 100.0
+            }
+          ],
+          "via_bay": [
+            {
+              "section": "west_lane",
+              "length_m": 100.0
+            },
+            {
+              "section": "passing_bay",
+              "length_m": 100.0
+            },
+            {
+              "section": "east_lane",
+              "length_m": 100.0
+            },
+            {
+              "section": "east_exit",
+              "length_m": 100.0
+            }
+          ]
+        }
+      },
+      {
+        "id": "WESTBOUND",
+        "dimensions": {
+          "length_m": 40.0,
+          "wingspan_m": 36.0
+        },
+        "margin_m": 2.0,
+        "initial_route": "direct",
+        "routes": {
+          "direct": [
+            {
+              "section": "east_lane",
+              "length_m": 100.0
+            },
+            {
+              "section": "west_lane",
+              "length_m": 100.0
+            },
+            {
+              "section": "west_exit",
+              "length_m": 100.0
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "horizon": 200
+}

@@ -85,6 +85,8 @@ pub struct Snapshot {
 
 #[derive(Clone, Debug, PartialEq)]
 struct Aircraft {
+    dimensions: Dimensions,
+    margin_m: f64,
     spans: Arc<Vec<(String, f64, f64)>>,
     reserved_to_m: f64,
     half_extent_m: f64,
@@ -127,7 +129,7 @@ impl Tracker {
 
     /// Register a plane at route distance zero, claiming its entire footprint.
     /// Margin is applied on EACH end and side. Routes may not repeat a section;
-    /// loops and reroutes require a separate future extension.
+    /// `reroute` can replace a forward suffix without changing the occupied path.
     pub fn add_aircraft(
         &mut self,
         id: &str,
@@ -223,6 +225,8 @@ impl Tracker {
             );
         }
         let mut aircraft = Aircraft {
+            dimensions,
+            margin_m,
             reserved_to_m: 0.0,
             spans: Arc::new(spans),
             half_extent_m,
@@ -251,6 +255,40 @@ impl Tracker {
         let aircraft = self.aircraft.get_mut(id).expect("validated aircraft");
         aircraft.state.reserved = required;
         aircraft.reserved_to_m = progress_m;
+        Ok(())
+    }
+
+    /// Replace only the untraversed route of a stopped aircraft. The host must
+    /// enforce stopping and route connectivity; this tracker checks footprint,
+    /// width and identical distance intervals through the leading extent.
+    /// Future reservations are cancelled, but occupied sections never release.
+    pub fn reroute(&mut self, id: &str, route: Vec<Leg>) -> Result<()> {
+        let old = self.get(id)?;
+        let mut candidate = Self::new(self.sections.values().cloned().collect())?;
+        candidate.add_aircraft(id, route, old.dimensions, old.margin_m)?;
+        let new = candidate.get(id)?;
+        let front = old.state.progress_m + old.half_extent_m;
+        let prefix = |a: &Aircraft| {
+            a.spans
+                .iter()
+                .filter(|(_, start, _)| *start <= front)
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        ensure!(
+            prefix(old) == prefix(new),
+            "reroute changes traversed or occupied route"
+        );
+        candidate.reserve_to(id, old.state.progress_m)?;
+        candidate.advance(id, old.state.progress_m)?;
+        let mut replacement = candidate.aircraft.remove(id).expect("candidate aircraft");
+        ensure!(
+            replacement.state.occupied == old.state.occupied,
+            "reroute changes occupancy"
+        );
+        replacement.state.reserved = replacement.state.occupied.clone();
+        self.available(id, &replacement.state.reserved)?;
+        self.aircraft.insert(id.into(), replacement);
         Ok(())
     }
 
