@@ -71,6 +71,12 @@ fn main() -> anyhow::Result<()> {
         sim.state().runway_owner(),
         sim.state().surface_owner()
     );
+    if let Some(deadlock) = sim.state().taxi_deadlock() {
+        println!(
+            "Rolling taxi deadlock {}",
+            serde_json::to_string(&deadlock)?
+        );
+    }
     for (id, flight) in sim.state().flights() {
         println!(
             "{id}: {:?}, destination {}",

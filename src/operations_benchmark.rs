@@ -172,6 +172,8 @@ pub struct Benchmark {
     pub until: u64,
     pub max_calls: usize,
     pub stop_reason: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub taxi_deadlock: Option<crate::operations_surface::TaxiDeadlock>,
     pub baseline: Metrics,
     pub baseline_journal: Journal,
     pub resource_aware_baseline: Metrics,
@@ -247,6 +249,9 @@ where
         observe(journal.clone(), exchanges.clone(), "advancing").await?;
         if sim.state().complete() {
             break "complete";
+        }
+        if sim.state().taxi_deadlock().is_some() {
+            break "resource_deadlock";
         }
         let requests = pending(sim.state(), tick);
         let assessments = if segmented {
@@ -392,6 +397,7 @@ where
         until,
         max_calls,
         stop_reason: stop_reason.into(),
+        taxi_deadlock: sim.state().taxi_deadlock(),
         baseline: metrics(&baseline_sim, &baseline_journal),
         baseline_journal,
         resource_aware_baseline: metrics(&aware_sim, &resource_aware_journal),

@@ -243,6 +243,10 @@
       banner.hidden=!program && !snapshot.map_playback && !snapshot.map_live;
       if(snapshot.map_live){const live=snapshot.map_live;banner.textContent=`LIVE CONTROLLER · ${live.model} · ${live.phase.replaceAll('_',' ')} · ${live.calls}/${live.max_calls} decisions · Shared simulation; clock pauses for controller replies. Airborne waits pause in place.`;}
       if(snapshot.map_playback){const config=snapshot.map_playback;banner.textContent=`${config.label} · ${config.step*1000/config.frame_ms}× playback · ${departures.length?'Configured flight paths; departures hand off at the local boundary.':'Illustrative C12/C14 routes; airborne waits pause in place.'} ${config.complete?`${config.flight_count || 2} flights complete.`:'Schedule incomplete.'}`;}
+      if(snapshot.taxi_deadlock && (snapshot.map_live || snapshot.map_playback)){
+        const waits=snapshot.taxi_deadlock.waits.map(w=>w.flight_id+' waits for '+w.owner+' at '+w.section);
+        banner.textContent+=' · Taxi deadlock · '+waits.join(' · ');
+      }
       if(program){
         const when=t=>new Date(t*1000).toLocaleString();
         const label=program.phase==='live'?'LIVE AI FLIGHT':program.phase==='replay'?`REPLAY · recorded ${when(program.recorded_at)}`:'WAITING FOR A FRESH AI FLIGHT';

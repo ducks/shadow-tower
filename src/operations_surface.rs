@@ -253,6 +253,83 @@ impl Runtime {
             None => *self.plan.flights[id].arrival.stages[1].last().unwrap(),
         }
     }
+    // Use the same limiting section and braking calculation for motion and
+    // diagnostics. A distant reservation alone does not establish a wait.
+    fn next_motion(
+        &self,
+        id: &str,
+        phase: Phase,
+        previous: &TaxiMotion,
+        claims: [&BTreeMap<String, surface::Claim>; 2],
+    ) -> Result<(f64, f64, Option<crate::surface_traffic::Wait>), Rejection> {
+        let c = self.plan.following.as_ref().expect("rolling motion");
+        let half = self.plan.dimensions.length_m / 2.0 + self.plan.margin_m;
+        let mut limit = self.taxi_end(id, phase);
+        let mut blocker = None;
+        for (section, start, end) in &self.taxi_route(id, phase).spans {
+            let bound = start - half - c.gap_m - 1e-6;
+            if *end < previous.progress_m - half || bound >= limit {
+                continue;
+            }
+            if let Some(owner) = claims
+                .iter()
+                .filter_map(|m| m.get(section)?.reserved_by.as_deref())
+                .find(|owner| *owner != id)
+            {
+                limit = bound;
+                blocker = Some((section, owner));
+            }
+        }
+        let (distance, speed) = crate::taxi_following::braking_step(
+            previous.speed_mps,
+            (limit - previous.progress_m).max(0.0),
+            1.0,
+            c.speed_limit_mps,
+            c.acceleration_mps2,
+            c.braking_mps2,
+            false,
+        )
+        .map_err(rejection)?;
+        let wait = if speed == 0.0 && previous.speed_mps == 0.0 && distance == 0.0 {
+            blocker.map(|(section, owner)| crate::surface_traffic::Wait {
+                flight_id: id.into(),
+                section: section.clone(),
+                owner: owner.into(),
+            })
+        } else {
+            None
+        };
+        Ok((distance, speed, wait))
+    }
+
+    pub(crate) fn deadlock(&self, flights: &BTreeMap<String, Flight>) -> Option<TaxiDeadlock> {
+        self.plan.following.as_ref()?;
+        let stopped = flights.iter().filter(|(_, f)| {
+            matches!(
+                f.phase(),
+                Phase::TaxiingOut | Phase::ExitingRunway | Phase::TaxiingIn
+            ) && f.taxi_motion().is_some_and(|m| m.speed_mps == 0.0)
+        });
+        if stopped.clone().take(2).count() < 2 {
+            return None;
+        }
+        let claims = self.claims();
+        let mut waits = vec![];
+        for (id, f) in stopped {
+            let (_, _, wait) = self
+                .next_motion(id, f.phase(), f.taxi_motion()?, [&claims, &claims])
+                .ok()?;
+            if let Some(w) = wait {
+                waits.push(w);
+            }
+        }
+        let cycles = crate::surface_traffic::circular_waits(&waits);
+        if cycles.is_empty() {
+            return None;
+        }
+        waits.retain(|w| cycles.iter().any(|c| c.contains(&w.flight_id)));
+        Some(TaxiDeadlock { cycles, waits })
+    }
     /// Claim both current and braking footprints. Old claims prevent relying on
     /// another aircraft's predicted movement; new claims arbitrate merges.
     pub fn step_taxi(
@@ -276,36 +353,11 @@ impl Runtime {
                 .total_cmp(&(self.taxi_end(b, flights[b].phase()) - y.progress_m))
                 .then(a.cmp(b))
         });
-        let half = self.plan.dimensions.length_m / 2.0 + self.plan.margin_m;
         let mut result = BTreeMap::new();
         for (id, previous) in order {
             let current = self.claims();
             let phase = flights[&id].phase();
-            let route = self.taxi_route(&id, phase);
-            let mut limit = self.taxi_end(&id, phase);
-            for (section, start, end) in &route.spans {
-                if *end < previous.progress_m - half {
-                    continue;
-                }
-                if [&old, &current].iter().any(|claims| {
-                    claims
-                        .get(section)
-                        .and_then(|claim| claim.reserved_by.as_ref())
-                        .is_some_and(|owner| owner != &id)
-                }) {
-                    limit = limit.min(start - half - c.gap_m - 1e-6);
-                }
-            }
-            let (distance, speed) = crate::taxi_following::braking_step(
-                previous.speed_mps,
-                (limit - previous.progress_m).max(0.0),
-                1.0,
-                c.speed_limit_mps,
-                c.acceleration_mps2,
-                c.braking_mps2,
-                false,
-            )
-            .map_err(rejection)?;
+            let (distance, speed, _) = self.next_motion(&id, phase, &previous, [&old, &current])?;
             let progress = previous.progress_m + distance;
             let mut reserved = (progress + speed * speed / (2.0 * c.braking_mps2) + c.gap_m)
                 .min(self.taxi_end(&id, phase) + c.gap_m);
@@ -412,4 +464,10 @@ impl Runtime {
         self.tracker.advance(id, end).map_err(rejection)?;
         self.tracker.finish(id).map_err(rejection)
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct TaxiDeadlock {
+    pub cycles: Vec<Vec<String>>,
+    pub waits: Vec<crate::surface_traffic::Wait>,
 }
