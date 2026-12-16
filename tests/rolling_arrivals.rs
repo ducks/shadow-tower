@@ -162,6 +162,7 @@ fn arrivals_queue_behind_traffic_resume_and_replay() {
             sim = next;
             journal.attempts.push(Attempt::Accepted { record });
         }
+        assert!(sim.state().taxi_deadlock().is_none());
         let mut taxi = 0;
         for (id, f) in sim.state().flights() {
             if f.plan().kind != FlightKind::Arrival {
@@ -256,4 +257,39 @@ fn blocked_exit_rejects_landing_atomically_and_reports_owner() {
         .surface_claims()
         .values()
         .all(|c| c.reserved_by.as_deref() != Some("ARRIVAL_A")));
+}
+
+#[tokio::test]
+async fn rolling_opposition_stops_before_horizon_and_replays_blockers() {
+    let s: Scenario =
+        serde_json::from_str(include_str!("../config/rolling-opposing.json")).unwrap();
+    let result = shadow_tower::operations_benchmark::run(s, 500, 10, |obs| async move {
+        let count = obs["pending_requests"].as_array().unwrap().len();
+        Ok(
+            serde_json::json!({"order":(0..count).collect::<Vec<_>>(),"reason":"Approve all"})
+                .to_string(),
+        )
+    })
+    .await
+    .unwrap();
+    assert_eq!(result.stop_reason, "resource_deadlock");
+    let report = result.taxi_deadlock.unwrap();
+    assert_eq!(report.cycles, vec![vec!["FLIGHT_A", "FLIGHT_B"]]);
+    assert_eq!(report.waits[0].section, "east");
+    assert_eq!(report.waits[1].section, "west");
+    for journal in [
+        &result.agent_journal,
+        &result.baseline_journal,
+        &result.resource_aware_journal,
+    ] {
+        let sim = journal.replay().unwrap();
+        assert!(sim.tick() < 500);
+        assert_eq!(sim.state().taxi_deadlock().as_ref(), Some(&report));
+        let later = sim
+            .propose::<AirportModel>(sim.tick() + 50, Action::Advance)
+            .unwrap()
+            .0;
+        assert_eq!(later.state().surface_claims(), sim.state().surface_claims());
+        assert_eq!(later.state().flights(), sim.state().flights());
+    }
 }

@@ -76,6 +76,30 @@ circular waits under the assigned routes. This compact report need not enumerate
 all possible cycles when a move has multiple blockers. A one-way wait on moving
 traffic is a queue, not a cycle. No elapsed-time threshold is used.
 
+## Rolling operations detection
+
+The airport scheduling engine now also detects circular waits during rolling
+taxi. Run this separate synthetic scenario with a fresh journal path.
+
+```sh
+cargo run --release --locked --example airport_schedule -- --scenario config/rolling-opposing.json --output /tmp/rolling-opposing.json
+cargo run --release --locked --example airport_schedule -- --replay /tmp/rolling-opposing.json
+```
+
+Both commands intentionally exit 1 for an incomplete schedule. At tick 39,
+FLIGHT_A needs the east section held by FLIGHT_B, which needs the west section
+held by FLIGHT_A. The command prints both dependencies. Replay derives the
+report from the existing journal without adding new event types.
+
+The engine checks stopped aircraft against current reservations using the
+same braking calculation as movement. A dependency requires zero possible
+progress on the next step. Each aircraft reports one limiting section.
+Only a cycle among stopped taxiing aircraft ends the run early. An ordinary
+queue can still move once its blocker clears. The benchmark stops with
+`resource_deadlock` and includes `taxi_deadlock` in its results. Live and
+playback snapshots expose the same field and the banner names the blockers.
+The passing-bay action remains limited to the discrete experiment above.
+
 ## Limits and next integration
 
 Each tick is one discrete movement opportunity, not a calibrated duration. There

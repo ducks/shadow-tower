@@ -223,7 +223,7 @@ impl FrameCursor {
             "aircraft":aircraft,"transmissions":self.messages.iter().rev().take(12).collect::<Vec<_>>(),"cockpit_transmissions":[],
             "runway_occupancy":self.sim.state().runway_owner().unwrap_or("Available"),
             "status":format!("{label} · {phases}{}", if blocked.is_empty() {String::new()} else {format!(" · {}",blocked.join(" · "))}),"map_playback":{"flight_count":geometry.scenario.flights.len(),"start_tick":self.start_tick.unwrap_or(0),"end_tick":end_tick,"step":geometry.config.seconds_per_frame,"frame_ms":geometry.config.frame_ms,"label":label,"complete":complete},
-            "resource_state":resource_state,"held_requests":self.holds,"blocked_clearances":blocked}),
+            "taxi_deadlock":self.sim.state().taxi_deadlock(),"resource_state":resource_state,"held_requests":self.holds,"blocked_clearances":blocked}),
         )
     }
 }

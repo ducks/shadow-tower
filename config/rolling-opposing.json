@@ -1,0 +1,205 @@
+{
+  "version": 2,
+  "runway": "SIM_RUNWAY",
+  "stands": [
+    "A",
+    "B"
+  ],
+  "flights": [
+    {
+      "id": "FLIGHT_A",
+      "origin_stand": "A",
+      "destination_stand": "B",
+      "release_tick": 0,
+      "durations": {
+        "pushback": 2,
+        "taxi_out": 3,
+        "takeoff": 3,
+        "circuit": 6,
+        "landing": 3,
+        "runway_exit": 2,
+        "taxi_in": 3
+      },
+      "kind": "departure"
+    },
+    {
+      "id": "FLIGHT_B",
+      "origin_stand": "B",
+      "destination_stand": "A",
+      "release_tick": 0,
+      "durations": {
+        "pushback": 2,
+        "taxi_out": 3,
+        "takeoff": 3,
+        "circuit": 6,
+        "landing": 3,
+        "runway_exit": 2,
+        "taxi_in": 3
+      },
+      "kind": "departure"
+    }
+  ],
+  "surface": {
+    "following": {
+      "gap_m": 15,
+      "speed_limit_mps": 7,
+      "acceleration_mps2": 0.5,
+      "braking_mps2": 1
+    },
+    "dimensions": {
+      "length_m": 10,
+      "wingspan_m": 10
+    },
+    "margin_m": 1,
+    "sections": [
+      {
+        "id": "FLIGHT_A",
+        "clearance_width_m": 12
+      },
+      {
+        "id": "FLIGHT_A_end",
+        "clearance_width_m": 12
+      },
+      {
+        "id": "FLIGHT_B",
+        "clearance_width_m": 12
+      },
+      {
+        "id": "FLIGHT_B_end",
+        "clearance_width_m": 12
+      },
+      {
+        "id": "east",
+        "clearance_width_m": 12
+      },
+      {
+        "id": "west",
+        "clearance_width_m": 12
+      }
+    ],
+    "flights": {
+      "FLIGHT_A": {
+        "departure": {
+          "spans": [
+            [
+              "FLIGHT_A",
+              -10,
+              140
+            ],
+            [
+              "west",
+              140,
+              300
+            ],
+            [
+              "east",
+              300,
+              460
+            ],
+            [
+              "FLIGHT_A_end",
+              460,
+              520
+            ]
+          ],
+          "stages": [
+            [
+              0,
+              50,
+              100
+            ],
+            [
+              100,
+              230,
+              370,
+              500
+            ]
+          ]
+        },
+        "arrival": {
+          "spans": [
+            [
+              "FLIGHT_A",
+              -10,
+              520
+            ]
+          ],
+          "stages": [
+            [
+              0,
+              50,
+              100
+            ],
+            [
+              100,
+              230,
+              370,
+              500
+            ]
+          ]
+        }
+      },
+      "FLIGHT_B": {
+        "departure": {
+          "spans": [
+            [
+              "FLIGHT_B",
+              -10,
+              140
+            ],
+            [
+              "east",
+              140,
+              300
+            ],
+            [
+              "west",
+              300,
+              460
+            ],
+            [
+              "FLIGHT_B_end",
+              460,
+              520
+            ]
+          ],
+          "stages": [
+            [
+              0,
+              50,
+              100
+            ],
+            [
+              100,
+              230,
+              370,
+              500
+            ]
+          ]
+        },
+        "arrival": {
+          "spans": [
+            [
+              "FLIGHT_B",
+              -10,
+              520
+            ]
+          ],
+          "stages": [
+            [
+              0,
+              50,
+              100
+            ],
+            [
+              100,
+              230,
+              370,
+              500
+            ]
+          ]
+        }
+      }
+    }
+  }
+}

@@ -158,29 +158,11 @@ impl State {
                 });
             }
         }
-        let edges: BTreeMap<_, _> = waits
-            .iter()
-            .map(|w| (w.flight_id.clone(), w.owner.clone()))
-            .collect();
-        let mut cycles = BTreeSet::new();
-        for start in edges.keys() {
-            let mut path = vec![];
-            let mut cursor = start;
-            while let Some(owner) = edges.get(cursor) {
-                if let Some(index) = path.iter().position(|id| id == cursor) {
-                    let mut cycle = path[index..].to_vec();
-                    cycle.sort();
-                    cycles.insert(cycle);
-                    break;
-                }
-                path.push(cursor.clone());
-                cursor = owner;
-            }
-        }
+        let cycles = circular_waits(&waits);
         Ok(Report {
             complete: self.finished.len() == self.routes.len(),
             waits,
-            cycles: cycles.into_iter().collect(),
+            cycles,
         })
     }
     pub fn snapshot(&self) -> Result<Snapshot> {
@@ -277,4 +259,27 @@ impl Model for TrafficModel {
         };
         apply().map_err(|e| e.to_string())
     }
+}
+
+pub(crate) fn circular_waits(waits: &[Wait]) -> Vec<Vec<String>> {
+    let edges: BTreeMap<_, _> = waits
+        .iter()
+        .map(|w| (w.flight_id.clone(), w.owner.clone()))
+        .collect();
+    let mut cycles = BTreeSet::new();
+    for start in edges.keys() {
+        let mut path = vec![];
+        let mut cursor = start;
+        while let Some(owner) = edges.get(cursor) {
+            if let Some(index) = path.iter().position(|id| id == cursor) {
+                let mut cycle = path[index..].to_vec();
+                cycle.sort();
+                cycles.insert(cycle);
+                break;
+            }
+            path.push(cursor.clone());
+            cursor = owner;
+        }
+    }
+    cycles.into_iter().collect()
 }

@@ -197,6 +197,11 @@ fn stand_key(stand: &str) -> String {
     format!("stand/{stand}")
 }
 impl State {
+    /// A stopped cycle cannot release its own reservations on fixed routes.
+    pub fn taxi_deadlock(&self) -> Option<crate::operations_surface::TaxiDeadlock> {
+        self.surface.as_ref()?.deadlock(&self.flights)
+    }
+
     /// Next movement deadline or unreleased flight, independent of controller policy.
     pub fn next_activity_tick(&self, tick: Tick) -> Option<Tick> {
         self.flights
@@ -1040,6 +1045,9 @@ fn run_policy(
             .map_err(|e| anyhow::anyhow!("advance failed: {e:?}"))?;
         journal.attempts.push(Attempt::Accepted { record });
         sim = next;
+        if sim.state().taxi_deadlock().is_some() {
+            break;
+        }
         let requests: Vec<_> = sim
             .state()
             .flights

@@ -16,8 +16,8 @@ flights; it is one integration result, not a reliability estimate.
 The progress notes below are dated history, not the current backlog. In particular,
 live mapped multi-flight movement and segment occupancy are no longer future work.
 A headless [opposing-taxi experiment](opposing-taxi.md) now detects circular waits
-and resolves a configured section-based fixture through a passing bay. Integration
-with rolling movement and live controllers remains open. Remaining boundaries
+and resolves a configured section-based fixture through a passing bay. Rolling
+operations now detect and report stopped taxi cycles. Remaining boundaries
 include rolling return flights, live opposing-traffic resolution and rerouting,
 airborne separation, automatic live-run resumption and
 historical-day reconstruction. See the [foundation audit](foundation-audit.md)

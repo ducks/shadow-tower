@@ -102,6 +102,8 @@ python3 tests/test_live_recovery.py
 node tests/live_rolling_operations.cjs http://127.0.0.1:8112
 ```
 
+The [rolling opposing-traffic fixture](opposing-taxi.md#rolling-operations-detection)
+demonstrates early termination and blocker reporting for stopped taxi cycles.
 Ground-model limits still apply: no opposing-traffic deadlock resolution, live
 rerouting, explicit ground-stop commands, or rolling return-flight support.
 This is one bounded live experiment, not an ongoing traffic-demand service.
