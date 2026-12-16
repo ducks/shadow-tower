@@ -180,7 +180,8 @@ The section grid and aircraft envelope remain conservative. Landing has no
 rollout-speed handoff to taxi: the separate taxi permission starts from rest.
 Opposing routes can remain blocked indefinitely; there is no deadlock resolver or
 rerouting policy. Pushback and takeoff keep their previous reservations. Return
-flights and live segmented-surface checkpoint pacing are still unsupported.
+flights remain unsupported. Live segmented execution is now available; see
+`docs/live-rolling-operations.md`.
 Scenarios without `surface.following` preserve their previous behavior.
 
 Run the mixed scripted replay locally (no model calls):

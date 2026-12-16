@@ -89,7 +89,8 @@ relationship remains true. The existing scripted completion remains tick 1931.
 
 No MCP server or model fine-tuning is involved. Bounded CLI model trials now
 consume the graph and assessment interface described below. Live segmented
-controller playback remains disabled pending checkpoint/pacing work.
+execution now uses the same instruction and assessments; see
+[live rolling operations](live-rolling-operations.md).
 
 ## Bounded graph controller trials
 

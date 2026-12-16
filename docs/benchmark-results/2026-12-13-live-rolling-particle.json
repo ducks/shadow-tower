@@ -1,0 +1,48 @@
+{
+  "case": "live six departures and two arrivals with rolling taxi",
+  "model": "particle-ai/particle-1",
+  "calls": 26,
+  "max_calls": 64,
+  "max_tokens": 1024,
+  "reported_cost_usd": 0.03713779,
+  "stop_reason": "complete",
+  "agent": {
+    "accepted_clearances": 28,
+    "complete": true,
+    "departed_flights": 6,
+    "final_tick": 1647,
+    "held_requests": 0,
+    "parked_flights": 2,
+    "resolved_wait_ticks": 1451
+  },
+  "resource_aware_baseline": {
+    "accepted_clearances": 22,
+    "complete": true,
+    "departed_flights": 6,
+    "final_tick": 1647,
+    "held_requests": 0,
+    "parked_flights": 2,
+    "resolved_wait_ticks": 1451
+  },
+  "all_journals_replay_verified": true,
+  "incremental_stream_matches_final_journal": true,
+  "durable_batches": 1582,
+  "instruction_sha256": "b083174c85888d6a425982ace289aa03c58cdc3839b1a22df59b169250b051e4",
+  "maximum_observation_bytes": 56499,
+  "source_provenance": {
+    "head": "934255f535e216ddae89293b8bcfac97977b0bdf",
+    "source_patch_sha256": "543e9bbe7765d955ceaf9185534a7e91c066d51947547b267defb232da5dfe15",
+    "binary_sha256": "236e872da6f0b4f502e2f3b6616a977edd4b47416320f74838b37e3f90e72ccb",
+    "model": "particle-ai/particle-1",
+    "max_calls": 64,
+    "max_tokens": 1024,
+    "horizon": 6000
+  },
+  "raw_artifacts": "~/.local/share/shadow-tower/benchmarks/live-rolling-particle-20261213-094637",
+  "limitations": [
+    "One bounded model trial, not a reliability rate or an improvement over the baseline.",
+    "Provider waiting freezes simulation time, including airborne holds.",
+    "Clearance waiting excludes time queued within an already authorized taxi movement.",
+    "No automatic live restart, opposing-traffic resolution or rolling return-flight support."
+  ]
+}
